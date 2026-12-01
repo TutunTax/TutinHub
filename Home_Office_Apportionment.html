@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home Office Apportionment</title>
+<style>
+:root{
+  --ink:#14212b; --muted:#5d6b77; --line:#d3dbe0; --bg:#eef2f4; --card:#ffffff;
+  --accent:#0f5c63; --accent-d:#0a4349; --accent-l:#dcedee;
+  --warn:#9a3412; --warn-l:#fdeede; --ok:#166534; --lock:#e6e9eb;
+  --ui:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+  --doc:Cambria,Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box}
+html{font-size:15px}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--ui);line-height:1.45}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #f0a431;outline-offset:1px}
+
+/* header */
+.top{background:var(--ink);color:#fff;padding:.7rem 1.2rem;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+.top h1{font:600 1.15rem var(--doc);margin:0;letter-spacing:.01em}
+.top .who{opacity:.8;font-size:.92rem;flex:1;min-width:8rem}
+.top .dirty{color:#f6c36a;font-size:.85rem}
+.top .tools{display:flex;gap:.5rem;flex-wrap:wrap}
+nav{background:#fff;border-bottom:1px solid var(--line);display:flex;gap:0;padding:0 1rem;overflow-x:auto}
+nav button{background:none;border:0;border-bottom:3px solid transparent;padding:.8rem 1.1rem;cursor:pointer;color:var(--muted);font-weight:600;white-space:nowrap}
+nav button.on{color:var(--accent-d);border-bottom-color:var(--accent)}
+nav button:hover{color:var(--ink)}
+main{max-width:1180px;margin:0 auto;padding:1.2rem 1rem 4rem}
+
+/* controls */
+.btn{background:var(--accent);color:#fff;border:1px solid var(--accent-d);border-radius:4px;padding:.45rem .9rem;cursor:pointer;font-weight:600}
+.btn:hover{background:var(--accent-d)}
+.btn.alt{background:#fff;color:var(--accent-d);border-color:var(--accent)}
+.btn.alt:hover{background:var(--accent-l)}
+.btn.ghost{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}
+.btn.ghost:hover{background:rgba(255,255,255,.12)}
+.btn.sm{padding:.25rem .6rem;font-size:.85rem}
+.btn.del{background:#fff;color:var(--warn);border-color:#d9b6a5}
+.btn.del:hover{background:var(--warn-l)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+input[type=text],input[type=number],input[type=date],select,textarea{width:100%;border:1px solid #b9c4cb;border-radius:4px;padding:.4rem .55rem;background:#fff}
+input[disabled],select[disabled],textarea[disabled]{background:var(--lock);color:#7a858e}
+input[type=checkbox]{width:1.05rem;height:1.05rem;accent-color:var(--accent);vertical-align:middle}
+textarea{min-height:4.5rem;resize:vertical}
+label.f{display:block;font-size:.85rem;font-weight:600;color:var(--muted);margin-bottom:.15rem}
+.fld{margin-bottom:.8rem}
+.hint{font-size:.85rem;color:var(--muted);margin:.25rem 0 0}
+
+/* layout */
+.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:1.1rem 1.2rem;margin-bottom:1rem}
+.card h2{font:600 1.1rem var(--doc);margin:0 0 .8rem}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 1.2rem}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 1.2rem}
+@media(max-width:760px){.g2,.g3{grid-template-columns:1fr}}
+.row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+.spacer{flex:1}
+.check{display:flex;align-items:center;gap:.5rem;font-weight:600}
+
+table.tbl{border-collapse:collapse;width:100%}
+.tbl th{text-align:left;font-size:.82rem;color:var(--muted);font-weight:600;border-bottom:2px solid var(--line);padding:.35rem .4rem}
+.tbl td{padding:.3rem .4rem;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl tr.lk td{background:var(--lock);color:#7a858e}
+.tbl .note td{font-size:.85rem;color:var(--muted);background:var(--lock);border-bottom:1px solid var(--line)}
+.scroll{overflow-x:auto}
+
+.stat{display:flex;gap:1.6rem;flex-wrap:wrap;margin:.2rem 0 .4rem}
+.stat div{min-width:7rem}
+.stat b{display:block;font:600 1.5rem var(--doc);color:var(--accent-d)}
+.stat span{font-size:.82rem;color:var(--muted)}
+
+.warn{background:var(--warn-l);border:1px solid #e8c3a1;border-left:4px solid var(--warn);color:#5b2108;padding:.6rem .9rem;border-radius:4px;margin-bottom:1rem;font-size:.92rem}
+.warn ul{margin:.3rem 0 0 1.1rem;padding:0}
+.okbox{background:#e5f3ea;border:1px solid #b7dcc4;border-left:4px solid var(--ok);padding:.5rem .9rem;border-radius:4px;margin-bottom:1rem;font-size:.92rem}
+.pill{display:inline-block;padding:.1rem .55rem;border-radius:99px;font-size:.8rem;font-weight:600;background:var(--accent-l);color:var(--accent-d)}
+.pill.s1{background:#fff3cf;color:#6b4e00}
+.pill.s2{background:#dcedee}
+.pill.s3{background:#dff3e6;color:var(--ok)}
+
+/* claim checklist */
+.exp{border:1px solid var(--line);border-radius:6px;background:#fff;margin-bottom:.7rem}
+.exp-h{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap;padding:.55rem .8rem;background:#f6f9fa;border-bottom:1px solid var(--line);border-radius:6px 6px 0 0}
+.exp-h strong{min-width:12rem}
+.exp.locked{background:var(--lock);color:#7a858e}
+.exp.locked .exp-h{background:var(--lock)}
+.exp.done .exp-h{background:#eaf5ee}
+.lines{padding:.2rem .8rem .5rem}
+.lines .tbl input{padding:.3rem .4rem}
+.empty{padding:.5rem .8rem;color:var(--muted);font-size:.9rem}
+
+/* documents */
+.paper{background:#fff;max-width:210mm;margin:0 auto 1.5rem;padding:16mm 15mm;border:1px solid var(--line);box-shadow:0 1px 8px rgba(20,33,43,.12);font-family:var(--doc);font-size:11pt;line-height:1.4;color:#000}
+.paper h1{font-size:17pt;margin:0 0 .2rem}
+.paper h2{font-size:12.5pt;margin:1.1rem 0 .4rem}
+.paper h3{font-size:11pt;margin:.9rem 0 .3rem}
+.paper p{margin:.35rem 0}
+.paper table{border-collapse:collapse;width:100%;margin:.4rem 0 .8rem;font-size:10pt}
+.paper th,.paper td{border:1px solid #444;padding:3px 6px;text-align:left;vertical-align:top}
+.paper th{background:#e9eef0}
+.paper td.r,.paper th.r{text-align:right}
+.paper tr.tot td{font-weight:bold;background:#f2f5f6}
+.paper .sub{color:#333;font-size:10pt}
+.paper .sig td{height:2.6rem}
+.paper .nb td,.paper .nb th{border:0;padding:3px 6px 3px 0}
+.paper .line{display:inline-block;min-width:11rem;border-bottom:1px solid #000;height:1em}
+.pb{page-break-before:always;break-before:page}
+.doc-tools{max-width:210mm;margin:0 auto 1rem;display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+
+@media print{
+  html{font-size:11pt}
+  body{background:#fff}
+  .no-print{display:none!important}
+  main{max-width:none;padding:0;margin:0}
+  .paper{border:0;box-shadow:none;margin:0;padding:0;max-width:none}
+  @page{size:A4;margin:16mm 15mm}
+}
+@media (prefers-reduced-motion:no-preference){.btn{transition:background .12s}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+</head>
+<body>
+<div id="app"></div>
+<input type="file" id="openFile" accept=".json,application/json" hidden>
+<input type="file" id="csvFile" accept=".csv,text/csv" hidden>
+
+<script>
+'use strict';
+/* ---------- constants ---------- */
+const BUILTIN=[
+  ['rates','Rates and taxes','Rates and taxes'],
+  ['electricity','Electricity','Electricity'],
+  ['water','Water','Water'],
+  ['sewerage','Sewerage','Sewerage'],
+  ['refuse','Refuse removal','Refuse removal'],
+  ['municipal_other','Municipal levies and other charges','Municipal charges'],
+  ['rent','Rent','Rent'],
+  ['bc_levy','Body corporate levies','Body corporate levies'],
+  ['hoa_levy','Homeowners\u2019 association levies','Homeowners association levies'],
+  ['security','Security','Security'],
+  ['home_ins','Home insurance','Insurance'],
+  ['building_ins','Building insurance','Insurance'],
+  ['repairs','Repairs and maintenance','Repairs and maintenance'],
+  ['cleaning','Cleaning','Cleaning'],
+  ['garden','Garden service','Garden service'],
+  ['internet','Internet and telephone','Telephone and internet'],
+  ['bond','Bond interest','Interest paid'],
+  ['other','Other','Other expenses']
+];
+const TAXPAYERS=['Sole trader','Commission earner','Employee','Owner-operator company'];
+const USES=[['office','Home office'],['trade','Trade'],['private','Private']];
+const STATUS=[['draft','Draft'],['signed','Signed off'],['processed','Processed']];
+
+/* ---------- state ---------- */
+function newClient(){
+  return {
+    app:'home-office-apportionment', v:1,
+    name:'', taxpayerType:'Sole trader', scenario:'A', vat:false,
+    address:'', owner:'', ownerCapacity:'', company:'',
+    employerLetter:'', decision:'', notes:'',
+    loanAccount:'', vatAccount:'VAT input', journalMode:'utilities', rentAccount:'Rent',
+    signPlace:'', signDate:'', companySigner:'', companySignerCapacity:'Director',
+    effectiveFrom:'',
+    property:{totalArea:'',measuredOn:'',measuredBy:'',planLink:'',rooms:[]},
+    types:BUILTIN.map(([key,label,account])=>({key,label,account,builtin:true})),
+    apport:{}, bond:{unlocked:false,justification:''},
+    claims:[]
+  };
+}
+let S=newClient();
+let ui={tab:'client',claim:null,doc:null,taxYear:null,csvClaim:null};
+let dirty=false;
+let dirH=null, curFile='';
+
+/* ---------- helpers ---------- */
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const num=v=>{const n=parseFloat(v);return isFinite(n)?n:0};
+const r2=n=>Math.round((n+Number.EPSILON)*100)/100;
+const money=n=>'R '+(n<0?'-':'')+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0');
+const fd=s=>{if(!s)return '';const d=new Date(s+'T00:00:00');return isNaN(d)?s:d.toLocaleDateString('en-ZA',{day:'numeric',month:'long',year:'numeric'})};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const getP=p=>p.split('.').reduce((o,k)=>o==null?o:o[k],S);
+function setP(p,v){const ks=p.split('.');let o=S;for(let i=0;i<ks.length-1;i++){if(o[ks[i]]==null)o[ks[i]]={};o=o[ks[i]]}o[ks[ks.length-1]]=v}
+const typeOf=key=>S.types.find(t=>t.key===key);
+const isLocked=t=>t&&t.key==='bond'&&!S.bond.unlocked;
+
+function areas(){
+  const rooms=S.property.rooms;
+  const biz=rooms.filter(r=>r.use!=='private').reduce((a,r)=>a+num(r.area),0);
+  const sum=rooms.reduce((a,r)=>a+num(r.area),0);
+  const tot=num(S.property.totalArea);
+  return {biz,sum,tot,pct:tot>0?biz/tot*100:0};
+}
+function pctFor(key){
+  const t=typeOf(key); if(!t||isLocked(t))return 0;
+  const a=S.apport[key];
+  return a&&a.override?num(a.pct):areas().pct;
+}
+function basisFor(key){
+  const a=S.apport[key];
+  if(a&&a.override)return 'Agreed percentage: '+(a.reason||'(reason not recorded)');
+  return 'Floor area ('+areas().biz.toFixed(2)+' of '+areas().tot.toFixed(2)+' m\u00b2)';
+}
+function calcLine(l){
+  const total=num(l.total), vat=S.vat?num(l.vat):0, net=total-vat, p=pctFor(l.type)/100;
+  const bizNet=r2(net*p), bizVat=r2(vat*p);
+  return {total,vat,net,bizNet,bizVat,biz:r2(bizNet+bizVat)};
+}
+function claimTotals(c){
+  const T={total:0,vat:0,biz:0,bizVat:0,bizNet:0};
+  c.lines.forEach(l=>{const x=calcLine(l);T.total+=x.total;T.vat+=x.vat;T.biz+=x.biz;T.bizVat+=x.bizVat;T.bizNet+=x.bizNet});
+  return T;
+}
+function periodText(c){return fd(c.start)+' to '+fd(c.end)}
+function selOpts(opts,val){return opts.map(o=>{const v=Array.isArray(o)?o[0]:o,l=Array.isArray(o)?o[1]:o;return `<option value="${esc(v)}"${v===val?' selected':''}>${esc(l)}</option>`}).join('')}
+const inp=(p,type='text',extra='')=>`<input type="${type}" data-p="${p}" value="${esc(getP(p))}" ${extra}>`;
+const chk=(p,extra='')=>`<input type="checkbox" data-p="${p}" data-bool ${getP(p)?'checked':''} ${extra}>`;
+const sel=(p,opts,extra='')=>`<select data-p="${p}" ${extra}>${selOpts(opts,getP(p))}</select>`;
+const lnk=p=>`<div class="row" style="flex-wrap:nowrap;gap:.35rem">${inp(p)}<button class="btn alt sm" data-act="browse:${p}">Browse</button><button class="btn alt sm" data-act="openlink:${p}">Open</button></div>`;
+const fld=(label,html,hint='')=>`<div class="fld"><label class="f">${label}</label>${html}${hint?`<p class="hint">${hint}</p>`:''}</div>`;
+
+/* ---------- views ---------- */
+function header(){
+  return `<div class="top no-print">
+    <h1>Home Office Apportionment</h1>
+    <div class="who"><span class="wn">${esc(S.name||'No client loaded')}</span> <span style="opacity:.7"></span> ${dirty?'<span class="dirty">\u2022 unsaved changes</span>':''}</div>
+    <div class="tools">
+      <button class="btn ghost sm" data-act="newClient">New client</button>
+      <button class="btn ghost sm" data-act="open">Open client</button>
+      <button class="btn ghost sm" data-act="importFile">Import file</button>
+      <button class="btn sm" style="background:#f0a431;border-color:#f0a431;color:#14212b" data-act="save">Save client</button>
+    </div></div>`;
+}
+function nav(){
+  const tabs=[['client','Client'],['property','Property and rooms'],['apport','Apportionment'],['claims','Claims'],['docs','Documents']];
+  return `<nav class="no-print">${tabs.map(([k,l])=>`<button class="${ui.tab===k?'on':''}" data-act="tab:${k}">${l}</button>`).join('')}</nav>`;
+}
+
+function viewClient(){
+  const B=S.scenario==='B';
+  return `
+  <div class="card"><h2>Client</h2>
+    <div class="g2">
+      ${fld('Client name',inp('name'))}
+      ${fld('Taxpayer type',sel('taxpayerType',TAXPAYERS,'data-r'))}
+      ${fld('Scenario',sel('scenario',[['A','A \u2013 Home office claim for SARS'],['B','B \u2013 Owner-operator reimbursement']],'data-r'))}
+      <div class="fld"><label class="f">VAT</label><label class="check">${chk('vat','data-r')} Client is a VAT vendor</label>
+        <p class="hint">When on, each expense line carries its own VAT and the business percentage is applied to net and VAT.</p></div>
+    </div>
+  </div>
+  <div class="card"><h2>Property</h2>
+    <div class="g2">
+      ${fld('Property address',inp('address'))}
+      ${fld(B?'Property owner':'Taxpayer / property owner',inp('owner'))}
+    </div>
+  </div>
+  ${B?`<div class="card"><h2>Owner and company</h2>
+    <div class="g2">
+      ${fld('Company name',inp('company','text','placeholder="e.g. Kemstan (Pty) Ltd trading as Achem"'))}
+      ${fld('Owner\u2019s capacity in the company',inp('ownerCapacity','text','placeholder="e.g. sole shareholder"'))}
+      ${fld('Signing place',inp('signPlace'))}
+      ${fld('Agreement date',inp('signDate','date'))}
+      ${fld('Company signatory',inp('companySigner'))}
+      ${fld('Company signatory capacity',inp('companySignerCapacity'))}
+    </div></div>
+    <div class="card"><h2>Journal accounts</h2>
+    <div class="g2">
+      ${fld('Journal type',sel('journalMode',[['utilities','Utilities \u2013 one debit per expense type'],['rent','Rent only \u2013 single rent line']],'data-r'))}
+      ${fld('Owner\u2019s loan account (credit)',inp('loanAccount','text','placeholder="e.g. Loan Account \u2013 A. Boshoff"'))}
+      ${S.journalMode==='rent'?fld('Rent account (debit)',inp('rentAccount')):''}
+      ${S.vat?fld('VAT input account (debit)',inp('vatAccount')):''}
+    </div>
+    <p class="hint">Account names for each expense type are set on the Apportionment tab.</p></div>`
+  :`<div class="card"><h2>Employer requirement</h2>
+    <div class="g2">
+      ${fld('Employer\u2019s letter',lnk('employerLetter'),'Where the employer requires the work to be done from home, SARS expects this letter.')}
+      ${fld('Practitioner decision',inp('decision','text','placeholder="Qualifies / does not qualify, and why"'))}
+    </div></div>`}
+  <div class="card"><h2>Notes</h2>${`<textarea data-p="notes">${esc(S.notes)}</textarea>`}</div>`;
+}
+
+function viewProperty(){
+  const A=areas(), P=S.property;
+  const mismatch=A.tot>0&&A.sum>A.tot+0.005;
+  return `
+  <div class="card"><h2>Building</h2>
+    <div class="g3">
+      ${fld('Total building area (m\u00b2)',inp('property.totalArea','number','step="0.01" min="0"'))}
+      ${fld('Measured on',inp('property.measuredOn','date'))}
+      ${fld('Measured by',inp('property.measuredBy'))}
+    </div>
+    ${fld('Floor plan',lnk('property.planLink'))}
+  </div>
+  <div class="card"><h2>Rooms and areas</h2>
+    ${mismatch?`<div class="warn">The rooms listed add up to more than the total building area.</div>`:''}
+    <div class="scroll"><table class="tbl">
+      <thead><tr><th>Room or area</th><th style="width:7rem">Area (m\u00b2)</th><th style="width:9rem">Use</th><th>Photo</th><th>Plan</th><th></th></tr></thead>
+      <tbody>${P.rooms.length?P.rooms.map((r,i)=>`<tr>
+        <td>${inp(`property.rooms.${i}.name`)}</td>
+        <td>${inp(`property.rooms.${i}.area`,'number','step="0.01" min="0"')}</td>
+        <td>${sel(`property.rooms.${i}.use`,USES)}</td>
+        <td>${lnk(`property.rooms.${i}.photo`)}</td>
+        <td>${lnk(`property.rooms.${i}.planRef`)}</td>
+        <td><button class="btn del sm" data-act="delRoom:${i}">Remove</button></td></tr>`).join('')
+        :`<tr><td colspan="6" class="empty">No rooms yet. Add each home office, trade and private area with its measured size.</td></tr>`}</tbody>
+    </table></div>
+    <div class="row" style="margin-top:.7rem"><button class="btn alt" data-act="addRoom">Add room</button></div>
+  </div>
+  <div class="card"><h2>Floor area calculation</h2>
+    <div class="stat">
+      <div><b data-c="area:biz"></b><span>Business area (home office and trade)</span></div>
+      <div><b data-c="area:tot"></b><span>Total building area</span></div>
+      <div><b data-c="area:pct"></b><span>Floor area percentage</span></div>
+    </div></div>`;
+}
+
+function viewApport(){
+  const bondLocked=!S.bond.unlocked;
+  const rows=S.types.map((t,i)=>{
+    const lk=isLocked(t);
+    const a=S.apport[t.key]||{};
+    const ov=!!a.override;
+    const miss=ov&&!lk&&!String(a.reason||'').trim();
+    const row=`<tr class="${lk?'lk':''}">
+      <td><b>${esc(t.label)}</b>${lk?' <span class="pill">Locked</span>':''}</td>
+      <td class="r"><b data-c="pct:${t.key}"></b></td>
+      <td>${chk(`apport.${t.key}.override`,`data-r ${lk?'disabled':''}`)}</td>
+      <td>${inp(`apport.${t.key}.pct`,'number',`step="0.01" min="0" max="100" ${(!ov||lk)?'disabled':''}`)}</td>
+      <td>${inp(`apport.${t.key}.reason`,'text',`placeholder="${ov?'Reason (required)':''}" ${(!ov||lk)?'disabled':''} ${miss?'style="border-color:#c2410c"':''}`)}</td>
+      <td>${inp(`types.${i}.account`)}</td>
+      <td>${t.builtin?'':`<button class="btn del sm" data-act="delType:${i}">Remove</button>`}</td></tr>`;
+    const note=lk?`<tr class="note"><td colspan="7">Excluded. Bond interest is only apportioned where the practitioner has recorded that the client qualifies, for example a guesthouse or other genuine trade use of a defined part of the property. Unlock it below once that is established.</td></tr>`:'';
+    return row+note;
+  }).join('');
+  return `
+  <div class="card"><h2>Apportionment table</h2>
+    <div class="row" style="margin-bottom:.6rem">
+      <div>Floor area percentage: <b data-c="area:pct"></b></div><div class="spacer"></div>
+      <div style="width:13rem"><label class="f">Effective from</label>${inp('effectiveFrom','date')}</div>
+    </div>
+    <p class="hint" style="margin-bottom:.6rem">Every expense takes the floor area percentage unless you override it. Each override needs a reason; it prints in the agreement and the SARS pack.</p>
+    <div class="scroll"><table class="tbl">
+      <thead><tr><th>Expense type</th><th class="r">Applied</th><th>Override</th><th style="width:7rem">Fixed %</th><th>Reason</th><th>Journal account</th><th></th></tr></thead>
+      <tbody>${rows}</tbody></table></div>
+    <div class="row" style="margin-top:.8rem">
+      <input type="text" id="newType" placeholder="New expense type" style="max-width:18rem">
+      <button class="btn alt" data-act="addType">Add expense type</button>
+    </div>
+  </div>
+  <div class="card"><h2>Bond interest</h2>
+    <label class="check">${chk('bond.unlocked','data-r')} Practitioner confirms this client qualifies for bond interest apportionment</label>
+    ${bondLocked?`<p class="hint">Locked. It stays on every claim checklist, greyed out, so the team can see it was considered.</p>`
+      :fld('Justification (prints in the agreement and the SARS pack)',`<textarea data-p="bond.justification">${esc(S.bond.justification)}</textarea>`)}
+  </div>`;
+}
+
+function viewClaims(){
+  if(ui.claim!=null&&S.claims[ui.claim])return viewClaim(ui.claim);
+  const today=new Date().toISOString().slice(0,10);
+  return `
+  <div class="card"><h2>New claim</h2>
+    <div class="row">
+      <div><label class="f">Period start</label><input type="date" id="ncStart" value=""></div>
+      <div><label class="f">Period end</label><input type="date" id="ncEnd" value=""></div>
+      <div style="align-self:flex-end"><button class="btn" data-act="newClaim">Create claim</button></div>
+    </div>
+    <p class="hint">A claim can cover any period: a month, two months or a full year.</p></div>
+  <div class="card"><h2>Claims</h2>
+    ${S.claims.length?`<table class="tbl"><thead><tr><th>No.</th><th>Period</th><th>Status</th><th class="r">Business portion</th><th></th></tr></thead><tbody>
+    ${S.claims.map((c,i)=>`<tr><td><b>${c.no}</b></td><td>${esc(periodText(c))}</td>
+      <td><span class="pill s${c.status==='draft'?1:c.status==='signed'?2:3}">${esc((STATUS.find(s=>s[0]===c.status)||[])[1]||'')}</span></td>
+      <td class="r" data-c="claim:${i}:biz"></td>
+      <td class="r"><button class="btn alt sm" data-act="openClaim:${i}">Open</button> <button class="btn del sm" data-act="delClaim:${i}">Delete</button></td></tr>`).join('')}
+    </tbody></table>`:`<p class="empty">No claims yet. Create the first one above.</p>`}
+  </div>`;
+}
+
+function viewClaim(ci){
+  const c=S.claims[ci];
+  const known=new Set(S.types.map(t=>t.key));
+  const unassigned=c.lines.map((l,li)=>({l,li})).filter(x=>!known.has(x.l.type));
+  const addressed=S.types.filter(t=>!isLocked(t)&&(c.none[t.key]||c.lines.some(l=>l.type===t.key))).length;
+  const open=S.types.filter(t=>!isLocked(t)).length;
+  const blocks=S.types.map(t=>blockFor(ci,t)).join('');
+  return `
+  <div class="card">
+    <div class="row" style="margin-bottom:.6rem"><button class="btn alt sm" data-act="backClaims">\u2039 All claims</button><h2 style="margin:0">Claim ${c.no}</h2></div>
+    <div class="g3">
+      ${fld('Period start',inp(`claims.${ci}.start`,'date'))}
+      ${fld('Period end',inp(`claims.${ci}.end`,'date'))}
+      ${fld('Status',sel(`claims.${ci}.status`,STATUS,'data-r'))}
+    </div>
+    <div class="row">
+      <button class="btn alt" data-act="importCsv:${ci}">Import CSV</button>
+      <span class="hint" style="margin:0">Columns: date, description, expense_type, net, vat, total, attachment</span>
+      <div class="spacer"></div>
+    </div>
+  </div>
+  ${unassigned.length?`<div class="card"><h2>Unassigned lines</h2><p class="hint" style="margin-bottom:.5rem">Choose an expense type for each line.</p>
+    <table class="tbl"><tbody>${unassigned.map(({l,li})=>`<tr>
+      <td>${esc(l.date)}</td><td>${esc(l.desc)}</td><td class="r">${money(num(l.total))}</td>
+      <td style="width:16rem">${sel(`claims.${ci}.lines.${li}.type`,[['','Choose type\u2026'],...S.types.filter(t=>!isLocked(t)).map(t=>[t.key,t.label])],'data-r')}</td>
+      <td><button class="btn del sm" data-act="delLine:${ci}:${li}">Remove</button></td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="card"><h2>Expense checklist</h2>
+    <p class="hint" style="margin-bottom:.7rem">${addressed} of ${open} expense types dealt with. For each type, add its lines or tick \u201cNone this period\u201d.</p>
+    ${blocks}
+  </div>
+  <div class="card"><h2>Claim totals</h2>
+    <div class="stat">
+      <div><b data-c="claim:${ci}:total"></b><span>Total of lines</span></div>
+      ${S.vat?`<div><b data-c="claim:${ci}:vat"></b><span>VAT on lines</span></div>`:''}
+      <div><b data-c="claim:${ci}:biz"></b><span>Business portion to reimburse</span></div>
+      ${S.vat?`<div><b data-c="claim:${ci}:bizVat"></b><span>of which VAT</span></div>`:''}
+    </div>
+    <div class="row" style="margin-top:.6rem">
+      <button class="btn" data-act="docClaim:${ci}">Reimbursement claim form</button>
+      <button class="btn alt" data-act="docJournal:${ci}" ${c.status==='draft'?'disabled title="Sign off the claim first"':''}>Journal (PDF)</button>
+      <button class="btn alt" data-act="csvJournal:${ci}" ${c.status==='draft'?'disabled title="Sign off the claim first"':''}>Journal (CSV)</button>
+    </div>
+  </div>`;
+}
+
+function blockFor(ci,t){
+  const c=S.claims[ci];
+  if(isLocked(t)){
+    return `<div class="exp locked"><div class="exp-h"><strong>${esc(t.label)}</strong><span class="pill">Locked</span><span>Excluded unless unlocked on the Apportionment tab.</span></div></div>`;
+  }
+  const idx=c.lines.map((l,li)=>({l,li})).filter(x=>x.l.type===t.key);
+  const done=c.none[t.key]||idx.length;
+  return `<div class="exp ${done?'done':''}">
+    <div class="exp-h"><strong>${esc(t.label)}</strong>
+      <span>Applied <b data-c="pct:${t.key}"></b></span>
+      <label class="check" style="font-weight:500">${chk(`claims.${ci}.none.${t.key}`)} None this period</label>
+      <div class="spacer"></div>
+      <button class="btn alt sm" data-act="addLine:${ci}:${t.key}">Add line</button></div>
+    ${idx.length?`<div class="lines scroll"><table class="tbl"><thead><tr>
+      <th style="width:9.5rem">Date</th><th>Description</th><th style="width:7.5rem" class="r">Total (R)</th>
+      ${S.vat?'<th style="width:7rem" class="r">VAT (R)</th>':''}<th>Attachment</th><th class="r" style="width:8rem">Business portion</th><th></th></tr></thead><tbody>
+      ${idx.map(({li})=>`<tr>
+        <td>${inp(`claims.${ci}.lines.${li}.date`,'date')}</td>
+        <td>${inp(`claims.${ci}.lines.${li}.desc`)}</td>
+        <td>${inp(`claims.${ci}.lines.${li}.total`,'number','step="0.01" style="text-align:right"')}</td>
+        ${S.vat?`<td>${inp(`claims.${ci}.lines.${li}.vat`,'number','step="0.01" style="text-align:right"')}</td>`:''}
+        <td>${lnk(`claims.${ci}.lines.${li}.att`)}</td>
+        <td class="r" data-c="line:${ci}:${li}:biz"></td>
+        <td><button class="btn del sm" data-act="delLine:${ci}:${li}">Remove</button></td></tr>`).join('')}
+      </tbody></table></div>`:''}
+  </div>`;
+}
+
+function viewDocs(){
+  const B=S.scenario==='B';
+  const yrs=[];const y0=new Date().getFullYear();for(let y=y0-5;y<=y0+1;y++)yrs.push(y);
+  if(ui.taxYear==null)ui.taxYear=defaultTaxYear();
+  return `<div class="card"><h2>Documents</h2>
+  ${B?`<p>Business Use of Residence agreement between the company and the owner, with the apportionment schedule attached.</p>
+    <button class="btn" data-act="docAgreement">Agreement</button>
+    <p class="hint" style="margin-top:1rem">The reimbursement claim form and journal are produced from each claim on the Claims tab.</p>`
+  :`<p>SARS supporting pack for the home office claim.</p>
+    <div class="row"><div style="width:16rem"><label class="f">Tax year ending February</label>
+      <select id="taxYear">${yrs.map(y=>`<option value="${y}"${y===ui.taxYear?' selected':''}>${y}</option>`).join('')}</select></div>
+      <div style="align-self:flex-end"><button class="btn" data-act="docSars">SARS pack</button></div></div>`}
+  </div>`;
+}
+function defaultTaxYear(){
+  let latest='';
+  S.claims.forEach(c=>c.lines.forEach(l=>{const d=l.date||c.end||'';if(d>latest)latest=d}));
+  const d=latest?new Date(latest+'T00:00:00'):new Date();
+  return d.getMonth()>=2?d.getFullYear()+1:d.getFullYear();
+}
+
+/* ---------- documents ---------- */
+function warnings(){
+  const w=[];
+  const A=areas();
+  if(A.tot<=0)w.push('Total building area is not set.');
+  if(A.tot>0&&A.sum>A.tot+0.005)w.push('Rooms add up to more than the total building area.');
+  S.types.forEach(t=>{const a=S.apport[t.key];if(a&&a.override&&!isLocked(t)&&!String(a.reason||'').trim())w.push(`Override on \u201c${t.label}\u201d has no reason.`)});
+  if(S.bond.unlocked&&!String(S.bond.justification||'').trim())w.push('Bond interest is unlocked without a justification.');
+  S.claims.forEach(c=>{
+    const un=c.lines.filter(l=>!typeOf(l.type)).length;if(un)w.push(`Claim ${c.no} has ${un} unassigned line(s).`);
+    const lk=c.lines.filter(l=>isLocked(typeOf(l.type))).length;if(lk)w.push(`Claim ${c.no} has line(s) under bond interest while it is locked.`);
+  });
+  return w;
+}
+function warnBox(extra=[]){
+  const w=[...extra,...warnings()];
+  return w.length?`<div class="warn no-print"><b>Check before printing</b><ul>${w.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:'';
+}
+function viewDoc(){
+  const d=ui.doc;
+  return `<div class="doc-tools no-print">
+    <button class="btn alt" data-act="closeDoc">\u2039 Back</button>
+    <button class="btn" data-act="print">Print / Save as PDF</button></div>
+    ${d.warn||''}<div class="paper">${d.html}</div>`;
+}
+const sigLines=(left,right)=>`<table class="sig"><tr><td style="width:50%"><b>${left[0]}</b><br>Name: ${esc(left[1])}<br>Capacity: ${esc(left[2])}<br><br>Signature:<br><br>Date: ${esc(left[3]||'')}</td>
+<td><b>${right[0]}</b><br>Name: ${esc(right[1])}<br>Capacity: ${esc(right[2])}<br><br>Signature:<br><br>Date: ${esc(right[3]||'')}</td></tr></table>`;
+
+function apportionTable(){
+  return `<table><thead><tr><th>Expense type</th><th class="r" style="width:5.5rem">Business %</th><th>Basis</th></tr></thead><tbody>
+  ${S.types.filter(t=>!isLocked(t)).map(t=>`<tr><td>${esc(t.label)}</td><td class="r">${pctFor(t.key).toFixed(2)}%</td><td>${esc(basisFor(t.key))}</td></tr>`).join('')}
+  </tbody></table>
+  ${S.bond.unlocked?`<p><b>Bond interest:</b> ${esc(S.bond.justification||'')}</p>`:''}`;
+}
+function roomsTable(){
+  const A=areas();
+  return `<table><thead><tr><th>Room or area</th><th class="r" style="width:6rem">Area (m\u00b2)</th><th style="width:7rem">Use</th></tr></thead><tbody>
+  ${S.property.rooms.map(r=>`<tr><td>${esc(r.name)}</td><td class="r">${num(r.area).toFixed(2)}</td><td>${esc((USES.find(u=>u[0]===r.use)||[])[1]||'')}</td></tr>`).join('')}
+  <tr class="tot"><td>Business area</td><td class="r">${A.biz.toFixed(2)}</td><td></td></tr>
+  <tr class="tot"><td>Total building area</td><td class="r">${A.tot.toFixed(2)}</td><td></td></tr>
+  <tr class="tot"><td>Floor area percentage</td><td class="r">${A.pct.toFixed(2)}%</td><td></td></tr></tbody></table>`;
+}
+
+function docAgreement(){
+  const bizRooms=S.property.rooms.filter(r=>r.use!=='private');
+  const html=`
+  <h1 style="text-align:center">Business Use of Residence \u2013 Agreement</h1>
+  <p style="margin-top:1rem">This agreement records the arrangement between the company and the property owner regarding the business use of a residential property.</p>
+  <h2>1. Parties</h2>
+  <p><b>1.1 The Company:</b><br>${esc(S.company)}</p>
+  <p><b>1.2 The Property Owner:</b><br>${esc(S.owner)}${S.ownerCapacity?`, being the ${esc(S.ownerCapacity)} of the Company and owner`:', being the owner'} of the residential property situated at:<br>${esc(S.address)}</p>
+  <h2>2. Business Use of Residence</h2>
+  <p>The Property Owner confirms that certain areas of the residence${bizRooms.length?' ('+bizRooms.map(r=>esc(r.name)).join(', ')+')':''} are used exclusively for business purposes, as listed in Schedule A. These areas are not used for private or domestic purposes.</p>
+  <h2>3. Apportionment and Reimbursement</h2>
+  <p>The Company is entitled to reimburse the Property Owner for the business-use portion of municipal and related expenses, based on a reasonable and documented apportionment, as set out in Schedule A. The apportionment will be reviewed should the use of the property change.</p>
+  <h2>4. Record Keeping</h2>
+  <p>This agreement is maintained for accounting, VAT and compliance purposes and may be relied upon should the arrangement be reviewed by SARS.</p>
+  <p style="margin-top:1rem">Signed at ${S.signPlace?'<u>'+esc(S.signPlace)+'</u>':'<span class="line"></span>'} on ${S.signDate?'<u>'+esc(fd(S.signDate))+'</u>':'<span class="line"></span>'}</p>
+  ${sigLines(['For and on behalf of the Company',S.companySigner,S.companySignerCapacity],['For and on behalf of the Property Owner',S.owner,'Property Owner'])}
+  <div class="pb"></div>
+  <h1>Schedule A</h1>
+  <p class="sub">Property: ${esc(S.address)}${S.effectiveFrom?'. Effective from '+esc(fd(S.effectiveFrom)):''}</p>
+  <h2>Areas</h2>${roomsTable()}
+  <h2>Apportionment</h2>${apportionTable()}`;
+  ui.doc={html,warn:warnBox(S.company&&S.owner?[]:['Company or owner name is missing.'])};
+}
+
+function docClaim(ci){
+  const c=S.claims[ci];
+  const known=new Set(S.types.map(t=>t.key));
+  const lines=[];
+  S.types.forEach(t=>c.lines.forEach(l=>{if(l.type===t.key)lines.push({t,l})}));
+  const T=claimTotals(c);
+  const atts=[...new Set(c.lines.map(l=>String(l.att||'').trim()).filter(Boolean))];
+  const nCol=S.vat?7:6;
+  const html=`
+  <h1>${esc(S.company||S.name)}</h1>
+  <h2 style="margin-top:0">Home Office Reimbursement Claim Form</h2>
+  <table class="nb"><tr><th style="width:9rem">Claim number</th><td>${c.no}</td><th style="width:7rem">Period</th><td>${esc(periodText(c))}</td></tr>
+  <tr><th>Property owner</th><td>${esc(S.owner)}</td><th>Property</th><td>${esc(S.address)}</td></tr></table>
+  <h2>Expenses</h2>
+  <table><thead><tr><th>Expense</th><th>Details</th><th class="r">Total (R)</th>${S.vat?'<th class="r">VAT (R)</th>':''}<th class="r">Applied %</th><th class="r">Business portion (R)</th><th>Attachment</th></tr></thead><tbody>
+  ${lines.length?lines.map(({t,l})=>{const x=calcLine(l);return `<tr><td>${esc(t.label)}</td><td>${esc([fd(l.date),l.desc].filter(Boolean).join(' \u2013 '))}</td>
+    <td class="r">${x.total.toFixed(2)}</td>${S.vat?`<td class="r">${x.vat.toFixed(2)}</td>`:''}
+    <td class="r">${pctFor(t.key).toFixed(2)}%</td><td class="r">${x.biz.toFixed(2)}</td><td>${esc(l.att||'')}</td></tr>`}).join('')
+    :`<tr><td colspan="${nCol}">No expenses recorded.</td></tr>`}
+  <tr class="tot"><td colspan="2">Total</td><td class="r">${T.total.toFixed(2)}</td>${S.vat?`<td class="r">${T.vat.toFixed(2)}</td>`:''}<td></td><td class="r">${T.biz.toFixed(2)}</td><td></td></tr></tbody></table>
+  ${S.vat?`<p>Business portion of VAT included above: ${money(T.bizVat)}</p>`:''}
+  <h2>Supporting documents</h2>
+  ${atts.length?`<ul>${atts.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`:'<p>None listed.</p>'}
+  <h2>Declaration</h2>
+  <p>I confirm that the expenses listed above were incurred in respect of the property at ${esc(S.address)} and that the percentages applied are those recorded in the apportionment schedule held on file.</p>
+  <table class="sig"><tr><td style="width:50%"><b>Claimant: ${esc(S.owner)}</b><br><br>Signature:<br><br>Date:</td><td><b>Approved for the company</b><br><br>Signature:<br><br>Date:</td></tr></table>`;
+  const extra=[];
+  const un=S.types.filter(t=>!isLocked(t)&&!c.none[t.key]&&!c.lines.some(l=>l.type===t.key)).length;
+  if(un)extra.push(`${un} expense type(s) are neither filled in nor ticked \u201cNone this period\u201d.`);
+  ui.doc={html,warn:warnBox(extra)};
+}
+
+function journalRows(c){
+  const rows=[], date=c.end;
+  const narr=`Home office reimbursement \u2013 claim ${c.no} (${c.start} to ${c.end})`;
+  const T=claimTotals(c);
+  if(S.journalMode==='rent'){
+    if(T.biz)rows.push({date,account:S.rentAccount,desc:narr,debit:T.biz,credit:0});
+  }else{
+    S.types.forEach(t=>{
+      const amt=c.lines.filter(l=>l.type===t.key).reduce((a,l)=>a+calcLine(l).bizNet,0);
+      if(r2(amt)!==0)rows.push({date,account:t.account||t.label,desc:narr,debit:r2(amt),credit:0});
+    });
+    if(S.vat&&r2(T.bizVat)!==0)rows.push({date,account:S.vatAccount,desc:narr,debit:r2(T.bizVat),credit:0});
+  }
+  const d=r2(rows.reduce((a,r)=>a+r.debit,0));
+  if(d)rows.push({date,account:S.loanAccount,desc:narr,debit:0,credit:d});
+  return rows;
+}
+function docJournal(ci){
+  const c=S.claims[ci], rows=journalRows(c);
+  const d=rows.reduce((a,r)=>a+r.debit,0), cr=rows.reduce((a,r)=>a+r.credit,0);
+  const html=`<h1>Journal \u2013 claim ${c.no}</h1>
+  <p class="sub">${esc(S.company||S.name)}<br>Period: ${esc(periodText(c))}</p>
+  <table><thead><tr><th>Date</th><th>Account</th><th>Description</th><th class="r">Debit (R)</th><th class="r">Credit (R)</th></tr></thead><tbody>
+  ${rows.map(r=>`<tr><td>${esc(fd(r.date))}</td><td>${esc(r.account)}</td><td>${esc(r.desc)}</td><td class="r">${r.debit?r.debit.toFixed(2):''}</td><td class="r">${r.credit?r.credit.toFixed(2):''}</td></tr>`).join('')}
+  <tr class="tot"><td colspan="3">Total</td><td class="r">${d.toFixed(2)}</td><td class="r">${cr.toFixed(2)}</td></tr></tbody></table>
+  <table class="sig"><tr><td style="width:50%">Prepared by:<br><br>Date:</td><td>Captured by:<br><br>Date:</td></tr></table>`;
+  const extra=[];
+  if(!S.loanAccount)extra.push('The owner\u2019s loan account is not set on the Client tab.');
+  ui.doc={html,warn:warnBox(extra)};
+}
+function csvJournal(ci){
+  const c=S.claims[ci], rows=journalRows(c);
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const out=['Date,Account,Description,Debit,Credit',...rows.map(r=>[r.date,q(r.account),q(r.desc),r.debit?r.debit.toFixed(2):'',r.credit?r.credit.toFixed(2):''].join(','))].join('\r\n');
+  download(`${safe(S.name||'client')}_journal_claim_${c.no}.csv`,out,'text/csv');
+}
+
+function docSars(){
+  const y=ui.taxYear, start=`${y-1}-03-01`, end=`${y}-02-${new Date(y,2,0).getDate()}`;
+  const items=[];
+  S.claims.forEach(c=>c.lines.forEach(l=>{const d=l.date||c.end||'';if(d>=start&&d<=end)items.push(l)}));
+  const rows=S.types.filter(t=>!isLocked(t)).map(t=>{
+    const ls=items.filter(l=>l.type===t.key);
+    if(!ls.length)return null;
+    const s=ls.reduce((a,l)=>{const x=calcLine(l);a.total+=x.total;a.vat+=x.vat;a.biz+=x.biz;return a},{total:0,vat:0,biz:0});
+    return {t,s};
+  }).filter(Boolean);
+  const G=rows.reduce((a,r)=>({total:a.total+r.s.total,vat:a.vat+r.s.vat,biz:a.biz+r.s.biz}),{total:0,vat:0,biz:0});
+  const photos=S.property.rooms.filter(r=>r.use!=='private'&&(r.photo||r.planRef));
+  const html=`
+  <h1>Home Office Claim \u2013 Supporting Pack</h1>
+  <p class="sub">Tax year: ${fd(start)} to ${fd(end)}</p>
+  <table class="nb"><tr><th style="width:11rem">Taxpayer</th><td>${esc(S.owner||S.name)}</td></tr>
+  <tr><th>Taxpayer type</th><td>${esc(S.taxpayerType)}</td></tr>
+  <tr><th>Property</th><td>${esc(S.address)}</td></tr></table>
+  <h2>1. Floor plan</h2>
+  <p>${S.property.planLink?'Reference: '+esc(S.property.planLink):'Floor plan not linked.'}${S.property.measuredOn?'<br>Measured on '+esc(fd(S.property.measuredOn)):''}${S.property.measuredBy?' by '+esc(S.property.measuredBy):''}</p>
+  <h2>2. Photographs</h2>
+  ${photos.length?`<table><thead><tr><th>Room</th><th style="width:7rem">Use</th><th>Photo reference</th><th>Plan reference</th></tr></thead><tbody>
+    ${photos.map(r=>`<tr><td>${esc(r.name)}</td><td>${esc((USES.find(u=>u[0]===r.use)||[])[1]||'')}</td><td>${esc(r.photo||'')}</td><td>${esc(r.planRef||'')}</td></tr>`).join('')}</tbody></table>`:'<p>No photographs linked.</p>'}
+  <h2>3. Area calculation</h2>${roomsTable()}
+  <h2>4. Apportionment</h2>${apportionTable()}
+  <h2>5. Expense schedule</h2>
+  <table><thead><tr><th>Expense</th><th class="r">Total (R)</th>${S.vat?'<th class="r">VAT (R)</th>':''}<th class="r">Business %</th><th class="r">Business portion (R)</th></tr></thead><tbody>
+  ${rows.length?rows.map(({t,s})=>`<tr><td>${esc(t.label)}</td><td class="r">${s.total.toFixed(2)}</td>${S.vat?`<td class="r">${s.vat.toFixed(2)}</td>`:''}<td class="r">${pctFor(t.key).toFixed(2)}%</td><td class="r">${s.biz.toFixed(2)}</td></tr>`).join('')
+  :`<tr><td colspan="${S.vat?5:4}">No expenses recorded in this tax year.</td></tr>`}
+  <tr class="tot"><td>Total</td><td class="r">${G.total.toFixed(2)}</td>${S.vat?`<td class="r">${G.vat.toFixed(2)}</td>`:''}<td></td><td class="r">${G.biz.toFixed(2)}</td></tr></tbody></table>
+  ${S.employerLetter?`<h2>6. Employer\u2019s letter</h2><p>Reference: ${esc(S.employerLetter)}</p>`:''}
+  <h2>${S.employerLetter?'7':'6'}. Declaration</h2>
+  <p>I declare that the floor plan, photographs and expenses in this pack are a true and correct record, that the areas marked as home office or trade are used as shown, and that the percentages applied are those set out in section 4.</p>
+  <table class="sig"><tr><td style="width:50%">Signature:<br><br>Name: ${esc(S.owner||S.name)}</td><td>Date:</td></tr></table>`;
+  const extra=[];
+  if(!items.length)extra.push('No expense lines fall in this tax year.');
+  ui.doc={html,warn:warnBox(extra)};
+}
+
+/* ---------- file handling ---------- */
+const safe=s=>String(s).replace(/[^\w\-]+/g,'_').replace(/^_+|_+$/g,'')||'client';
+function download(name,text,mime){
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:mime}));
+  a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+let curClientId=null;
+async function saveClient(){
+  try{
+    await Tutin.ready();
+    if(!curClientId){
+      const c=await Tutin.pickClient({title:'Save for which client?',hint:S.name||''});
+      if(!c)return;
+      curClientId=c.id;if(!S.name)S.name=c.name;
+    }
+    await Tutin.docSave('home-office-apportionment',curClientId,S);
+    dirty=false;render();
+  }catch(e){alert('Could not save: '+e.message)}
+}
+async function openCurrent(){
+  try{
+    await Tutin.ready();
+    const id=Tutin.currentClientId();
+    if(!id){return openFromTutin()}
+    const d=await Tutin.docLoad('home-office-apportionment',id);
+    if(d){loadClient(d);curClientId=id;return}
+    const cl=(await Tutin.clients()).find(x=>x.id===id);
+    S=newClient();S.name=cl?cl.name:'';curClientId=id;curFile='';
+    ui={tab:'client',claim:null,doc:null,taxYear:null,csvClaim:null};dirty=false;render();
+  }catch(e){alert('Could not open: '+e.message)}
+}
+async function openFromTutin(){
+  try{
+    await Tutin.ready();
+    const ids=await Tutin.docClientIds('home-office-apportionment');
+    const c=await Tutin.pickClient({title:'Open which client?',onlyIds:ids,extra:{label:'Import a file instead',fn:()=>document.getElementById('openFile').click()}});
+    if(!c)return;
+    const d=await Tutin.docLoad('home-office-apportionment',c.id);
+    if(!d){alert('No saved record found for this client.');return}
+    loadClient(d);curClientId=c.id;Tutin.setCurrentClient(c.id);
+  }catch(e){alert('Could not open: '+e.message)}
+}
+async function openFolder(){
+  if(!window.showDirectoryPicker){alert('Opening a client folder needs Microsoft Edge or Google Chrome.');return}
+  if(dirty&&!confirm('You have unsaved changes. Continue without saving?'))return;
+  try{
+    const h2=await showDirectoryPicker({mode:'readwrite'});
+    let loaded=false;
+    for await(const [n,e] of h2.entries()){
+      if(e.kind!=='file'||!n.toLowerCase().endsWith('.json'))continue;
+      try{const o=JSON.parse(await (await e.getFile()).text());
+        if(o&&o.app==='home-office-apportionment'){loadClient(o);curFile=n;loaded=true;break}}catch(_){}
+    }
+    dirH=h2;
+    if(!loaded){S=newClient();curFile='';ui={tab:'client',claim:null,doc:null,taxYear:null,csvClaim:null};dirty=false;
+      alert('No client file in this folder yet. Fill in the client and click Save client file; it will be saved here.')}
+    render();
+  }catch(e){}
+}
+async function browseLink(p){
+  if(!window.showOpenFilePicker){alert('Browsing for files needs Microsoft Edge or Google Chrome. You can type the file name instead.');return}
+  try{
+    const o={multiple:false};if(dirH)o.startIn=dirH;
+    const [fh]=await showOpenFilePicker(o);
+    let v=fh.name;
+    if(dirH){const rel=await dirH.resolve(fh);
+      if(rel)v=rel.join('/');else alert('That file is outside the client folder, so only its name is stored.')}
+    else alert('No client folder is open, so only the file name is stored. Use Open client folder first to store the path.');
+    setP(p,v);markDirty();render();
+  }catch(e){}
+}
+async function openLink(p){
+  const v=String(getP(p)||'').trim();
+  if(!v)return;
+  if(/^https?:\/\//i.test(v)){window.open(v,'_blank');return}
+  if(!dirH){alert('Open the client folder first, then this link can be opened.');return}
+  try{
+    const parts=v.split('/').filter(Boolean);let d=dirH;
+    for(let i=0;i<parts.length-1;i++)d=await d.getDirectoryHandle(parts[i]);
+    const f=await (await d.getFileHandle(parts[parts.length-1])).getFile();
+    window.open(URL.createObjectURL(f),'_blank');
+  }catch(e){alert('The file \u201c'+v+'\u201d was not found in the client folder.')}
+}
+function loadClient(obj){
+  if(!obj||obj.app!=='home-office-apportionment'){alert('This is not a Home Office Apportionment client file.');return}
+  const base=newClient();
+  S=Object.assign(base,obj);
+  S.property=Object.assign(base.property,obj.property||{});
+  S.bond=Object.assign(base.bond,obj.bond||{});
+  S.claims.forEach(c=>{c.none=c.none||{};c.lines=c.lines||[]});
+  S.types=S.types&&S.types.length?S.types:base.types;
+  ui={tab:'client',claim:null,doc:null,taxYear:null,csvClaim:null};dirty=false;render();
+}
+
+/* ---------- CSV import ---------- */
+function parseCSV(t){
+  const rows=[];let r=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===','){r.push(f);f=''}
+    else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(f);f='';rows.push(r);r=[]}
+    else f+=ch;}
+  if(f!==''||r.length){r.push(f);rows.push(r)}
+  return rows.filter(x=>x.some(v=>v.trim()!==''));
+}
+const cleanNum=v=>{const n=parseFloat(String(v==null?'':v).replace(/[^\d.\-]/g,''));return isFinite(n)?n:null};
+function normDate(s){
+  s=String(s||'').trim();
+  const m=s.match(/^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/);
+  return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:s;
+}
+function importCSV(ci,text){
+  const rows=parseCSV(text);
+  if(rows.length<2){alert('The CSV has no data rows.');return}
+  const h=rows[0].map(x=>x.trim().toLowerCase());
+  const col=(...names)=>h.findIndex(x=>names.includes(x));
+  const iD=col('date'),iDe=col('description','desc','charge'),iT=col('expense_type','type','expense','expense type'),
+        iN=col('net','amount excl','net amount'),iV=col('vat'),iTo=col('total','amount','amount incl'),iA=col('attachment','ref','reference');
+  let n=0;
+  rows.slice(1).forEach(r=>{
+    let tot=iTo>=0?cleanNum(r[iTo]):null, vat=iV>=0?cleanNum(r[iV]):null, net=iN>=0?cleanNum(r[iN]):null;
+    if(tot==null&&net!=null)tot=net+(vat||0);
+    if(tot==null)return;
+    const tv=iT>=0?String(r[iT]||'').trim().toLowerCase():'';
+    const t=S.types.find(x=>x.key.toLowerCase()===tv||x.label.toLowerCase()===tv);
+    S.claims[ci].lines.push({id:uid(),type:t?t.key:'',date:iD>=0?normDate(r[iD]):'',desc:iDe>=0?(r[iDe]||'').trim():'',total:tot.toFixed(2),vat:(vat||0).toFixed(2),att:iA>=0?(r[iA]||'').trim():''});
+    n++;
+  });
+  dirty=true;render();
+  alert(n+' line(s) imported.'+(S.vat?'':' VAT is ignored because this client is not a VAT vendor.'));
+}
+
+/* ---------- rendering ---------- */
+function refreshCalcs(){
+  document.querySelectorAll('[data-c]').forEach(el=>{
+    const [k,a,b,c]=el.dataset.c.split(':');let v='';
+    try{
+      if(k==='area'){const A=areas();v=a==='biz'?A.biz.toFixed(2)+' m\u00b2':a==='tot'?A.tot.toFixed(2)+' m\u00b2':A.pct.toFixed(2)+'%'}
+      else if(k==='pct'){v=pctFor(a).toFixed(2)+'%'}
+      else if(k==='line'){v=money(calcLine(S.claims[+a].lines[+b])[c])}
+      else if(k==='claim'){v=money(claimTotals(S.claims[+a])[b])}
+    }catch(e){}
+    el.textContent=v;
+  });
+}
+function render(){
+  const y=window.scrollY;
+  let body;
+  if(ui.doc)body=viewDoc();
+  else if(ui.tab==='client')body=viewClient();
+  else if(ui.tab==='property')body=viewProperty();
+  else if(ui.tab==='apport')body=viewApport();
+  else if(ui.tab==='claims')body=viewClaims();
+  else body=viewDocs();
+  document.getElementById('app').innerHTML=header()+(ui.doc?'':nav())+`<main>${body}</main>`;
+  refreshCalcs();
+  window.scrollTo(0,y);
+}
+function markDirty(){if(!dirty){dirty=true;const w=document.querySelector('.top .who');if(w&&!w.querySelector('.dirty'))w.insertAdjacentHTML('beforeend',' <span class="dirty">\u2022 unsaved changes</span>')}}
+
+/* ---------- events ---------- */
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.id==='taxYear'){return}
+  if(!el.dataset||!el.dataset.p||el.type==='checkbox'||el.tagName==='SELECT')return;
+  setP(el.dataset.p,el.value);markDirty();refreshCalcs();
+  if(el.dataset.p==='name'){const w=document.querySelector('.top .who');if(w){const n=w.querySelector('.wn');if(n)n.textContent=S.name||'No client loaded'}}
+});
+document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el.id==='taxYear'){ui.taxYear=+el.value;return}
+  if(el.id==='openFile'||el.id==='csvFile')return;
+  if(!el.dataset||!el.dataset.p)return;
+  if(el.type!=='checkbox'&&el.tagName!=='SELECT')return;
+  const v=el.type==='checkbox'?el.checked:el.value;
+  setP(el.dataset.p,v);markDirty();
+  if(el.dataset.r!==undefined)render();else refreshCalcs();
+});
+document.getElementById('openFile').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{try{loadClient(JSON.parse(rd.result));curClientId=null}catch(err){alert('That file could not be read as a client file.')}};
+  rd.readAsText(f);e.target.value='';
+});
+document.getElementById('csvFile').addEventListener('change',e=>{
+  const f=e.target.files[0];if(!f||ui.csvClaim==null)return;
+  const ci=ui.csvClaim;const rd=new FileReader();
+  rd.onload=()=>importCSV(ci,rd.result);
+  rd.readAsText(f);e.target.value='';
+});
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b||b.disabled)return;
+  const [act,a,b2]=b.dataset.act.split(':');
+  const sure=()=>!dirty||confirm('You have unsaved changes. Continue without saving?');
+  switch(act){
+    case 'tab':ui.tab=a;ui.claim=null;ui.doc=null;render();break;
+    case 'newClient':if(sure()){S=newClient();dirH=null;curFile='';curClientId=null;ui={tab:'client',claim:null,doc:null,taxYear:null,csvClaim:null};dirty=false;render()}break;
+    case 'open':if(sure())openFromTutin();break;
+    case 'importFile':if(sure())document.getElementById('openFile').click();break;
+    case 'save':saveClient();break;
+    case 'openFolder':openFolder();break;
+    case 'browse':browseLink(a);break;
+    case 'openlink':openLink(a);break;
+    case 'addRoom':S.property.rooms.push({id:uid(),name:'',area:'',use:'office',photo:'',planRef:''});markDirty();render();break;
+    case 'delRoom':S.property.rooms.splice(+a,1);markDirty();render();break;
+    case 'addType':{
+      const v=document.getElementById('newType').value.trim();if(!v)break;
+      let key='x_'+safe(v).toLowerCase();while(typeOf(key))key+='_';
+      S.types.splice(S.types.length-1,0,{key,label:v,account:v,builtin:false});markDirty();render();break;}
+    case 'delType':{
+      const t=S.types[+a];
+      if(S.claims.some(c=>c.lines.some(l=>l.type===t.key))){alert('This expense type is used in a claim. Remove those lines first.');break}
+      S.types.splice(+a,1);delete S.apport[t.key];markDirty();render();break;}
+    case 'newClaim':{
+      const s=document.getElementById('ncStart').value,en=document.getElementById('ncEnd').value;
+      if(!s||!en){alert('Enter the period start and end.');break}
+      if(en<s){alert('The period end is before the start.');break}
+      const no=S.claims.reduce((m,c)=>Math.max(m,c.no),0)+1;
+      S.claims.push({id:uid(),no,start:s,end:en,status:'draft',none:{},lines:[]});
+      ui.claim=S.claims.length-1;markDirty();render();break;}
+    case 'openClaim':ui.claim=+a;render();window.scrollTo(0,0);break;
+    case 'backClaims':ui.claim=null;render();break;
+    case 'delClaim':if(confirm('Delete claim '+S.claims[+a].no+' and all its lines?')){S.claims.splice(+a,1);ui.claim=null;markDirty();render()}break;
+    case 'addLine':S.claims[+a].lines.push({id:uid(),type:b2,date:'',desc:'',total:'',vat:'',att:''});S.claims[+a].none[b2]=false;markDirty();render();break;
+    case 'delLine':S.claims[+a].lines.splice(+b2,1);markDirty();render();break;
+    case 'importCsv':ui.csvClaim=+a;document.getElementById('csvFile').click();break;
+    case 'docClaim':docClaim(+a);render();window.scrollTo(0,0);break;
+    case 'docJournal':docJournal(+a);render();window.scrollTo(0,0);break;
+    case 'csvJournal':csvJournal(+a);break;
+    case 'docAgreement':docAgreement();render();window.scrollTo(0,0);break;
+    case 'docSars':docSars();render();window.scrollTo(0,0);break;
+    case 'closeDoc':ui.doc=null;render();break;
+    case 'print':window.print();break;
+  }
+});
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+render();
+Tutin.ready().then(()=>{openCurrent();Tutin.onClientChange(()=>{if(!dirty||confirm('You have unsaved changes. Switch client anyway?'))openCurrent()})});
+</script>
+</body>
+</html>
