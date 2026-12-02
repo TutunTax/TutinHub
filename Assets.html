@@ -1,0 +1,3892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tutin Asset Register v7.12</title>
+<style>
+  :root {
+    --accent: #840811;
+    --accent-light: #f9e8e9;
+    --accent-hover: #6a0609;
+    --surface: #f7f7f5;
+    --surface2: #efefec;
+    --border: #d4d4ce;
+    --border2: #b8b8b0;
+    --text: #1a1a18;
+    --text2: #5a5a54;
+    --text3: #8a8a82;
+    --white: #ffffff;
+    --green: #1a7a3c;
+    --green-light: #e8f5ee;
+    --amber: #c47800;
+    --amber-light: #fff8e8;
+    --red: #c00;
+    --red-light: #ffeaea;
+    --override: #2563eb;
+    --override-light: #eff6ff;
+    --radius: 6px;
+    --shadow: 0 1px 4px rgba(0,0,0,0.10);
+  }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'Inter',system-ui,sans-serif; font-size:13px; background:var(--surface); color:var(--text); min-height:100vh; display:flex; flex-direction:column; }
+  
+  /* Header */
+  .app-header { background:var(--white); border-bottom:2px solid var(--accent); padding:0 16px; display:flex; align-items:center; gap:12px; height:48px; flex-shrink:0; position:sticky; top:0; z-index:100; }
+  .app-header .logo { font-size:15px; font-weight:700; color:var(--accent); letter-spacing:-0.3px; }
+  .app-header .client-name { font-size:12px; color:var(--text2); padding:3px 8px; background:var(--surface); border:1px solid var(--border); border-radius:4px; }
+  .header-right { margin-left:auto; display:flex; align-items:center; gap:8px; }
+  
+  /* Nav */
+  .app-nav { background:var(--white); border-bottom:1px solid var(--border); padding:0 16px; display:flex; gap:2px; flex-shrink:0; overflow-x:auto; position:sticky; top:48px; z-index:99; }
+  .app-nav button { padding:8px 14px; border:none; background:none; cursor:pointer; font-size:12px; font-weight:500; color:var(--text2); border-bottom:2px solid transparent; margin-bottom:-1px; white-space:nowrap; transition:all .15s; }
+  .app-nav button:hover { color:var(--text); background:var(--surface); }
+  .app-nav button.active { color:var(--accent); border-bottom-color:var(--accent); font-weight:600; }
+  
+  /* Main */
+  .app-main { flex:1; display:flex; flex-direction:column; }
+  .tab-panel { display:none; padding:16px; flex-direction:column; gap:12px; }
+  .tab-panel.active { display:flex; }
+  
+  /* Cards */
+  .card { background:var(--white); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; }
+  .card-header { padding:10px 14px; background:var(--surface); border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+  .card-title { font-size:12px; font-weight:600; color:var(--text); text-transform:uppercase; letter-spacing:0.4px; flex:1; }
+  .card-body { padding:14px; }
+  
+  /* Buttons */
+  .btn { display:inline-flex; align-items:center; gap:5px; padding:6px 12px; border-radius:4px; border:1px solid transparent; cursor:pointer; font-size:12px; font-weight:500; transition:all .15s; white-space:nowrap; }
+  .btn-primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .btn-primary:hover { background:var(--accent-hover); }
+  .btn-secondary { background:var(--white); color:var(--text); border-color:var(--border2); }
+  .btn-secondary:hover { background:var(--surface); border-color:var(--text3); }
+  .btn-ghost { background:transparent; color:var(--accent); border:none; padding:4px 8px; }
+  .btn-ghost:hover { background:var(--accent-light); }
+  .btn-sm { padding:4px 8px; font-size:11px; }
+  .btn-danger { background:#fff; color:var(--red); border-color:var(--red); }
+  .btn-danger:hover { background:var(--red-light); }
+  .btn-override { background:var(--override-light); color:var(--override); border-color:var(--override); }
+  .btn-override:hover { background:#dbeafe; }
+  
+  /* Tables */
+  .tbl { width:100%; border-collapse:collapse; font-size:12px; }
+  .tbl th { background:var(--surface); padding:7px 10px; text-align:left; font-weight:600; font-size:11px; color:var(--text2); border-bottom:1px solid var(--border); white-space:nowrap; }
+  .tbl th.r, .tbl td.r { text-align:right; }
+  .tbl td { padding:7px 10px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .tbl tr:last-child td { border-bottom:none; }
+  .tbl tr:hover td { background:var(--surface); }
+  .tbl .subtotal td { font-weight:600; background:var(--surface); border-top:1px solid var(--border2); }
+  .tbl .grand-total td { font-weight:700; background:#f0f0ec; border-top:2px solid var(--text); }
+  .tbl .group-header td { background:var(--surface2); font-weight:600; font-size:11px; color:var(--text2); text-transform:uppercase; letter-spacing:0.3px; }
+  
+  /* Badges */
+  .badge { display:inline-block; padding:1px 6px; border-radius:3px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.3px; }
+  .badge-green { background:var(--green-light); color:var(--green); }
+  .badge-amber { background:var(--amber-light); color:var(--amber); }
+  .badge-red { background:var(--red-light); color:var(--red); }
+  .badge-blue { background:var(--override-light); color:var(--override); }
+  .badge-gray { background:var(--surface2); color:var(--text3); }
+  
+  /* Forms */
+  .form-group { margin-bottom:12px; }
+  .form-group label { display:block; font-size:11px; font-weight:600; color:var(--text2); margin-bottom:4px; text-transform:uppercase; letter-spacing:0.3px; }
+  .field-hint { font-size:10px; color:var(--text3); margin-top:3px; line-height:1.4; display:none; }
+  .field-hint.hint-visible { display:block; }
+  .field-hint strong { color:var(--text2); font-weight:600; }
+  .hint-btn { display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; border-radius:50%; background:var(--surface2); border:1px solid var(--border2); font-size:9px; font-weight:700; color:var(--text3); cursor:pointer; margin-left:5px; vertical-align:middle; line-height:1; flex-shrink:0; }
+  .hint-btn:hover { background:var(--accent-light); border-color:var(--accent); color:var(--accent); }
+  .hint-btn.active { background:var(--accent-light); border-color:var(--accent); color:var(--accent); }
+  input, select, textarea { width:100%; padding:6px 9px; border:1px solid var(--border); border-radius:4px; font-size:12px; color:var(--text); background:var(--white); outline:none; }
+  input:focus, select:focus, textarea:focus { border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-light); }
+  input.override-active { border-color:var(--override); background:var(--override-light); font-weight:600; }
+  input.field-warn { border-color:var(--amber); background:var(--amber-light); }
+  .field-warn-msg { font-size:10px; color:var(--amber); margin-top:3px; font-weight:600; }
+  input.field-error, select.field-error, textarea.field-error { border-color:var(--red); background:var(--red-light); }
+  .field-error-msg { font-size:10px; color:var(--red); margin-top:3px; font-weight:600; }
+  
+  /* Grid */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; }
+  .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; }
+  
+  /* Stats */
+  .stat-box { background:var(--white); border:1px solid var(--border); border-radius:var(--radius); padding:14px; }
+  .stat-label { font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.4px; color:var(--text3); margin-bottom:4px; }
+  .stat-value { font-size:18px; font-weight:700; color:var(--text); font-family:'JetBrains Mono',monospace; }
+  .stat-sub { font-size:11px; color:var(--text3); margin-top:2px; }
+  
+  /* Override indicator */
+  .override-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--override); margin-right:4px; }
+  .formula-dot { display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--text3); margin-right:4px; }
+  
+  /* Monthly grid */
+  .monthly-grid { overflow-x:auto; }
+  .monthly-grid table { min-width:1100px; }
+  .month-cell { position:relative; }
+  .month-val { font-family:'JetBrains Mono',monospace; }
+  .month-val.has-override { color:var(--override); font-weight:600; }
+  .month-val.zero { color:var(--text3); }
+  .edit-overlay { display:none; position:absolute; top:0; left:0; right:0; bottom:0; z-index:10; }
+  .month-input-wrap { display:flex; align-items:center; gap:4px; }
+  .month-input-wrap input { width:90px; font-family:'JetBrains Mono',monospace; font-size:12px; padding:3px 6px; }
+  
+  /* Modal */
+  .modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.4); z-index:1000; align-items:center; justify-content:center; }
+  .modal-bg.open { display:flex; }
+  .modal { background:var(--white); border-radius:var(--radius); width:min(600px,95vw); max-height:90vh; overflow-y:auto; box-shadow:0 8px 32px rgba(0,0,0,0.18); }
+  .modal-header { padding:14px 18px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:8px; }
+  .modal-title { font-size:14px; font-weight:600; flex:1; }
+  .modal-body { padding:18px; }
+  .modal-footer { padding:12px 18px; border-top:1px solid var(--border); display:flex; justify-content:flex-end; gap:8px; }
+  
+  /* Toolbar */
+  .toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+  .toolbar .sep { flex:1; }
+  
+  /* Info box */
+  .info-box { padding:10px 12px; border-radius:4px; font-size:12px; line-height:1.5; }
+  .info-box.blue { background:var(--override-light); border-left:3px solid var(--override); color:#1e40af; }
+  .info-box.amber { background:var(--amber-light); border-left:3px solid var(--amber); color:#92400e; }
+  .info-box.green { background:var(--green-light); border-left:3px solid var(--green); color:#14532d; }
+  
+  /* File input */
+  .file-drop { border:2px dashed var(--border2); border-radius:6px; padding:24px; text-align:center; cursor:pointer; color:var(--text3); transition:all .15s; }
+  .file-drop:hover { border-color:var(--accent); color:var(--text); }
+  
+  /* Tag */
+  .tag { display:inline-flex; align-items:center; gap:4px; padding:2px 7px; background:var(--surface2); border-radius:3px; font-size:11px; color:var(--text2); font-weight:500; }
+  
+  /* Section label */
+  .section-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--text3); margin-bottom:8px; }
+  
+  /* Movement table */
+  .movement-tbl td:not(:first-child) { font-family:'JetBrains Mono',monospace; font-size:12px; }
+  
+  /* Confirm badge */
+  .confirm-row { display:flex; align-items:center; gap:6px; padding:4px 0; }
+  .confirm-month { font-size:12px; font-weight:600; width:40px; color:var(--text2); }
+  
+  /* Tree view — collapsible groups in PPE table */
+  .tbl tr.group-header { cursor:pointer; user-select:none; }
+  .tbl tr.group-header:hover td { background:var(--surface2); }
+  .group-toggle { display:inline-block; width:16px; text-align:center; font-size:10px; color:var(--text3); margin-right:4px; transition:transform .15s; }
+  .tbl tr.asset-row td { padding-left:28px; }
+  .tbl tr.asset-row { transition:opacity .1s; }
+  .tbl tr.asset-row.hidden { display:none; }
+
+  /* Frozen-header scroll wrapper for monthly and assets tables */
+  .frozen-wrap { overflow:auto; max-height:520px; }
+  .frozen-wrap thead th { position:sticky; top:0; z-index:3; box-shadow:0 1px 0 var(--border2); }
+  .frozen-wrap thead th.sticky-left { position:sticky; left:0; z-index:4; }
+  .frozen-wrap td.sticky-left { position:sticky; left:0; background:var(--white); z-index:1; }
+  .frozen-wrap tr.group-header td.sticky-left { background:var(--surface2); }
+  .frozen-wrap tr.subtotal td.sticky-left { background:var(--surface); }
+  .frozen-wrap tr.grand-total td.sticky-left { background:#f0f0ec; }
+
+  /* Monthly collapsed group rows */
+  .mo-asset-row.mo-hidden { display:none; }
+
+  @media (max-width:768px) {
+    .grid-2, .grid-3, .grid-4 { grid-template-columns:1fr; }
+  }
+
+  /* Toast notification */
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+    background: var(--text); color: #fff; padding: 9px 18px; border-radius: 6px;
+    font-size: 12px; font-weight: 500; z-index: 9999; opacity: 0;
+    transition: opacity .2s, transform .2s; pointer-events: none; white-space: nowrap;
+  }
+  .toast.toast-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .toast.toast-green { background: var(--green); }
+  .toast.toast-red { background: var(--red); }
+
+  /* Journal preview modal table */
+  .journal-tbl { width:100%; border-collapse:collapse; font-size:11px; }
+  .journal-tbl th { background:var(--surface); padding:5px 8px; text-align:left; font-weight:600; border-bottom:1px solid var(--border); }
+  .journal-tbl td { padding:4px 8px; border-bottom:1px solid var(--border); }
+  .journal-tbl tr:last-child td { border-bottom:none; }
+  .journal-tbl .r { text-align:right; font-family:'JetBrains Mono',monospace; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+</head>
+<body>
+
+<div id="toast" class="toast"></div>
+
+<div class="app-header">
+  <div class="logo">Asset Register</div>
+  <div id="hdr-client" class="client-name">No client loaded</div>
+  <div class="header-right">
+    <span id="save-state" style="font-size:11px;color:#fff;opacity:.85;padding:0 6px;"></span>
+  </div>
+</div>
+
+<div class="app-nav">
+  <button onclick="showTab('dashboard')" class="active" id="nav-dashboard">Dashboard</button>
+  <button onclick="showTab('assets')" id="nav-assets">Assets</button>
+  <button onclick="showTab('settings')" id="nav-settings">Settings</button>
+</div>
+
+<div class="app-main">
+
+  <!-- ═══ DASHBOARD ═══ -->
+  <div id="tab-dashboard" class="tab-panel active">
+    <div class="toolbar">
+      <div class="section-label">Property, Plant &amp; Equipment</div>
+      <div class="sep"></div>
+      <label style="font-size:12px;font-weight:500;color:var(--text2);">Year ended:</label>
+      <select id="dash-year" onchange="renderDashboard()" style="width:auto;"></select>
+      <span id="dash-year-closed-badge" style="display:none;" class="badge badge-green">🔒 Year Closed</span>
+      <span id="dash-year-open-badge"   style="display:none;" class="badge badge-amber">Open Year</span>
+      <div class="sep"></div>
+      <label style="font-size:12px;font-weight:500;color:var(--text2);">Group:</label>
+      <select id="dash-group-filter" onchange="renderDashboard()" style="width:auto;"><option value="">All groups</option></select>
+      <label style="font-size:12px;font-weight:500;color:var(--text2);">Show:</label>
+      <select id="dash-section-filter" onchange="renderDashboard()" style="width:auto;">
+        <option value="">All</option>
+        <option value="existing">Existing</option>
+        <option value="additions">Additions</option>
+        <option value="disposals">Disposals</option>
+      </select>
+      <div class="sep"></div>
+      <button id="btn-close-year"  class="btn btn-secondary btn-sm" onclick="closeYear()"  style="display:none;">🔒 Close Year</button>
+      <button id="btn-reopen-year" class="btn btn-secondary btn-sm" onclick="reopenYear()" style="display:none;">🔓 Reopen Year</button>
+      <div class="sep"></div>
+      <button class="btn btn-secondary btn-sm" onclick="toggleMonthCols()" id="btn-toggle-months" title="Show/hide monthly columns">📅 Hide Months</button>
+      <button class="btn btn-secondary btn-sm" onclick="exportPDF()">⬇ Export PDF</button>
+    </div>
+
+    <div class="grid-4" id="dash-stats"></div>
+
+    <!-- Main register table — spreadsheet layout -->
+    <div class="card" style="padding:0;">
+      <div class="card-header" style="padding:10px 14px;">
+        <div class="card-title" id="dash-reg-title">Asset Register</div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-secondary btn-sm" onclick="dashExpandAll(true)">Expand all</button>
+          <button class="btn btn-secondary btn-sm" onclick="dashExpandAll(false)">Collapse all</button>
+        </div>
+      </div>
+      <div class="frozen-wrap" id="dash-reg-wrap" style="max-height:600px;">
+        <div id="dash-reg-table"></div>
+      </div>
+    </div>
+
+    <!-- Post Journals section -->
+    <div class="card" id="dash-journals-card">
+      <div class="card-header">
+        <div class="card-title">Post Depreciation Journals</div>
+        <div style="font-size:11px;color:var(--text3);">Post &amp; Lock each month after processing in your accounting system</div>
+      </div>
+      <div id="dash-journals-body" style="padding:14px;"></div>
+    </div>
+
+    <!-- Movement & Deferred Tax -->
+    <div class="card">
+      <div class="card-header"><div class="card-title">Carrying Value Movement — Accounting &amp; Tax Basis</div></div>
+      <div id="dash-movement-table" style="overflow-x:auto;"></div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">Deferred Tax</div></div>
+      <div id="dash-deferred-tax" style="padding:14px;"></div>
+    </div>
+  </div>
+
+  <!-- ═══ ASSETS ═══ -->
+  <div id="tab-assets" class="tab-panel">
+    <div class="toolbar">
+      <input type="search" placeholder="Search assets…" id="asset-search" oninput="renderAssets()" style="width:220px;">
+      <select id="asset-group-filter" onchange="renderAssets()" style="width:auto;"><option value="">All groups</option></select>
+    </div>
+    <div style="display:flex;gap:0;height:calc(100vh - 140px);overflow:hidden;">
+      <!-- Left: asset list -->
+      <div style="width:42%;min-width:320px;overflow-y:auto;border-right:1px solid var(--border);display:flex;flex-direction:column;">
+        <div style="padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;">
+          <button class="btn btn-primary btn-sm" style="width:100%;" onclick="openAssetModal(null)">+ Add Asset</button>
+        </div>
+        <div id="assets-list-wrap" style="flex:1;overflow-y:auto;"></div>
+      </div>
+      <!-- Right: asset detail + ledger -->
+      <div style="flex:1;overflow-y:auto;padding:0 16px 16px;">
+        <div id="asset-detail-wrap">
+          <div style="display:flex;align-items:center;justify-content:center;height:200px;color:var(--text3);font-size:13px;">
+            Select an asset to view its ledger
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ SETTINGS ═══ -->
+  <div id="tab-settings" class="tab-panel">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Client Details</div></div>
+        <div class="card-body">
+          <div class="form-group"><label>Client Name</label><input id="s-name" type="text"></div>
+          <div class="form-group"><label>Tax Reference No.</label><input id="s-taxref" type="text"></div>
+          <div class="form-group"><label>VAT No.</label><input id="s-vat" type="text"></div>
+          <div class="form-group"><label>Financial Year End (MM-DD)</label><input id="s-fyend" type="text" placeholder="02-28 or 03-31"></div>
+          <div class="form-group"><label>Current Year</label><input id="s-yr" type="number"></div>
+          <div class="form-group"><label>Tax Rate (%)</label><input id="s-taxrate" type="number" step="0.1"></div>
+          <div class="form-group"><label>Capitalisation Threshold (R)</label><input id="s-threshold" type="number"></div>
+          <div class="form-group"><label>Prepared by</label><input id="s-prep" type="text"></div>
+          <div class="form-group"><label>Reviewed by</label><input id="s-review" type="text"></div>
+          <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Asset Groups</div>
+          <button class="btn btn-secondary btn-sm" onclick="openGroupModal(null)">+ Add Group</button>
+        </div>
+        <div class="card-body" id="groups-list"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-header"><div class="card-title">Notes</div></div>
+      <div class="card-body">
+        <textarea id="s-notes" rows="5" style="font-size:12px;"></textarea>
+        <button class="btn btn-secondary btn-sm" onclick="saveNotes()" style="margin-top:8px;">Save Notes</button>
+      </div>
+    </div>
+
+    <div class="card" style="grid-column:1/-1;">
+      <div class="card-header">
+        <div class="card-title">Accounting System &amp; Journal Accounts</div>
+        <button class="btn btn-primary btn-sm" onclick="saveAccountingSettings()">Save</button>
+      </div>
+      <div class="card-body">
+        <div class="form-group" style="max-width:280px;margin-bottom:16px;">
+          <label>Accounting System</label>
+          <select id="s-accsys">
+            <option value="sage">Sage 200 / Sage One</option>
+            <option value="qbo">QuickBooks Online</option>
+            <option value="generic">Generic (CSV)</option>
+          </select>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:12px;">
+          Configure the Sage/QBO account names for each asset group. These appear in journal CSV exports.
+          Leave blank to use the default account name.
+        </div>
+        <div style="overflow-x:auto;">
+          <table class="tbl" style="min-width:700px;" id="s-accounts-table">
+            <thead><tr>
+              <th>Group</th>
+              <th>Depreciation Expense Account</th>
+              <th>Accumulated Depreciation Account</th>
+              <th>Asset Cost Account</th>
+              <th>Asset Disposal Account</th>
+            </tr></thead>
+            <tbody id="s-accounts-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Asset Modal -->
+<div class="modal-bg" id="asset-modal">
+  <div class="modal" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="asset-modal-title">Add Asset</div>
+      <button class="btn btn-ghost" onclick="closeModal('asset-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid-2">
+
+        <div class="form-group" style="grid-column:1/-1">
+          <label>Description <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,'h-desc')">?</span></label>
+          <input id="m-desc" type="text" placeholder="e.g. Adult Golf Set 1/6" oninput="clearFieldError('m-desc')">
+          <div class="field-hint" id="h-desc">A unique name for this asset. For batches of identical items use a numbering convention such as <strong>1/6, 2/6</strong> etc. so each item can be disposed of individually.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Serial / Ref No.<span class="hint-btn" onclick="toggleHint(this,'h-serial')">?</span></label>
+          <input id="m-serial" type="text" placeholder="e.g. SN12345 or invoice ref">
+          <div class="field-hint" id="h-serial">Serial number, asset tag, or invoice reference. Optional but useful for identification and insurance claims.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Asset Group <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,'h-group')">?</span></label>
+          <select id="m-group" onchange="onGroupChange(); clearFieldError('m-group')"></select>
+          <div class="field-hint" id="h-group">Groups assets by type for reporting. The group sets default depreciation rates — you can override them per asset below.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Acquisition Date <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,'h-date')">?</span></label>
+          <input id="m-date" type="date" onchange="clearFieldError('m-date')">
+          <div class="field-hint" id="h-date">Date the asset was purchased or brought into use. Depreciation starts from this date. For sole prop contributions to a company, use the date of transfer to the company.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Cost (R) <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,'h-cost')">?</span></label>
+          <input id="m-cost" type="number" step="0.01" min="0" placeholder="0.00" oninput="clearFieldError('m-cost'); clearFieldError('m-residual')">
+          <div class="field-hint" id="h-cost">Original cost price including VAT if not VAT-registered, or excluding VAT if VAT-registered. For contributed assets, use the agreed transfer value.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Residual Value — Accounting Only (R)<span class="hint-btn" onclick="toggleHint(this,'h-residual')">?</span></label>
+          <input id="m-residual" type="number" step="0.01" min="0" placeholder="1" oninput="clearFieldError('m-residual')">
+          <div class="field-hint" id="h-residual">The estimated value at end of useful life, used for <strong>accounting depreciation only</strong>. Enter <strong>R1</strong> if there is no meaningful resale value — this simply means the asset depreciates to the R1 minimum floor. Values above R1 reduce the depreciable base (e.g. a vehicle with R50,000 trade-in value). Tax depreciation always uses the full cost as the base and ignores this field entirely.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Tax Method<span class="hint-btn" onclick="toggleHint(this,'h-taxmethod')">?</span></label>
+          <select id="m-tax-method" onchange="toggleTaxMethod()">
+            <option value="s11e">S11(e) Wear &amp; Tear</option>
+            <option value="s12c">S12C Accelerated (40/20/20/20)</option>
+            <option value="none">Tax: None — still depreciates for accounting</option>
+            <option value="nodep">No Depreciation (land / non-depreciating property)</option>
+          </select>
+          <div class="field-hint" id="h-taxmethod">SARS depreciation method for the income tax return. <strong>S11(e)</strong> is the standard wear-and-tear allowance (most assets). <strong>S12C</strong> is the accelerated 40/20/20/20 allowance for qualifying manufacturing plant. <strong>Tax: None</strong> for assets that depreciate for accounting but carry no SARS tax depreciation. <strong>No Depreciation</strong> for assets that do not depreciate at all — neither for accounting nor for tax (e.g. bare land, fixed property held at cost with no write-off).</div>
+        </div>
+
+        <div class="form-group" id="m-s11e-wrap">
+          <label id="m-s11e-label">Write-off Period (years) <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,'h-s11e')">?</span></label>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <input id="m-s11e" type="number" step="1" min="1" placeholder="e.g. 5" style="width:100px;flex-shrink:0;"
+                   oninput="onS11ePeriodInput(); clearFieldError('m-s11e')">
+            <div id="m-rate-derived" style="font-size:11px;color:var(--text3);padding:4px 0;">
+              — enter years above
+            </div>
+          </div>
+          <div class="field-hint" id="h-s11e">The number of years over which the asset is written off — same period applies to both accounting and SARS tax depreciation. Common periods: computers &amp; IT <strong>3yr</strong>, office furniture <strong>6yr</strong>, motor vehicles <strong>5yr</strong>, plant &amp; machinery <strong>5yr</strong>, golf &amp; sports equipment <strong>5yr</strong>, solar &amp; inverters <strong>3yr</strong>. For <em>Tax: None</em> assets, enter the accounting write-off period only.</div>
+          <div class="field-warn-msg" id="m-rate-warn" style="display:none;">⚠ Period is 0 — asset will show no depreciation.</div>
+        </div>
+
+        <!-- No-depreciation notice (shown when taxMethod = nodep) -->
+        <div id="m-nodep-notice" style="display:none;grid-column:1/-1;">
+          <div class="info-box amber">
+            <strong>No Depreciation</strong> — this asset will not depreciate for accounting or tax purposes.
+            The residual value field is ignored. The asset will appear on the PPE register at cost with zero accumulated depreciation.
+          </div>
+        </div>
+
+        <!-- Hidden field keeps accRate in sync — derived from period, never entered manually -->
+        <input id="m-rate" type="hidden" value="0">
+
+        <div class="form-group">
+          <label>Disposed?<span class="hint-btn" onclick="toggleHint(this,'h-disposed')">?</span></label>
+          <select id="m-disposed" onchange="toggleDisposal()">
+            <option value="false">No — still in use</option>
+            <option value="true">Yes — scrapped, sold or lost</option>
+          </select>
+          <div class="field-hint" id="h-disposed">Mark as disposed when the asset is sold, scrapped, stolen, or permanently taken out of use. Disposed assets are excluded from future depreciation but remain on the register for audit trail purposes.</div>
+        </div>
+
+        <div id="m-disposal-wrap" style="display:none;grid-column:1/-1;" class="grid-2">
+          <div class="form-group">
+            <label>Disposal Date <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,'h-disp-date')">?</span></label>
+            <input id="m-disp-date" type="date" onchange="clearFieldError('m-disp-date')">
+            <div class="field-hint" id="h-disp-date">Date the asset left the business — sale date, scrapping date, or date loss was confirmed.</div>
+          </div>
+          <div class="form-group">
+            <label>Disposal Proceeds (R)<span class="hint-btn" onclick="toggleHint(this,'h-disp-proc')">?</span></label>
+            <input id="m-disp-proc" type="number" step="0.01" min="0" placeholder="0.00">
+            <div class="field-hint" id="h-disp-proc">Amount received on disposal. Enter <strong>0</strong> if scrapped with no proceeds. The profit or loss on disposal (proceeds minus carrying value) will be shown in the journal.</div>
+          </div>
+          <div class="form-group" style="grid-column:1/-1">
+            <label>Disposal Reason<span class="hint-btn" onclick="toggleHint(this,'h-disp-reason')">?</span></label>
+            <input id="m-disp-reason" type="text" placeholder="e.g. Sold, Scrapped — beyond repair, Stolen — case no. 12345">
+            <div class="field-hint" id="h-disp-reason">Brief description of why the asset was removed. Reference a police case number for theft or an insurance claim number where applicable.</div>
+          </div>
+        </div>
+
+        <div class="form-group" style="grid-column:1/-1">
+          <label>Notes<span class="hint-btn" onclick="toggleHint(this,'h-notes')">?</span></label>
+          <textarea id="m-notes" rows="2" placeholder="Any additional information about this asset…"></textarea>
+          <div class="field-hint" id="h-notes">Optional. Location, condition, warranty expiry, supplier, linked school or venue, or any other relevant detail.</div>
+        </div>
+
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('asset-modal')">Cancel</button>
+      <button class="btn btn-danger btn-sm" id="m-delete-btn" onclick="deleteAsset()" style="display:none;margin-right:auto;">Delete Asset</button>
+      <button class="btn btn-secondary btn-sm" id="m-disposal-journal-btn" onclick="generateDisposalJournal()" style="display:none;" title="Download disposal journal CSV for Sage/QBO">⬇ Disposal Journal</button>
+      <button class="btn btn-primary" onclick="saveAsset()">Save Asset</button>
+    </div>
+  </div>
+</div>
+
+<!-- Override Modal -->
+<div class="modal-bg" id="override-modal">
+  <div class="modal" style="max-width:420px;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="override-modal-title">Override Monthly Amount</div>
+      <button class="btn btn-ghost" onclick="closeModal('override-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="info-box blue" style="margin-bottom:12px;" id="override-formula-info"></div>
+      <div class="form-group">
+        <label>Override Amount (R) — leave blank to use formula</label>
+        <input id="override-amount-input" type="number" step="0.01" placeholder="Leave blank = formula">
+      </div>
+      <div class="form-group">
+        <label>Reason / Note (optional)</label>
+        <input id="override-note-input" type="text" placeholder="e.g. Balance to spreadsheet">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('override-modal')">Cancel</button>
+      <button class="btn btn-danger btn-sm" onclick="clearOverride()" id="override-clear-btn">Clear override</button>
+      <button class="btn btn-primary" onclick="saveOverride()">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Group Modal -->
+<div class="modal-bg" id="group-modal">
+  <div class="modal" style="max-width:400px;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    <div class="modal-header">
+      <div class="modal-title" id="group-modal-title">Asset Group</div>
+      <button class="btn btn-ghost" onclick="closeModal('group-modal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group"><label>Group Name</label><input id="g-name" type="text"></div>
+      <div class="form-group"><label>Default Acc. Rate (%/yr)</label><input id="g-rate" type="number" step="0.01"></div>
+      <div class="form-group"><label>Default S11(e) Period (years)</label><input id="g-s11e" type="number" step="1"></div>
+      <div class="form-group"><label>Default Tax Method</label>
+        <select id="g-taxmethod">
+          <option value="s11e">S11(e)</option>
+          <option value="s12c">S12C</option>
+          <option value="none">Tax: None (accounting depr only)</option>
+          <option value="nodep">No Depreciation</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('group-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveGroup()">Save Group</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let db = null;
+let _isDirty = false;
+
+function _markDirty() {
+  if (!_isDirty) {
+    _isDirty = true;
+    _updateDirtyIndicator();
+  }
+}
+function _markClean() {
+  _isDirty = false;
+  _updateDirtyIndicator();
+}
+function _updateDirtyIndicator() {
+  const ind = document.getElementById('dirty-indicator');
+  if (ind) ind.style.display = _isDirty ? '' : 'none';
+}
+// Warn before closing/navigating away with unsaved changes
+window.addEventListener('beforeunload', e => {
+  if (_isDirty) { e.preventDefault(); e.returnValue = ''; }
+});
+let editingAssetId = null;
+let editingGroupId = null;
+let overrideContext = null; // {assetId, year, month}
+
+// All-months calendar lookup (always fixed)
+const ALL_MONTHS_NUM = {'Jan':1,'Feb':2,'Mar':3,'Apr':4,'May':5,'Jun':6,'Jul':7,'Aug':8,'Sep':9,'Oct':10,'Nov':11,'Dec':12};
+const NUM_TO_MONTH   = {1:'Jan',2:'Feb',3:'Mar',4:'Apr',5:'May',6:'Jun',7:'Jul',8:'Aug',9:'Sep',10:'Oct',11:'Nov',12:'Dec'};
+
+/**
+ * Parse fyEnd string ('MM-DD', e.g. '03-31' or '02-28') from client settings.
+ * Returns { endMonth (1-12), endDay } where endMonth is the last month of the FY.
+ */
+function parseFYEnd() {
+  const raw = db?.client?.fyEnd || '02-28';
+  const parts = raw.split('-');
+  const endMonth = parseInt(parts[0]) || 2;
+  const endDay   = parseInt(parts[1]) || 28;
+  return { endMonth, endDay };
+}
+
+/**
+ * Build the ordered list of month abbreviations for a FY that ends in endMonth.
+ * E.g. endMonth=2 (Feb) → ['Mar','Apr',...,'Dec','Jan','Feb']
+ *      endMonth=3 (Mar) → ['Apr','May',...,'Dec','Jan','Feb','Mar']
+ */
+function buildMonthSequence(endMonth) {
+  const startMonth = (endMonth % 12) + 1; // month after FY end
+  const seq = [];
+  for (let i = 0; i < 12; i++) {
+    const m = ((startMonth - 1 + i) % 12) + 1;
+    seq.push(NUM_TO_MONTH[m]);
+  }
+  return seq;
+}
+
+/**
+ * Returns the calendar year in which a given FY month falls, given the FY year number.
+ * FY year number = the calendar year in which the FY ends.
+ * E.g. for FY2027 ending March 2027, month='Apr' is in calYear 2026; month='Mar' is in 2027.
+ * For FY2027 ending Feb 2027,  month='Mar' is in calYear 2026; month='Feb' is in 2027.
+ */
+function calYearOfFyMonthDyn(fyYear, month, endMonth) {
+  const m = ALL_MONTHS_NUM[month];
+  // Months from start of FY (month after endMonth) up to and including endMonth of next year
+  // If this month's number <= endMonth, it's in the FY-closing calendar year
+  return m <= endMonth ? fyYear : fyYear - 1;
+}
+
+/**
+ * Returns the FY year number for a given calendar year + month name, given the FY endMonth.
+ * FY year = calendar year of the FY-ending month.
+ */
+function fyForMonthDyn(calYear, month, endMonth) {
+  const m = ALL_MONTHS_NUM[month];
+  return m <= endMonth ? calYear : calYear + 1;
+}
+
+/**
+ * Get all FY boundary information for a given FY year.
+ * Returns:
+ *   endMonth, endDay  — the last month/day of the FY
+ *   fyEndDate         — Date object of last day of FY
+ *   fyStartDate       — Date object of first day of FY
+ *   fyEndLabel        — e.g. '31 March 2027'
+ *   fyStartLabel      — e.g. '31 March 2026'
+ *   months            — ordered array of month abbreviations for this FY
+ *   fyMonthToCalYear  — function(month) → calendar year for that month in this FY
+ */
+function getFYBoundaries(fyYear) {
+  const { endMonth, endDay } = parseFYEnd();
+  // Actual last day — clamp to real month length (handles '02-28' in leap years if desired)
+  const lastDay = new Date(fyYear, endMonth, 0).getDate(); // getDate of day-0 of next month = last day of endMonth
+  const clampedDay = Math.min(endDay, lastDay);
+
+  const fyEndDate   = new Date(fyYear,     endMonth - 1, clampedDay);
+  // FY start = day after prev year's end
+  const prevLastDay = Math.min(endDay, new Date(fyYear - 1, endMonth, 0).getDate());
+  const fyStartDate = new Date(fyYear - 1, endMonth - 1, prevLastDay);
+
+  const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const monthName = MONTHS_SHORT[endMonth - 1];
+  const prevMonthName = MONTHS_SHORT[endMonth - 1];
+
+  const fyEndLabel   = `${clampedDay} ${new Date(fyYear,     endMonth - 1, 1).toLocaleString('en',{month:'long'})} ${fyYear}`;
+  const fyStartLabel = `${prevLastDay} ${new Date(fyYear - 1, endMonth - 1, 1).toLocaleString('en',{month:'long'})} ${fyYear - 1}`;
+
+  const months = buildMonthSequence(endMonth);
+
+  return {
+    endMonth, endDay: clampedDay,
+    fyEndDate, fyStartDate,
+    fyEndLabel, fyStartLabel,
+    months,
+    calYearOf: (month) => calYearOfFyMonthDyn(fyYear, month, endMonth)
+  };
+}
+
+// Legacy constants kept for code that hasn't been migrated — these are Feb-end defaults.
+// All rendering functions use getFYBoundaries() instead.
+const MONTHS = ['Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb'];
+
+function fmt(n) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return Number(n).toLocaleString('en-ZA', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+function fmtAbs(n) { return n < 0 ? `(${fmt(Math.abs(n))})` : fmt(n); }
+function uid() { return Math.random().toString(36).substr(2,7); }
+
+// ═══════════════════════════════════════════════════════
+// DEPRECIATION ENGINE  (ledger-based, v7.9)
+// - getAccumDeprForFY / getTaxAccumDepr: NET figures, frozen at the asset's
+//   opening-of-disposal-FY value. Used for Group/Grand Total, Closing Acc
+//   Depr, Carrying Value, Tax BV, deferred tax and the PDF — a disposed
+//   asset contributes zero net movement for the year it leaves the register.
+// - _rawAccumDeprForFY / _rawTaxAccumDepr: GROSS figures, no freeze, tax
+//   formula prorated to the disposal date. Used by the Dashboard's
+//   Existing/Disposals detail: a disposed asset shows its real charge once
+//   under Existing, and the exact negative mirror once under Disposals —
+//   matching the original spreadsheet model. The two always sum to the
+//   same NET figures above.
+// ═══════════════════════════════════════════════════════
+//
+// Data model:
+//   db.openings   {assetId: accumDepr at historyFrom date}
+//   db.ledger     {assetId: {fyYear: [Mar,Apr,...,Feb]}}  — 12 monthly amounts, positive
+//   db.taxSummary {assetId: {fyYear: accumTaxDepr}}       — closing tax accum per year
+//
+// Legacy fallback: if db.ledger is absent, falls back to yearlyHistory + formula engine.
+//
+// FY month order for Feb year-end: Mar Apr May Jun Jul Aug Sep Oct Nov Dec Jan Feb
+// ─────────────────────────────────────────────────────────────────────────────────
+
+// Use existing constants: MONTHS (array), ALL_MONTHS_NUM (month→number map)
+const FY_MONTHS = MONTHS;          // alias — same array
+const MONTH_NUM = ALL_MONTHS_NUM;  // alias — same map
+
+/** Last calendar date of a month within a FY (Feb year-end) */
+function fyMonthEndDate(fyYear, monthAbbr) {
+  const mo = MONTH_NUM[monthAbbr];
+  const calYear = mo <= 2 ? fyYear : fyYear - 1;
+  const lastDay = new Date(calYear, mo, 0).getDate();
+  return new Date(calYear, mo - 1, lastDay);
+}
+
+/** Render-time cache — cleared at start of each render pass */
+let _cache = {};
+function _clearCache() { _cache = {}; }
+
+/** Business rule: a disposed asset is always removed at its OPENING book value
+ *  for the FY in which it is disposed. All depreciation posted during that FY
+ *  is reversed in the disposal month, so CY depreciation nets to zero and the
+ *  asset's accumulated depreciation (accounting and tax) is frozen at its
+ *  value as at the start of the disposal FY. The following FY it disappears
+ *  from the register entirely (handled by the existing allAssets filters).
+ *  Returns the FY year number in which the asset was disposed, or null. */
+function getDisposalFY(asset) {
+  if (!asset || !asset.disposed || !asset.disposalDate) return null;
+  const { endMonth } = parseFYEnd();
+  const dd = new Date(asset.disposalDate);
+  if (isNaN(dd)) return null;
+  const m = dd.getMonth() + 1;
+  return m <= endMonth ? dd.getFullYear() : dd.getFullYear() + 1;
+}
+
+/** Closing accumulated accounting depreciation for an asset at end of fyYear,
+ *  NET of the disposal-year reversal — i.e. frozen at its value as at the
+ *  start of the FY it was disposed in. This is what Group/Grand Total,
+ *  Closing Acc Depr, Carrying Value and the PDF all use: a disposed asset
+ *  contributes zero net movement for the year it leaves the register.
+ *  Positive number. Returns 0 for nodep assets with no ledger data. */
+function getAccumDeprForFY(asset, fyYear) {
+  const ck = 'acc:' + asset.id + ':' + fyYear;
+  if (ck in _cache) return _cache[ck];
+
+  // Disposal freeze — no CY movement in (or after) the FY of disposal.
+  const dispFY = getDisposalFY(asset);
+  if (dispFY !== null && fyYear >= dispFY) {
+    const frozen = getAccumDeprForFY(asset, dispFY - 1);
+    _cache[ck] = frozen;
+    return frozen;
+  }
+
+  const result = _rawAccumDeprForFY(asset, fyYear);
+  _cache[ck] = result;
+  return result;
+}
+
+/** Closing accumulated accounting depreciation for an asset at end of fyYear,
+ *  GROSS — i.e. the real ledger/formula figure with NO disposal freeze
+ *  applied. Used for the Dashboard's "Existing" (real charge before
+ *  reversal) and "Disposals" (negative mirror of that same charge) detail,
+ *  matching how the original spreadsheet showed a disposed asset: once as
+ *  a normal positive line, once as its exact negative copy. */
+function _rawAccumDeprForFY(asset, fyYear) {
+  const rck = 'raw:' + asset.id + ':' + fyYear;
+  if (rck in _cache) return _cache[rck];
+
+  const cost = asset.cost || 0;
+  let result;
+
+  // ── Ledger path (new engine) — checked first, even for nodep assets ───
+  if (db && db.ledger) {
+    const opening = (db.openings || {})[asset.id] || 0;
+    const assetLedger = db.ledger[asset.id] || {};
+    if (opening > 0 || Object.keys(assetLedger).length > 0) {
+      const startFY = parseInt((db.meta || {}).firstLedgerFY || 2023);
+      const closedYears = (db.closedYears || []);
+
+      // Sum every FY from the first ledger year through fyYear via
+      // getMonthlyAmounts, which only trusts a month that's actually
+      // LOCKED (Post & Lock) and falls back to the formula estimate for
+      // any month that isn't posted yet — including a month whose ledger
+      // slot is just the lazy 12-zero placeholder created on first use, or
+      // one that unlockMonth() reset to 0. Building the annual total this
+      // way keeps it in agreement with the monthly columns by construction,
+      // even for a year that's only partially posted (e.g. only March of
+      // the new FY has been locked so far).
+      let total = opening;
+      for (let yr = startFY; yr <= fyYear; yr++) {
+        // Skip a closed year with no ledger data at all — treat as no movement
+        if (closedYears.includes(yr) && !assetLedger[String(yr)]) continue;
+        const amounts = getMonthlyAmounts(asset, yr);
+        for (const amt of amounts) total += (amt || 0);
+      }
+
+      result = Math.min(Math.round(total * 100) / 100, cost - 1);
+      _cache[rck] = result;
+      return result;
+    }
+  }
+
+  // nodep with no ledger data — truly non-depreciating
+  if (asset.taxMethod === 'nodep') { _cache[rck] = 0; return 0; }
+
+  // ── Legacy path (yearlyHistory) ───────────────────────────────────────
+  if (db && db.yearlyHistory) {
+    const yrData = db.yearlyHistory[String(fyYear)];
+    if (yrData && yrData[asset.id] && yrData[asset.id].accumDepr !== undefined) {
+      result = Math.min(yrData[asset.id].accumDepr, cost - 1);
+      _cache[rck] = result;
+      return result;
+    }
+  }
+
+  // ── Formula fallback (no history at all) ─────────────────────────────
+  result = _calcAccumFormula(asset, fyYear);
+  _cache[rck] = result;
+  return result;
+}
+
+/** Formula-based accumulated depreciation — only used when no history exists */
+function _calcAccumFormula(asset, fyYear) {
+  if (!asset.acquisitionDate) return 0;
+  const cost = asset.cost || 0;
+  const residual = asset.residual || 0;
+  let rate = (parseFloat(asset.accRate) || 0) / 100;
+  if (rate <= 0 && asset.taxMethod === 's11e' && asset.s11ePeriod > 0) rate = 1 / asset.s11ePeriod;
+  if (rate <= 0) return 0;
+  // Depreciable base is always cost - residual, matching _calcMonthlyFormula
+  // exactly. (A residual of exactly R1 is the nominal "keep it on the books
+  // at R1" floor, not "no residual" — treating it as 0 here, as the old
+  // "residual>1?...:cost" check did, silently depreciated an extra R1 of
+  // base and drifted from the monthly figures for any freshly-added asset
+  // still on the pure-formula path.)
+  const base = cost - residual;
+  const monthly = base * rate / 12;
+  const acqDate = new Date(asset.acquisitionDate);
+  const acqDay = acqDate.getDate();
+  const deprStart = acqDay <= 15
+    ? new Date(acqDate.getFullYear(), acqDate.getMonth(), 1)
+    : new Date(acqDate.getFullYear(), acqDate.getMonth() + 1, 1);
+  const { endMonth } = parseFYEnd();
+  const fyEnd = new Date(fyYear, endMonth - 1, new Date(fyYear, endMonth, 0).getDate());
+  if (deprStart > fyEnd) return 0;
+  // Count months from deprStart to fyEnd inclusive
+  const months = (fyEnd.getFullYear() - deprStart.getFullYear()) * 12
+               + (fyEnd.getMonth() - deprStart.getMonth()) + 1;
+  return Math.min(Math.round(months * monthly * 100) / 100, cost - 1);
+}
+
+/** Closing accumulated TAX depreciation for an asset at end of fyYear,
+ *  NET of the disposal-year reversal (frozen, same rule as the accounting
+ *  side). Used for Group/Grand Total, Tax BV, deferred tax and the PDF.
+ *  Returns null if asset has no tax depreciation. */
+function getTaxAccumDepr(asset, fyYear) {
+  const ck = 'tax:' + asset.id + ':' + fyYear;
+  if (ck in _cache) return _cache[ck];
+
+  // Disposal freeze — same rule as the accounting side: no CY tax
+  // depreciation in (or after) the FY of disposal.
+  const dispFYt = getDisposalFY(asset);
+  if (dispFYt !== null && fyYear >= dispFYt) {
+    const frozenTax = getTaxAccumDepr(asset, dispFYt - 1);
+    _cache[ck] = frozenTax;
+    return frozenTax;
+  }
+
+  const result = _rawTaxAccumDepr(asset, fyYear);
+  _cache[ck] = result;
+  return result;
+}
+
+/** Closing accumulated TAX depreciation for an asset at end of fyYear,
+ *  GROSS — the real formula/ledger figure with NO disposal freeze applied,
+ *  but capped at the disposal date so a disposed asset's own current-year
+ *  tax charge is correctly prorated (e.g. 2 months' worth, not a full
+ *  year) rather than running the S11e/S12C formula through fyEnd
+ *  regardless of when the asset left the register. Used for the
+ *  Dashboard's "Existing"/"Disposals" detail, mirroring the accounting
+ *  side's gross-then-reverse display. Returns null if asset has no tax
+ *  depreciation. */
+function _rawTaxAccumDepr(asset, fyYear) {
+  const rck = 'rawtax:' + asset.id + ':' + fyYear;
+  if (rck in _cache) return _cache[rck];
+
+  if (asset.taxMethod === 'none' || asset.taxMethod === 'nodep') {
+    _cache[rck] = null; return null;
+  }
+  const cost = asset.cost || 0;
+  if (!cost) { _cache[rck] = null; return null; }
+
+  // Cap the effective FY-end date at the asset's disposal date, if any and
+  // if it falls within this FY — so the formula below prorates to the
+  // months actually owned instead of assuming a full year.
+  const dispFYcap = getDisposalFY(asset);
+  let capDate = null;
+  if (dispFYcap !== null && dispFYcap === fyYear && asset.disposalDate) {
+    const dd = new Date(asset.disposalDate);
+    if (!isNaN(dd)) capDate = dd;
+  }
+
+  // ── Ledger path: taxSummary ───────────────────────────────────────────
+  if (db && db.taxSummary) {
+    const ts = (db.taxSummary[asset.id] || {})[String(fyYear)];
+    if (ts !== undefined && ts !== null) {
+      _cache[rck] = ts; return ts;
+    }
+    // If fyYear is beyond last taxSummary year, project forward using S11e formula
+    const taxYears = Object.keys(db.taxSummary[asset.id] || {}).map(Number).filter(n=>!isNaN(n));
+    if (taxYears.length > 0) {
+      const lastTaxFY = Math.max(...taxYears);
+      if (fyYear > lastTaxFY) {
+        const lastTaxAccum = (db.taxSummary[asset.id] || {})[String(lastTaxFY)] || 0;
+        const cost = asset.cost || 0;
+        // Project using S11e formula from last known tax accum
+        if (asset.taxMethod === 's11e' && asset.s11ePeriod > 0) {
+          const annualDepr = cost / asset.s11ePeriod;
+          const yearsToAdd = fyYear - lastTaxFY;
+          const projected  = Math.min(lastTaxAccum + annualDepr * yearsToAdd, cost - 1);
+          const res1 = Math.round(projected * 100) / 100;
+          _cache[rck] = res1;
+          return res1;
+        } else if (asset.taxMethod === 's12c') {
+          if (!asset.acquisitionDate) { _cache[rck] = null; return null; }
+          const acqDate2 = new Date(asset.acquisitionDate);
+          const { endMonth: s12cEnd2 } = parseFYEnd();
+          const acqFY2 = acqDate2.getMonth() < s12cEnd2 ? acqDate2.getFullYear() : acqDate2.getFullYear() + 1;
+          const yearsIn2 = fyYear - acqFY2;
+          if (yearsIn2 < 0) { _cache[rck] = null; return null; }
+          const rates2 = [0.40, 0.20, 0.20, 0.20];
+          let accum2 = 0;
+          for (let i = 0; i <= Math.min(yearsIn2, 3); i++) accum2 += cost * rates2[i];
+          const res2 = Math.min(Math.round(accum2 * 100) / 100, cost - 1);
+          _cache[rck] = res2;
+          return res2;
+        }
+        const res3 = lastTaxAccum;
+        _cache[rck] = res3;
+        return res3;
+      }
+    }
+  }
+
+  // ── Legacy yearlyHistory ──────────────────────────────────────────────
+  if (db && db.yearlyHistory) {
+    const yrData = db.yearlyHistory[String(fyYear)];
+    if (yrData && yrData[asset.id] &&
+        yrData[asset.id].accumTaxDepr !== undefined &&
+        yrData[asset.id].accumTaxDepr !== null) {
+      _cache[rck] = yrData[asset.id].accumTaxDepr;
+      return _cache[rck];
+    }
+  }
+
+  // ── Formula fallback ──────────────────────────────────────────────────
+  let result = null;
+  if (asset.taxMethod === 's12c') {
+    if (!asset.acquisitionDate) { _cache[rck] = null; return null; }
+    const acqDate = new Date(asset.acquisitionDate);
+    const { endMonth: s12cEnd } = parseFYEnd();
+    const acqFY = fyForMonthDyn(acqDate.getFullYear(), FY_MONTHS[acqDate.getMonth() < 2 ? 11 + acqDate.getMonth() : acqDate.getMonth() - 2], s12cEnd);
+    const yearsIn = fyYear - acqFY;
+    if (yearsIn < 0) { _cache[rck] = null; return null; }
+    const rates = [0.40, 0.20, 0.20, 0.20];
+    let accum = 0;
+    for (let i = 0; i <= Math.min(yearsIn, 3); i++) accum += cost * rates[i];
+    result = Math.min(Math.round(accum * 100) / 100, cost - 1);
+  } else if (asset.taxMethod === 's11e') {
+    const period = asset.s11ePeriod || 0;
+    if (!period || !asset.acquisitionDate) { _cache[rck] = null; return null; }
+    const taxRate = 1 / period;
+    const acqDate = new Date(asset.acquisitionDate);
+    const annualDepr = cost * taxRate;
+    const monthlyDepr = annualDepr / 12;
+    const acqDay = acqDate.getDate();
+    const deprStart = acqDay <= 15
+      ? new Date(acqDate.getFullYear(), acqDate.getMonth(), 1)
+      : new Date(acqDate.getFullYear(), acqDate.getMonth() + 1, 1);
+    const { endMonth: _em } = parseFYEnd();
+    let fyEndDate = new Date(fyYear, _em - 1, new Date(fyYear, _em, 0).getDate());
+    // Prorate to the disposal date instead of running through the full FY.
+    if (capDate && capDate < fyEndDate) fyEndDate = capDate;
+    if (deprStart > fyEndDate) { _cache[rck] = null; return null; }
+    const months = (fyEndDate.getFullYear() - deprStart.getFullYear()) * 12
+                 + (fyEndDate.getMonth() - deprStart.getMonth()) + 1;
+    result = Math.min(Math.round(months * monthlyDepr * 100) / 100, cost - 1);
+  }
+
+  _cache[rck] = result;
+  return result;
+}
+
+/** Opening accumulated depreciation for an asset at start of fyYear
+ *  (= closing of previous year). */
+function getOpeningAccumDeprForFY(asset, fyYear) {
+  return getAccumDeprForFY(asset, fyYear - 1);
+}
+
+/** Carrying value at end of FY */
+function getCarryingValue(asset, fyYear) {
+  if (asset.taxMethod === 'nodep') return asset.cost || 0;
+  const floor = Math.max(asset.residual || 0, 1);
+  return Math.max(floor, (asset.cost || 0) - getAccumDeprForFY(asset, fyYear));
+}
+
+/** FY depreciation charge (accounting) for an asset */
+function getFYDepr(asset, fyYear) {
+  const close = getAccumDeprForFY(asset, fyYear);
+  const open  = getAccumDeprForFY(asset, fyYear - 1);
+  return Math.max(0, Math.round((close - open) * 100) / 100);
+}
+
+/** Monthly depreciation amounts for an asset in a FY — array of 12, in FY_MONTHS order.
+ *  Used by Monthly tab. Ledger values used where available; formula for open months. */
+function getMonthlyAmounts(asset, fyYear) {
+  const ck = 'mo:' + asset.id + ':' + fyYear;
+  if (ck in _cache) return _cache[ck];
+
+  let arr = null;
+
+  // Ledger path
+  if (db && db.ledger) {
+    const stored = (db.ledger[asset.id] || {})[String(fyYear)];
+    if (stored && stored.length === 12) {
+      const confsForYear = (db.monthlyConfirmations || {})[String(fyYear)];
+      if (confsForYear) {
+        // This FY is tracked by the Post & Lock confirmations system (even
+        // if nothing in it is locked yet) — so its ledger array may just be
+        // the lazy 12-zero placeholder _confirmPostAndLock creates the
+        // first time ANY month in the year is locked, with only that one
+        // month's index actually written (or a month unlockMonth() reset
+        // back to 0). Only a month explicitly marked locked:true is
+        // trustworthy; every other month falls back to the formula
+        // estimate — this is what makes an unposted month keep showing its
+        // projected depreciation instead of silently going to R0.
+        const lockedIdx   = FY_MONTHS.map(m => confsForYear[m]?.locked === true);
+        const formulaArr  = _calcMonthlyFormula(asset, fyYear);
+        arr = stored.map((v, i) => lockedIdx[i] ? (v || 0) : (formulaArr[i] || 0));
+      } else {
+        // No confirmations tracked for this FY at all — older/imported
+        // data that predates Post & Lock. Trust the stored ledger as-is.
+        arr = stored.map(v => v || 0);
+      }
+    }
+    // No ledger entry for this year at all — compute from formula below
+  }
+
+  // Legacy yearlyHistory monthly
+  if (!arr && db && db.yearlyHistory) {
+    const yrData = (db.yearlyHistory[String(fyYear)] || {})[asset.id] || {};
+    if (yrData.monthly) {
+      arr = FY_MONTHS.map(m => yrData.monthly[m] || 0);
+    }
+  }
+
+  // Formula for open/current year
+  if (!arr) arr = _calcMonthlyFormula(asset, fyYear);
+
+  // Cap the running cumulative total at cost-1, mirroring the cap already
+  // applied in _rawAccumDeprForFY. A handful of assets have ledger data
+  // that keeps posting a monthly charge past the point their cumulative
+  // depreciation reaches cost (e.g. still charging after their S11e/
+  // wear-and-tear period technically ended) — without this, the monthly
+  // cells for that FY sum to more than the FY Total/Closing Acc Depr,
+  // because the annual figure is capped but the raw monthly wasn't.
+  const cost = asset.cost || 0;
+  const cap  = cost - 1;
+  // Keep full precision here (no per-month rounding) — the annual figure
+  // in _rawAccumDeprForFY rounds once after summing all 12 raw months, so
+  // rounding each month individually here would drift a few cents off
+  // that total. Display formatting rounds each cell for presentation.
+  let running = getAccumDeprForFY(asset, fyYear - 1) || 0;
+  arr = arr.map(v => {
+    const room   = Math.max(0, cap - running);
+    const capped = Math.min(v || 0, room);
+    running += capped;
+    return capped;
+  });
+
+  _cache[ck] = arr;
+  return arr;
+}
+
+/** Compute all 12 monthly amounts via formula — single forward pass.
+ *  Formula: (cost - residual) / (period * 12) per month.
+ *  Stops when BV reaches residual (or R1 if no residual set). */
+function _calcMonthlyFormula(asset, fyYear) {
+  if (asset.taxMethod === 'nodep' || !asset.acquisitionDate) return new Array(12).fill(0);
+  const cost     = asset.cost || 0;
+  const residual = asset.residual || 0;
+  const floor    = Math.max(residual, 1); // stop at residual or R1 minimum
+  const period   = asset.s11ePeriod || 0;
+  if (cost <= 0) return new Array(12).fill(0);
+
+  // Monthly amount: (cost - residual) / (period * 12)
+  // If no period, derive from accRate
+  let monthlyDepr;
+  if (period > 0) {
+    monthlyDepr = (cost - residual) / (period * 12);
+  } else {
+    let rate = (parseFloat(asset.accRate) || 0) / 100;
+    if (rate <= 0) return new Array(12).fill(0);
+    monthlyDepr = (cost - residual) * rate / 12;
+  }
+  if (monthlyDepr <= 0) return new Array(12).fill(0);
+
+  const acqDate  = new Date(asset.acquisitionDate);
+  const acqDay   = acqDate.getDate();
+  const deprStart = acqDay <= 15
+    ? new Date(acqDate.getFullYear(), acqDate.getMonth(), 1)
+    : new Date(acqDate.getFullYear(), acqDate.getMonth() + 1, 1);
+
+  // Opening accum at start of this FY
+  let runningAccum = getAccumDeprForFY(asset, fyYear - 1);
+  const results = [];
+
+  for (const monthAbbr of FY_MONTHS) {
+    const ov = getOverride(asset.id, fyYear, monthAbbr);
+    if (ov !== null) { results.push(ov.amount || 0); runningAccum += (ov.amount || 0); continue; }
+
+    const monthEnd   = fyMonthEndDate(fyYear, monthAbbr);
+    const monthStart = new Date(monthEnd.getFullYear(), monthEnd.getMonth(), 1);
+
+    if (monthStart < deprStart) { results.push(0); continue; }
+    if (asset.disposed && asset.disposalDate && new Date(asset.disposalDate) < monthStart) {
+      results.push(0); continue;
+    }
+    // Stop when BV has reached residual (floor)
+    if (cost - runningAccum <= floor) { results.push(0); continue; }
+
+    let amt = monthlyDepr;
+    // Don't depreciate below residual
+    const remaining = (cost - floor) - runningAccum;
+    if (amt > remaining) amt = Math.max(0, Math.round(remaining * 10000) / 10000);
+
+    results.push(Math.round(amt * 10000) / 10000);
+    runningAccum += results[results.length - 1];
+  }
+
+  return results;
+}
+
+/** Get effective monthly amount (override → ledger → formula) */
+function getEffectiveMonthly(asset, fyYear, month) {
+  const ov = getOverride(asset.id, fyYear, month);
+  if (ov !== null) return { amount: ov.amount, isOverride: true, note: ov.note };
+
+  const amounts = getMonthlyAmounts(asset, fyYear);
+  const idx = FY_MONTHS.indexOf(month);
+  const amt = idx >= 0 ? (amounts[idx] || 0) : 0;
+
+  // Check if this month is from ledger (locked)
+  const isLocked = !!(db && db.ledger && (db.ledger[asset.id] || {})[String(fyYear)]);
+  return { amount: amt, isOverride: false, isHistory: isLocked };
+}
+
+/** Get override for a specific asset/year/month */
+function getOverride(assetId, year, month) {
+  if (!db) return null;
+  const ov = db.overrides;
+  if (!ov) return null;
+  const key = `${assetId}|${year}|${month}`;
+  return ov[key] || null;
+}
+
+/** Set override */
+function setOverride(assetId, year, month, amount, note) {
+  if (!db.overrides) db.overrides = {};
+  const key = `${assetId}|${year}|${month}`;
+  if (amount === null || amount === undefined || amount === '') {
+    delete db.overrides[key];
+  } else {
+    db.overrides[key] = { amount: parseFloat(amount), note: note || '' };
+  }
+}
+
+/** Financial year for a given calendar year + month — respects fyEnd setting */
+function fyForMonth(calYear, month) {
+  const { endMonth } = parseFYEnd();
+  return fyForMonthDyn(calYear, month, endMonth);
+}
+
+/** Calendar year when a month occurs in a given FY year — respects fyEnd setting */
+function calYearOfFyMonth(fyYear, month) {
+  const { endMonth } = parseFYEnd();
+  return calYearOfFyMonthDyn(fyYear, month, endMonth);
+}
+
+
+// ═══════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════
+function showTab(name) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.app-nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('nav-' + name).classList.add('active');
+  if (name === 'dashboard') renderDashboard();
+  if (name === 'assets')    renderAssets();
+  if (name === 'settings')  renderSettings();
+}
+
+// ═══════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════
+let _toastTimer = null;
+function showToast(msg, type = '') {
+  const el = document.getElementById('toast');
+  if (!el) return;
+  clearTimeout(_toastTimer);
+  el.textContent = msg;
+  el.className = 'toast' + (type ? ' toast-' + type : '');
+  // Force reflow so the transition fires even if toast was already visible
+  void el.offsetWidth;
+  el.classList.add('toast-show');
+  _toastTimer = setTimeout(() => el.classList.remove('toast-show'), 3000);
+}
+
+// ═══════════════════════════════════════════════════════
+// LOAD / SAVE
+// ═══════════════════════════════════════════════════════
+let curClientId = null, _lastSaved = null, _saving = false;
+
+
+
+
+
+
+function populateYearSelects() {
+  if (!db) return;
+  const currentYear = db.client?.currentYear || new Date().getFullYear();
+  const years = [];
+  for (let y = currentYear; y >= currentYear - 6; y--) years.push(y);
+
+  const dashSel = document.getElementById('dash-year');
+  if (dashSel) dashSel.innerHTML = years.map(y =>
+    `<option value="${y}"${y===currentYear?' selected':''}>${y}</option>`).join('');
+
+  // Populate group filters
+  const gOpts = '<option value="">All groups</option>' +
+    (db.groups||[]).map(g=>`<option value="${g.id}">${g.name}</option>`).join('');
+  ['dash-group-filter','asset-group-filter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = gOpts;
+  });
+}
+
+function populateGroupFilter(id) {
+  const sel = document.getElementById(id);
+  if (!sel || !db) return;
+  sel.innerHTML = '<option value="">All groups</option>' + 
+    (db.groups || []).map(g => `<option value="${g.id}">${g.name}</option>`).join('');
+}
+
+// ═══════════════════════════════════════════════════════
+// DASHBOARD — main working page (spreadsheet layout)
+// ═══════════════════════════════════════════════════════
+
+let _dashGroupState = {};
+let _showMonthCols  = true;
+
+function _initGroupState() {
+  if (!db) return;
+  (db.groups||[]).forEach(g => {
+    if (!_dashGroupState[g.id]) {
+      _dashGroupState[g.id] = {open:false, existing:true, additions:true, disposals:true};
+    }
+  });
+}
+
+function toggleMonthCols() {
+  _showMonthCols = !_showMonthCols;
+  const btn = document.getElementById('btn-toggle-months');
+  if (btn) btn.textContent = _showMonthCols ? '📅 Hide Months' : '📅 Show Months';
+  renderDashboard();
+} // {groupId: {open:bool, existing:bool, additions:bool, disposals:bool}}
+
+function dashExpandAll(expand) {
+  (db.groups||[]).forEach(g => {
+    _dashGroupState[g.id] = { open:expand, existing:expand, additions:expand, disposals:expand };
+  });
+  renderDashboard();
+}
+
+function toggleDashGroup(groupId) {
+  if (!_dashGroupState[groupId]) _dashGroupState[groupId] = {open:true,existing:true,additions:true,disposals:true};
+  _dashGroupState[groupId].open = !_dashGroupState[groupId].open;
+  renderDashboard();
+}
+
+function toggleDashSection(groupId, section) {
+  if (!_dashGroupState[groupId]) _dashGroupState[groupId] = {open:true,existing:true,additions:true,disposals:true};
+  _dashGroupState[groupId][section] = !_dashGroupState[groupId][section];
+  renderDashboard();
+}
+
+function renderDashboard() {
+  if (!db) return;
+  _clearCache();
+  _initGroupState();
+  const fyYear      = parseInt(document.getElementById('dash-year').value);
+  const groupFilter = document.getElementById('dash-group-filter').value;
+  const secFilter   = document.getElementById('dash-section-filter').value;
+  const fyBounds    = getFYBoundaries(fyYear);
+  const fyEnd       = fyBounds.fyEndDate;
+  const fyStart     = fyBounds.fyStartDate;
+  const isClosed    = (db.closedYears || []).includes(fyYear);
+  const currentYear = db.client?.currentYear || new Date().getFullYear();
+
+  // Title & badges
+  document.getElementById('dash-reg-title').textContent =
+    `Asset Register — Year ended ${fyBounds.fyEndLabel}`;
+  const cb = document.getElementById('dash-year-closed-badge');
+  const ob = document.getElementById('dash-year-open-badge');
+  if (cb) cb.style.display = isClosed ? '' : 'none';
+  if (ob) ob.style.display = (!isClosed && fyYear === currentYear) ? '' : 'none';
+  const btnClose  = document.getElementById('btn-close-year');
+  const btnReopen = document.getElementById('btn-reopen-year');
+  // Show Close Year when not yet closed AND all 12 months are locked
+  const confs2026 = (db.monthlyConfirmations||{})[String(fyYear)] || {};
+  const allLocked = getFYBoundaries(fyYear).months.every(m => confs2026[m]?.locked === true);
+  if (btnClose)  btnClose.style.display  = (!isClosed && allLocked) ? '' : 'none';
+  if (btnReopen) btnReopen.style.display = isClosed ? '' : 'none';
+
+  // All assets visible in this FY
+  const allAssets = (db.assets || []).filter(a => {
+    if (!a.acquisitionDate) return true;
+    const acq = new Date(a.acquisitionDate);
+    if (acq > fyEnd) return false;
+    if (a.disposed && a.disposalDate && new Date(a.disposalDate) < fyStart) return false;
+    return true;
+  });
+
+  const groups   = (db.groups || []).filter(g => !groupFilter || g.id === groupFilter);
+  const gidName  = {}; (db.groups||[]).forEach(g => { gidName[g.id] = g.name; });
+  const FY_MO    = getFYBoundaries(fyYear).months;
+  const taxRate  = (db.client?.taxRate || 27) / 100;
+
+  // Months header
+  const moHdrs = _showMonthCols ? FY_MO.map(m =>
+    `<th class="r" style="min-width:76px;">${m}<br><small style="font-weight:400;color:var(--text3);">${fyBounds.calYearOf(m)}</small></th>`
+  ).join('') : '';
+
+  const minW = _showMonthCols ? '1700px' : '900px';
+  let tbl = `<table class="tbl" style="min-width:${minW};">
+  <thead>
+    <tr>
+      <th class="sticky-left" style="min-width:260px;width:260px;">Asset</th>
+      <th style="min-width:88px;">Acq Date</th>
+      <th class="r" style="min-width:96px;">Cost (R)</th>
+      <th class="r" style="min-width:84px;">Residual (R)</th>
+      <th class="r" style="min-width:96px;">Acc Depr (R)</th>
+      <th class="r" style="min-width:96px;border-right:2px solid var(--border2);">Opening BV (R)</th>
+      ${moHdrs}
+      <th class="r" style="min-width:90px;font-weight:700;">FY Total</th>
+      <th class="r" style="min-width:96px;">Closing Acc Depr (R)</th>
+      <th class="r" style="min-width:96px;border-left:2px solid var(--border2);">Closing BV (R)</th>
+      <th class="r" style="min-width:96px;">Tax Depr (R)</th>
+      <th class="r" style="min-width:96px;">BV (Tax) (R)</th>
+    </tr>
+  </thead><tbody>`;
+
+  // Grand totals
+  let gTotCost=0,gTotAccum=0,gTotBV=0,gTotFY=0,gTotTaxDepr=0,gTotTaxBV=0,gCloseBV=0;
+  const gTotMo = new Array(12).fill(0);
+
+  groups.forEach(g => {
+    const gassets = allAssets.filter(a => a.groupId === g.id);
+    if (!gassets.length) return;
+
+    if (!_dashGroupState[g.id])
+      _dashGroupState[g.id] = {open:true,existing:true,additions:true,disposals:true};
+    const gs = _dashGroupState[g.id];
+
+    // Classify assets
+    const existing  = gassets.filter(a => {
+      const acq = a.acquisitionDate ? new Date(a.acquisitionDate) : null;
+      return !acq || acq < fyStart;
+    });
+    const additions = gassets.filter(a => {
+      if (!a.acquisitionDate) return false;
+      const acq = new Date(a.acquisitionDate);
+      return acq >= fyStart && acq <= fyEnd;
+    });
+    const disposals = gassets.filter(a => {
+      if (!a.disposed || !a.disposalDate) return false;
+      const d = new Date(a.disposalDate);
+      return d >= fyStart && d <= fyEnd;
+    });
+
+    // Apply section filter
+    if (secFilter === 'existing'  && !existing.length)  return;
+    if (secFilter === 'additions' && !additions.length)  return;
+    if (secFilter === 'disposals' && !disposals.length)  return;
+
+    // Group header total = Existing (positive) + Additions (positive) - Disposals (negative copy)
+    // existing already includes the disposed asset as a positive row
+    // disposals is a SEPARATE negative copy - so net = existing + additions - disposals
+    const allGroupAssets = [...existing, ...additions, ...disposals];
+    let grpCost=0,grpAccumOpen=0,grpFY=0,grpTaxDepr=0;
+    const grpMo = new Array(12).fill(0);
+    existing.forEach(a => {
+      const accumPrior = getAccumDeprForFY(a, fyYear-1);
+      const accumCur   = getAccumDeprForFY(a, fyYear);
+      const fyDepr     = Math.max(0, accumCur - accumPrior);
+      const taxOpen    = getTaxAccumDepr(a, fyYear-1) || 0;
+      const taxClose   = getTaxAccumDepr(a, fyYear)   || 0;
+      const taxDepr    = Math.max(0, taxClose - taxOpen);
+      const amounts    = getMonthlyAmounts(a, fyYear);
+      grpCost      += a.cost || 0;
+      grpAccumOpen += accumPrior;
+      grpFY        += fyDepr;
+      grpTaxDepr   += taxDepr;
+      amounts.forEach((v,i) => { grpMo[i] += v||0; });
+    });
+    additions.forEach(a => {
+      const accumPrior = getAccumDeprForFY(a, fyYear-1);
+      const accumCur   = getAccumDeprForFY(a, fyYear);
+      const fyDepr     = Math.max(0, accumCur - accumPrior);
+      const taxOpen    = getTaxAccumDepr(a, fyYear-1) || 0;
+      const taxClose   = getTaxAccumDepr(a, fyYear)   || 0;
+      const taxDepr    = Math.max(0, taxClose - taxOpen);
+      const amounts    = getMonthlyAmounts(a, fyYear);
+      grpCost      += a.cost || 0;
+      grpAccumOpen += accumPrior;
+      grpFY        += fyDepr;
+      grpTaxDepr   += taxDepr;
+      amounts.forEach((v,i) => { grpMo[i] += v||0; });
+    });
+    disposals.forEach(a => {
+      // Disposal is a negative copy, netting the disposed asset out of the
+      // group entirely — cost, opening accum, AND its raw monthly amounts
+      // all back out. getMonthlyAmounts is never disposal-frozen (it's the
+      // real ledger data), so without this, a disposed asset's real monthly
+      // charge stays counted in grpMo (via existing.forEach above) with
+      // nothing ever reversing it there — even though grpFY already nets it
+      // to zero through the frozen annual function. That mismatch is exactly
+      // why the monthly cells didn't sum to the FY Total/Closing Acc Depr.
+      grpCost -= a.cost || 0;
+      grpAccumOpen -= getAccumDeprForFY(a, fyYear-1) || 0;
+      const dispAmounts = getMonthlyAmounts(a, fyYear);
+      dispAmounts.forEach((v,i) => { grpMo[i] -= (v||0); });
+    });
+    const grpExistingCost = existing.reduce((s,a)=>s+(a.cost||0),0)
+                          - disposals.reduce((s,a)=>s+(a.cost||0),0);
+    const grpOpenBV     = grpExistingCost - grpAccumOpen;
+    const grpAccumClose = [...existing,...additions].reduce((s,a)=>s+getAccumDeprForFY(a,fyYear),0)
+                        - disposals.reduce((s,a)=>s+getAccumDeprForFY(a,fyYear-1),0);
+    const grpCloseBV    = grpCost - grpAccumClose;
+    const grpTaxBV      = [...existing,...additions].filter(a=>!disposals.includes(a)).reduce((s,a)=>s+Math.max(0,(a.cost||0)-(getTaxAccumDepr(a,fyYear)||0)),0);
+    const grpAccum      = grpAccumOpen;
+
+    const arrow = gs.open ? '▾' : '▸';
+    const grpRes = allGroupAssets.reduce((s,a) => s + (a.disposed?-1:1)*(a.residual||0), 0);
+    tbl += `<tr class="group-header" onclick="toggleDashGroup('${g.id}')">
+      <td class="sticky-left" style="background:var(--surface2);">
+        <span class="group-toggle">${arrow}</span>
+        <strong>${g.name}</strong>
+        <span style="font-size:10px;font-weight:400;color:var(--text3);margin-left:8px;">${gassets.length} assets</span>
+      </td>
+      <td class="r mono" style="background:var(--surface2);"></td>
+      <td class="r mono" style="font-weight:700;background:var(--surface2);">${fmt(grpCost)}</td>
+      <td class="r mono" style="font-weight:700;background:var(--surface2);">${fmt(grpRes)}</td>
+      <td class="r mono" style="font-weight:700;background:var(--surface2);">(${fmt(grpAccumOpen)})</td>
+      <td class="r mono" style="font-weight:700;background:var(--surface2);border-right:2px solid var(--border2);">${fmt(grpOpenBV)}</td>
+      ${_showMonthCols ? FY_MO.map((m,i) => {
+        const confs2 = (db.monthlyConfirmations||{})[String(fyYear)]||{};
+        const locked2 = confs2[m]?.locked === true;
+        const hasLedger = [...existing,...additions,...disposals].some(a => db.ledger?.[a.id]?.[String(fyYear)]);
+        const colour = locked2 ? 'inherit' : hasLedger ? '#c87300' : grpMo[i] ? '#c00' : 'inherit';
+        return `<td class="r mono" style="font-weight:700;background:var(--surface2);color:${colour};">${grpMo[i]?fmt(grpMo[i]):'—'}</td>`;
+      }).join('') : ''}
+      <td class="r mono" style="font-weight:700;background:var(--surface2);">${grpFY?fmt(grpFY):'—'}</td>
+      <td class="r mono" style="font-weight:700;background:var(--surface2);">(${fmt(grpAccumClose)})</td>
+      <td class="r mono" style="font-weight:700;background:var(--surface2);border-left:2px solid var(--border2);">${fmt(grpCloseBV)}</td>
+      <td class="r mono" style="font-weight:700;background:var(--surface2);">${grpTaxDepr?fmt(grpTaxDepr):'—'}</td>
+      <td class="r mono" style="font-weight:700;background:var(--surface2);">${fmt(Math.max(0,grpTaxBV))}</td>
+    </tr>`;
+
+    gTotCost+=grpCost; gTotAccum+=grpAccumOpen; gTotBV+=grpOpenBV;
+    gTotFY+=grpFY; gTotTaxDepr+=grpTaxDepr;
+    gTotTaxBV += grpTaxBV;
+    gCloseBV += grpCloseBV;
+    grpMo.forEach((v,i)=>{ gTotMo[i]+=v; });
+
+    if (!gs.open) return;
+
+    const renderSection = (label, sectionAssets, sectionKey) => {
+      if (!sectionAssets.length) return;
+      if (secFilter && secFilter !== sectionKey) return;
+      const isDispSec = sectionKey === 'disposals';
+      const secOpen   = gs[sectionKey] !== false;
+      const secArrow  = secOpen ? '▾' : '▸';
+
+      // Section totals. Existing/Additions: positive, showing an asset's
+      // REAL gross figures (raw, not disposal-frozen). Disposals: the exact
+      // negative mirror of those same gross figures — matching the original
+      // spreadsheet, where a disposed asset appears once as a normal line
+      // and once as its negative copy, netting to zero in the grand total.
+      let secCost=0, secAccumOpen=0, secOpenBV=0, secFY=0, secAccumClose=0, secCloseBV=0, secTaxDepr=0, secTaxBV=0;
+      const secMo = new Array(12).fill(0);
+      const sign = isDispSec ? -1 : 1;
+      sectionAssets.forEach(a => {
+        const cost       = a.cost || 0;
+        const residual   = a.residual || 0;
+        const accumPrior = _rawAccumDeprForFY(a, fyYear-1);
+        const accumCur   = _rawAccumDeprForFY(a, fyYear);
+        const acqDateS   = a.acquisitionDate ? new Date(a.acquisitionDate) : null;
+        const isAdditionS = acqDateS && acqDateS >= fyStart && acqDateS <= fyEnd;
+        const openBV     = isAdditionS ? 0 : Math.max(residual, cost - accumPrior);
+        const closingBV  = Math.max(residual, cost - accumCur);
+        const fyDepr     = accumCur - accumPrior;
+        const taxOpen    = _rawTaxAccumDepr(a, fyYear-1) || 0;
+        const taxClose   = _rawTaxAccumDepr(a, fyYear)   || 0;
+        const taxDepr    = taxClose - taxOpen;
+        const taxBV      = Math.max(0, cost - taxClose);
+        const amounts    = getMonthlyAmounts(a, fyYear);
+        secCost        += cost * sign;
+        secAccumOpen   += accumPrior * sign;
+        secOpenBV      += openBV * sign;
+        secFY          += fyDepr * sign;
+        secAccumClose  += accumCur * sign;
+        secCloseBV     += closingBV * sign;
+        secTaxDepr     += taxDepr * sign;
+        secTaxBV       += taxBV * sign;
+        amounts.forEach((v,i) => { secMo[i] += (v||0) * sign; });
+      });
+
+      const fmtSigned = (v) => v ? (v < 0 ? `(${fmt(Math.abs(v))})` : fmt(v)) : '—';
+
+      const secMoCells = _showMonthCols
+        ? secMo.map(v=>`<td class="r mono" style="font-size:11px;">${fmtSigned(v)}</td>`).join('') : '';
+
+      tbl += `<tr class="subtotal" onclick="toggleDashSection('${g.id}','${sectionKey}')" style="cursor:pointer;">
+        <td class="sticky-left" style="padding-left:28px;font-size:11px;">
+          <span style="margin-right:6px;">${secArrow}</span><strong>${label}</strong>
+          <span style="margin-left:6px;color:var(--text3);font-weight:400;">(${sectionAssets.length})</span>
+        </td>
+        <td></td>
+        <td class="r mono">${isDispSec?'('+fmt(Math.abs(secCost))+')':fmt(secCost)}</td>
+        <td></td>
+        <td class="r mono">${isDispSec?fmt(Math.abs(secAccumOpen)):'('+fmt(secAccumOpen)+')'}</td>
+        <td class="r mono" style="border-right:2px solid var(--border2);">${isDispSec?'('+fmt(Math.abs(secOpenBV))+')':fmt(secOpenBV)}</td>
+        ${secMoCells}
+        <td class="r mono">${fmtSigned(secFY)}</td>
+        <td class="r mono">${isDispSec?fmt(Math.abs(secAccumClose)):'('+fmt(secAccumClose)+')'}</td>
+        <td class="r mono" style="border-left:2px solid var(--border2);">${isDispSec?'('+fmt(Math.abs(secCloseBV))+')':fmt(secCloseBV)}</td>
+        <td class="r mono">${fmtSigned(secTaxDepr)}</td>
+        <td class="r mono">${isDispSec?'('+fmt(Math.abs(secTaxBV))+')':fmt(secTaxBV)}</td>
+      </tr>`;
+      if (!secOpen) return;
+
+      sectionAssets.forEach(a => {
+        const cost     = a.cost || 0;
+        const residual = a.residual || 0;
+        const accumPrior = _rawAccumDeprForFY(a, fyYear-1);
+        const accumCur   = _rawAccumDeprForFY(a, fyYear);
+        const acqDate2   = a.acquisitionDate ? new Date(a.acquisitionDate) : null;
+        const isAddition2 = acqDate2 && acqDate2 >= fyStart && acqDate2 <= fyEnd;
+        const openBV     = isAddition2 ? 0 : Math.max(residual, cost - accumPrior);
+        const closingBV  = Math.max(residual, cost - accumCur);
+        const fyDepr     = accumCur - accumPrior;
+        const taxOpen    = _rawTaxAccumDepr(a, fyYear-1) || 0;
+        const taxClose   = _rawTaxAccumDepr(a, fyYear)   || 0;
+        const taxDepr    = taxClose - taxOpen;
+        const taxBV      = Math.max(0, cost - taxClose);
+        const amounts    = getMonthlyAmounts(a, fyYear);
+
+        let moCells;
+        if (isDispSec) {
+          // Disposal row: exact negative mirror of the asset's own real
+          // monthly figures, month by month — not a lump sum.
+          moCells = amounts.map((v) => {
+            const val = v || 0;
+            return `<td class="r mono" style="font-size:11px;">${val?`(${fmt(val)})`:'—'}</td>`;
+          }).join('');
+        } else {
+          moCells = amounts.map((v,i) => {
+            const m      = FY_MO[i];
+            const confs  = (db.monthlyConfirmations||{})[String(fyYear)]||{};
+            const locked = confs[m]?.locked === true;
+            const inLedger = !!(db.ledger?.[a.id]?.[String(fyYear)]);
+            const ov     = getOverride(a.id, fyYear, m);
+            const dot    = ov ? '<span class="override-dot"></span>' : '';
+            // Colour: locked=black, draft(in ledger not locked)=orange, formula=red
+            const colour = locked ? 'inherit'
+                         : inLedger ? '#c87300'
+                         : v ? '#c00' : 'var(--text3)';
+            return `<td class="r month-cell" onclick="openOverrideModal('${a.id}',${fyYear},'${m}')"
+                       style="cursor:pointer;font-size:11px;color:${colour};" title="${m}: click to override">
+              ${dot}${v?fmt(v):'—'}</td>`;
+          }).join('');
+        }
+
+        const acqStr = a.acquisitionDate ? a.acquisitionDate.substring(0,10) : '—';
+        // Existing/Additions show the asset's real (gross) figures, positive.
+        // Disposals show the exact negative mirror, netting the asset out.
+        const dispIndicator = a.disposed && !isDispSec
+          ? '<span style="font-size:9px;color:var(--text3);margin-left:4px;">(disposed)</span>' : '';
+        const dCost       = isDispSec ? `(${fmt(cost)})` : fmt(cost);
+        const dRes        = isDispSec ? (residual?`(${fmt(residual)})`:'-') : (residual?fmt(residual):'—');
+        const dAccumOpen  = isDispSec ? (accumPrior?fmt(accumPrior):'—') : `(${fmt(accumPrior)})`;
+        const dOpenBV     = isDispSec ? `(${fmt(openBV)})` : fmt(openBV);
+        const dFYTotal    = isDispSec ? (fyDepr?`(${fmt(fyDepr)})`:'—') : (fyDepr?fmt(fyDepr):'—');
+        const dAccumClose = isDispSec ? (accumCur?fmt(accumCur):'—') : `(${fmt(accumCur)})`;
+        const dCloseBV    = isDispSec ? (closingBV?`(${fmt(closingBV)})`:'—') : fmt(closingBV);
+        const dTaxDepr    = isDispSec ? (taxDepr?`(${fmt(taxDepr)})`:'—') : (taxDepr?fmt(taxDepr):'—');
+        const dTaxBV      = isDispSec ? (taxBV?`(${fmt(taxBV)})`:'—') : fmt(taxBV);
+        const rowBg    = isDispSec ? 'background:#fff8f8;' : 'background:var(--white);';
+
+        tbl += `<tr class="asset-row dash-asset-row" data-id="${a.id}">
+          <td class="sticky-left" style="${rowBg}padding-left:36px;">
+            <div style="font-size:11px;font-weight:500;cursor:pointer;" onclick="openAssetModal('${a.id}')" title="Click to edit">
+              ${a.description.length>52?a.description.substring(0,52)+'…':a.description}${dispIndicator}
+            </div>
+            ${a.serialNo?`<div style="font-size:9px;color:var(--text3);">${a.serialNo}</div>`:''}
+          </td>
+          <td style="font-size:10px;color:var(--text2);">${acqStr}</td>
+          <td class="r mono" style="font-size:11px;">${dCost}</td>
+          <td class="r mono" style="font-size:11px;color:var(--text3);">${dRes}</td>
+          <td class="r mono" style="font-size:11px;">${dAccumOpen}</td>
+          <td class="r mono" style="font-size:11px;font-weight:600;border-right:2px solid var(--border2);">${dOpenBV}</td>
+          ${_showMonthCols ? moCells : ''}
+          <td class="r mono" style="font-weight:700;">${dFYTotal}</td>
+          <td class="r mono" style="font-size:11px;">${dAccumClose}</td>
+          <td class="r mono" style="font-size:11px;border-left:2px solid var(--border2);font-weight:600;">${dCloseBV}</td>
+          <td class="r mono" style="font-size:11px;color:var(--text3);">${dTaxDepr}</td>
+          <td class="r mono" style="font-size:11px;">${dTaxBV}</td>
+        </tr>`;
+      });
+    };
+
+    renderSection('Existing',  existing,  'existing');
+    renderSection('Additions', additions, 'additions');
+    renderSection('Disposals', disposals, 'disposals');
+  });
+
+  // Grand total row
+  const gTotRes = (db.assets||[]).reduce((s,a) => s + (a.disposed?-1:1)*(a.residual||0), 0);
+  const gTotOpenBV  = gTotBV;
+  tbl += `<tr class="grand-total">
+    <td class="sticky-left" style="background:#f0f0ec;">Grand Total</td>
+    <td></td>
+    <td class="r mono">${fmt(gTotCost)}</td>
+    <td class="r mono">${fmt(gTotRes)}</td>
+    <td class="r mono">(${fmt(gTotAccum)})</td>
+    <td class="r mono" style="font-weight:700;border-right:2px solid var(--border2);">${fmt(Math.max(0,gTotOpenBV))}</td>
+    ${_showMonthCols ? gTotMo.map(v=>`<td class="r mono">${v?fmt(v):'—'}</td>`).join('') : ''}
+    <td class="r mono" style="font-weight:700;">${fmt(gTotFY)}</td>
+    <td class="r mono" style="font-weight:700;">(${fmt(gTotAccum + gTotFY)})</td>
+    <td class="r mono" style="font-weight:700;border-left:2px solid var(--border2);">${fmt(gCloseBV)}</td>
+    <td class="r mono">${fmt(gTotTaxDepr)}</td>
+    <td class="r mono">${fmt(Math.max(0,gTotTaxBV))}</td>
+  </tr></tbody></table>`;
+
+  document.getElementById('dash-reg-table').innerHTML = tbl;
+
+  // Stat cards
+  const taxRate2 = (db.client?.taxRate || 27) / 100;
+  const tempDiff = gTotBV - Math.max(0, gTotTaxBV);
+  document.getElementById('dash-stats').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Total Cost</div>
+      <div class="stat-value">R ${fmt(gTotCost)}</div>
+      <div class="stat-sub">${allAssets.length} active assets</div></div>
+    <div class="stat-card"><div class="stat-label">Accounting BV</div>
+      <div class="stat-value">R ${fmt(gCloseBV)}</div>
+      <div class="stat-sub">Accum depr: R ${fmt(gTotAccum + gTotFY)}</div></div>
+    <div class="stat-card"><div class="stat-label">Tax BV</div>
+      <div class="stat-value">R ${fmt(Math.max(0,gTotTaxBV))}</div>
+      <div class="stat-sub">Accum tax depr: R ${fmt(gTotAccum + gTotTaxDepr)}</div></div>
+    <div class="stat-card"><div class="stat-label">Deferred Tax Liability</div>
+      <div class="stat-value" style="color:var(--accent);">R ${fmt(tempDiff * taxRate2)}</div>
+      <div class="stat-sub">Temp diff: R ${fmt(tempDiff)} @ ${db.client?.taxRate||27}%</div></div>`;
+
+  // Journals section
+  renderDashJournals(fyYear, isClosed);
+
+  // Movement & deferred tax
+  renderMovementTable(fyYear, null, db.groups||[]);
+
+  const dtDiff = gTotBV - Math.max(0, gTotTaxBV);
+  document.getElementById('dash-deferred-tax').innerHTML = `
+    <table class="tbl" style="max-width:500px;">
+      <tr><td>Accounting carrying value</td><td class="r mono">R ${fmt(gTotBV)}</td></tr>
+      <tr><td>Tax book value</td><td class="r mono">R ${fmt(Math.max(0,gTotTaxBV))}</td></tr>
+      <tr class="subtotal"><td>Temporary difference</td><td class="r mono">R ${fmt(dtDiff)}</td></tr>
+      <tr class="grand-total"><td>Deferred tax liability @ ${db.client?.taxRate||27}%</td>
+        <td class="r mono" style="color:var(--accent);">R ${fmt(dtDiff*(db.client?.taxRate||27)/100)}</td></tr>
+    </table>`;
+}
+
+function renderDashJournals(fyYear, isClosed) {
+  const confs   = (db.monthlyConfirmations || {})[String(fyYear)] || {};
+  const fyB     = getFYBoundaries(fyYear);
+  let html = '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
+
+  fyB.months.forEach(m => {
+    const c      = confs[m] || {};
+    const locked = c.locked === true;
+    const calYr  = fyB.calYearOf(m);
+
+    // Month total
+    let tot = 0;
+    (db.assets||[]).forEach(a => {
+      const idx = FY_MONTHS.indexOf(m);
+      tot += getMonthlyAmounts(a, fyYear)[idx] || 0;
+    });
+
+    const bg    = locked ? 'var(--green-light)' : 'var(--white)';
+    const badge = locked ? '<span class="badge badge-green">Posted</span>'
+                         : isClosed ? '<span class="badge badge-gray">Year Closed</span>'
+                         : '<span class="badge badge-gray">Draft</span>';
+
+    html += `<div style="min-width:190px;padding:10px;border:1px solid var(--border);border-radius:4px;background:${bg};">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+        <strong style="font-size:12px;">${m} ${calYr}</strong>${badge}
+      </div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:6px;">
+        R ${fmt(tot)}${locked&&c.journalRef?`<br>Ref: ${c.journalRef}`:''}
+        ${locked&&c.by?`<br>${c.by}`:''}</div>
+      ${!locked && !isClosed
+        ? `<button class="btn btn-primary btn-sm" onclick="postAndLockMonth(${fyYear},'${m}')" style="width:100%;">Post &amp; Lock ${m}</button>`
+        : locked
+        ? `<button class="btn btn-secondary btn-sm" onclick="unlockMonth(${fyYear},'${m}')" style="width:100%;color:var(--red);border-color:var(--red);">Unlock</button>`
+        : ''}
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('dash-journals-body').innerHTML = html;
+}
+
+function renderAdditionsDisposals(fyYear, fyStart, fyEnd) {
+  const gidName = {};
+  (db.groups||[]).forEach(g => { gidName[g.id] = g.name; });
+  const allAssets = db.assets || [];
+
+  // Additions: acquired within this FY
+  const additions = allAssets.filter(a => {
+    if (!a.acquisitionDate) return false;
+    const acq = new Date(a.acquisitionDate);
+    return acq >= fyStart && acq <= fyEnd;
+  });
+
+  // Disposals: disposed within this FY
+  const disposals = allAssets.filter(a => {
+    if (!a.disposed || !a.disposalDate) return false;
+    const disp = new Date(a.disposalDate);
+    return disp >= fyStart && disp <= fyEnd;
+  });
+
+  document.getElementById('dash-additions-title').textContent =
+    `Additions & Disposals — FY ${fyYear}`;
+
+  if (!additions.length && !disposals.length) {
+    document.getElementById('dash-additions-table').innerHTML =
+      '<div style="padding:12px 14px;font-size:12px;color:var(--text3);">No additions or disposals in this year.</div>';
+    return;
+  }
+
+  let html = `<table class="tbl">
+    <thead><tr>
+      <th style="width:320px;">Asset</th>
+      <th>Group</th>
+      <th>Date</th>
+      <th class="r">Cost (R)</th>
+      <th class="r">Acc Depr (R)</th>
+      <th class="r">BV (R)</th>
+      <th>Type</th>
+    </tr></thead><tbody>`;
+
+  const addRow = (a, type) => {
+    const accum = getAccumDeprForFY(a, fyYear);
+    const bv    = Math.max(0, (a.cost||0) - accum);
+    const date  = type === 'Addition' ? a.acquisitionDate : a.disposalDate;
+    html += `<tr>
+      <td><div style="font-size:12px;font-weight:500;">${a.description}</div>
+          ${a.serialNo ? `<div style="font-size:10px;color:var(--text3);">${a.serialNo}</div>` : ''}</td>
+      <td style="font-size:11px;">${gidName[a.groupId]||'—'}</td>
+      <td style="font-size:11px;">${date||'—'}</td>
+      <td class="r mono">${fmt(a.cost)}</td>
+      <td class="r mono">(${fmt(accum)})</td>
+      <td class="r mono">${fmt(bv)}</td>
+      <td><span class="badge ${type==='Addition'?'badge-green':'badge-amber'}">${type}</span></td>
+    </tr>`;
+  };
+
+  additions.forEach(a => addRow(a, 'Addition'));
+  disposals.forEach(a => addRow(a, 'Disposal'));
+
+  // Totals
+  const addTotal  = additions.reduce((s,a) => s + (a.cost||0), 0);
+  const dispTotal = disposals.reduce((s,a) => s + (a.cost||0), 0);
+  html += `<tr class="grand-total">
+    <td colspan="3">Total</td>
+    <td class="r mono">${fmt(addTotal + dispTotal)}</td>
+    <td></td><td></td>
+    <td><span style="font-size:11px;color:var(--text3);">Additions: ${fmt(addTotal)} | Disposals: ${fmt(dispTotal)}</span></td>
+  </tr></tbody></table>`;
+
+  document.getElementById('dash-additions-table').innerHTML = html;
+}
+
+function renderMovementTable(fyYear, groupData, groups) {
+  // If groupData not provided, compute it
+  if (!groupData) {
+    const fyB2   = getFYBoundaries(fyYear);
+    const fyEnd2 = fyB2.fyEndDate;
+    const fyStart2 = fyB2.fyStartDate;
+    groupData = {};
+    (db.assets||[]).forEach(a => {
+      if (!a.groupId) return;
+      const acq = a.acquisitionDate ? new Date(a.acquisitionDate) : null;
+      if (acq && acq > fyEnd2) return;
+      if (a.disposed && a.disposalDate && new Date(a.disposalDate) < fyStart2) return;
+      if (!groupData[a.groupId]) groupData[a.groupId] = { assets: [] };
+      const accum  = getAccumDeprForFY(a, fyYear);
+      const bv     = getCarryingValue(a, fyYear);
+      const taxAcc = getTaxAccumDepr(a, fyYear);
+      const taxBV  = taxAcc !== null ? Math.max(0, (a.cost||0) - taxAcc) : null;
+      groupData[a.groupId].assets.push({ asset:a, accum, bv, taxAccum:taxAcc, taxBV });
+    });
+  }
+  const fyBounds  = getFYBoundaries(fyYear);
+  const fyStart   = fyBounds.fyStartDate;
+  const fyEnd     = fyBounds.fyEndDate;
+  const openLabel = fyBounds.fyStartLabel;
+  const closeLabel= fyBounds.fyEndLabel;
+
+  // Section header helper — now 5 columns per basis (added Disposals)
+  const secHdr = (label) =>
+    `<th colspan="5" class="r" style="background:var(--surface2);font-size:10px;
+      text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border2);
+      padding:4px 10px;">${label}</th>`;
+
+  let html = `<table class="tbl movement-tbl" style="min-width:1200px;">
+    <thead>
+      <tr>
+        <th rowspan="2" style="vertical-align:bottom;">Asset Class</th>
+        ${secHdr('Accounting Basis')}
+        ${secHdr('Tax Basis')}
+      </tr>
+      <tr>
+        <th class="r">Opening CV<br><small>${openLabel}</small></th>
+        <th class="r">Additions</th>
+        <th class="r">Disposals</th>
+        <th class="r">Depreciation</th>
+        <th class="r">Closing CV<br><small>${closeLabel}</small></th>
+        <th class="r">Opening CV<br><small>${openLabel}</small></th>
+        <th class="r">Additions</th>
+        <th class="r">Disposals</th>
+        <th class="r">Depreciation</th>
+        <th class="r">Closing CV<br><small>${closeLabel}</small></th>
+      </tr>
+    </thead><tbody>`;
+
+  let gAccOpen=0, gAccAdd=0, gAccDisp=0, gAccDepr=0, gAccClose=0;
+  let gTaxOpen=0, gTaxAdd=0, gTaxDisp=0, gTaxDepr=0, gTaxClose=0;
+  let hasAnyTax = false;
+
+  groups.forEach(g => {
+    const gd = groupData[g.id];
+    if (!gd || !gd.assets.length) return;
+
+    let accOpen=0, accAdd=0, accDisp=0, accDepr=0, accClose=0;
+    let taxOpen=0, taxAdd=0, taxDisp=0, taxDepr=0, taxClose=0;
+    let grpHasTax = false;
+
+    gd.assets.forEach(({asset, accum, bv, taxAccum, taxBV}) => {
+      const prevAccum    = getAccumDeprForFY(asset, fyYear - 1);
+      const prevTaxAccum = getTaxAccumDepr(asset, fyYear - 1);
+      const prevAccBV    = Math.max(asset.residual||0, Math.max(1, (asset.cost||0) - prevAccum));
+      const prevTaxBV    = prevTaxAccum !== null ? Math.max(1, (asset.cost||0) - prevTaxAccum) : null;
+
+      const fyAccDepr = Math.max(0, accum - prevAccum);
+      const fyTaxDepr = taxAccum !== null
+                          ? Math.max(0, taxAccum - (prevTaxAccum || 0))
+                          : null;
+
+      const acqDate    = asset.acquisitionDate ? new Date(asset.acquisitionDate) : null;
+      const isAddition = acqDate && acqDate >= fyStart && acqDate <= fyEnd;
+      const isDisposal = asset.disposed && asset.disposalDate &&
+                         new Date(asset.disposalDate) >= fyStart &&
+                         new Date(asset.disposalDate) <= fyEnd;
+
+      if (isAddition) {
+        accAdd   += asset.cost || 0;
+        accDepr  += fyAccDepr;
+        accClose += bv;
+        taxAdd   += asset.cost || 0;
+        if (taxAccum !== null) {
+          grpHasTax = true; hasAnyTax = true;
+          taxDepr  += fyTaxDepr || 0;
+          taxClose += taxBV || 0;
+        }
+      } else if (isDisposal) {
+        // Disposal: opening BV goes into opening, disposal value = opening BV (removed)
+        accOpen += prevAccBV;
+        accDisp += prevAccBV;  // opening BV of disposed asset
+        if (prevTaxBV !== null) {
+          taxOpen += prevTaxBV;
+          taxDisp += prevTaxBV;
+        }
+      } else {
+        accOpen += prevAccBV;
+        if (prevTaxBV !== null) taxOpen += prevTaxBV;
+      }
+
+      // Depreciation and closing CV for non-disposal, non-addition assets
+      if (!isDisposal && !isAddition) {
+        accDepr  += fyAccDepr;
+        accClose += bv;
+        if (taxAccum !== null) {
+          grpHasTax = true;
+          hasAnyTax = true;
+          taxDepr  += fyTaxDepr || 0;
+          taxClose += taxBV || 0;
+        }
+      } else if (isDisposal) {
+        // Disposed asset: closing CV = 0 (derecognised), depreciation excluded
+        // The disposal entry (accDisp) already captures the BV removed
+        if (taxAccum !== null) { grpHasTax = true; hasAnyTax = true; }
+      }
+    });
+
+    const taxCells = grpHasTax
+      ? `<td class="r mono">${fmt(taxOpen)}</td>
+         <td class="r mono">${taxAdd ? fmt(taxAdd) : '—'}</td>
+         <td class="r mono">${taxDisp ? '('+fmt(taxDisp)+')' : '—'}</td>
+         <td class="r mono">${taxDepr ? '('+fmt(taxDepr)+')' : '(0,00)'}</td>
+         <td class="r mono">${fmt(taxClose)}</td>`
+      : `<td class="r" colspan="5" style="color:var(--text3);font-style:italic;font-size:11px;">No tax depreciation</td>`;
+
+    html += `<tr>
+      <td>${g.name}</td>
+      <td class="r mono">${fmt(accOpen)}</td>
+      <td class="r mono">${accAdd ? fmt(accAdd) : '—'}</td>
+      <td class="r mono">${accDisp ? '('+fmt(accDisp)+')' : '—'}</td>
+      <td class="r mono">${accDepr ? '('+fmt(accDepr)+')' : '(0,00)'}</td>
+      <td class="r mono">${fmt(accClose)}</td>
+      ${taxCells}
+    </tr>`;
+
+    gAccOpen+=accOpen; gAccAdd+=accAdd; gAccDisp+=accDisp; gAccDepr+=accDepr; gAccClose+=accClose;
+    gTaxOpen+=taxOpen; gTaxAdd+=taxAdd; gTaxDisp+=taxDisp; gTaxDepr+=taxDepr; gTaxClose+=taxClose;
+  });
+
+  html += `<tr class="grand-total">
+    <td>Total</td>
+    <td class="r mono">${fmt(gAccOpen)}</td>
+    <td class="r mono">${gAccAdd ? fmt(gAccAdd) : '—'}</td>
+    <td class="r mono">${gAccDisp ? '('+fmt(gAccDisp)+')' : '—'}</td>
+    <td class="r mono">(${fmt(gAccDepr)})</td>
+    <td class="r mono">${fmt(gAccClose)}</td>
+    <td class="r mono">${hasAnyTax ? fmt(gTaxOpen) : '—'}</td>
+    <td class="r mono">${hasAnyTax && gTaxAdd ? fmt(gTaxAdd) : '—'}</td>
+    <td class="r mono">${hasAnyTax && gTaxDisp ? '('+fmt(gTaxDisp)+')' : '—'}</td>
+    <td class="r mono">${hasAnyTax ? '('+fmt(gTaxDepr)+')' : '—'}</td>
+    <td class="r mono">${hasAnyTax ? fmt(gTaxClose) : '—'}</td>
+  </tr></tbody></table>`;
+
+  document.getElementById('dash-movement-table').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════
+// ASSETS
+// ═══════════════════════════════════════════════════════
+let _selectedAssetId = null;
+
+function renderAssets() {
+  if (!db) return;
+  const search      = (document.getElementById('asset-search').value || '').toLowerCase();
+  const groupFilter = document.getElementById('asset-group-filter').value;
+
+  const assets = (db.assets||[]).filter(a => {
+    if (groupFilter && a.groupId !== groupFilter) return false;
+    if (search && !a.description.toLowerCase().includes(search) &&
+        !(a.serialNo||'').toLowerCase().includes(search)) return false;
+    return true;
+  });
+
+  // Left panel: grouped asset list
+  const gidName = {}; (db.groups||[]).forEach(g => { gidName[g.id] = g.name; });
+  const grouped = {};
+  assets.forEach(a => { if (!grouped[a.groupId]) grouped[a.groupId] = []; grouped[a.groupId].push(a); });
+
+  let listHtml = '';
+  (db.groups||[]).forEach(g => {
+    const gas = grouped[g.id];
+    if (!gas || !gas.length) return;
+    listHtml += `<div style="padding:6px 12px;font-size:10px;font-weight:700;text-transform:uppercase;
+      letter-spacing:.5px;color:var(--text3);background:var(--surface);border-bottom:1px solid var(--border);">
+      ${g.name} (${gas.length})</div>`;
+    gas.forEach(a => {
+      const sel = a.id === _selectedAssetId;
+      listHtml += `<div style="border-bottom:1px solid var(--border);
+        background:${sel?'var(--accent-light, #e8f0fe)':'var(--white)'};
+        border-left:3px solid ${sel?'var(--accent)':'transparent'};
+        display:flex;align-items:stretch;">
+        <div onclick="selectAsset('${a.id}')" style="flex:1;padding:8px 12px;cursor:pointer;min-width:0;">
+          <div style="font-size:12px;font-weight:${sel?'600':'400'};color:${sel?'var(--accent)':'var(--text)'};
+            white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${a.description.length>42?a.description.substring(0,42)+'…':a.description}</div>
+          <div style="font-size:10px;color:var(--text3);margin-top:2px;">
+            ${a.acquisitionDate||'—'} &nbsp;|&nbsp; R ${fmt(a.cost)}
+            ${a.disposed?'&nbsp;<span style="color:var(--amber);">Disposed</span>':''}</div>
+        </div>
+        <button onclick="openAssetModal('${a.id}')" title="Edit asset"
+          style="border:none;background:none;padding:0 10px;cursor:pointer;color:var(--text3);
+                 font-size:11px;border-left:1px solid var(--border);flex-shrink:0;">✎</button>
+      </div>`;
+    });
+  });
+  if (!assets.length) listHtml = `<div style="padding:24px;text-align:center;color:var(--text3);font-size:12px;">
+    ${db.assets?.length ? 'No assets match filters.' : 'No assets yet.'}</div>`;
+
+  document.getElementById('assets-list-wrap').innerHTML = listHtml;
+
+  // Right panel
+  if (_selectedAssetId) renderAssetDetail(_selectedAssetId);
+}
+
+function selectAsset(id) {
+  _selectedAssetId = id;
+  renderAssets();
+}
+
+function renderAssetDetail(id) {
+  const a = (db.assets||[]).find(x => x.id === id);
+  if (!a) return;
+  const gidName = {}; (db.groups||[]).forEach(g => { gidName[g.id] = g.name; });
+  const fyYear  = db.client?.currentYear || new Date().getFullYear();
+  _clearCache();
+
+  // Asset summary
+  const residual = a.residual || 0;
+  const period   = a.s11ePeriod || 0;
+  const monthlyAmt = period > 0 ? (a.cost - residual) / (period * 12) : 0;
+
+  // Compute current accumulated depreciation from ledger
+  const _opening  = (db.openings||{})[a.id] || 0;
+  const _ledger   = (db.ledger||{})[a.id]   || {};
+  const _startFY2 = parseInt((db.meta||{}).firstLedgerFY || 2023);
+  let runAccumNow = _opening;
+  for (let _fy = _startFY2; _fy <= fyYear; _fy++) {
+    (_ledger[String(_fy)] || []).forEach(v => { runAccumNow += (v||0); });
+  }
+  runAccumNow = Math.round(runAccumNow * 100) / 100;
+  const resLabel = residual > 1 ? (Math.round(residual/(a.cost||1)*100)+'%') : 'R1';
+
+  let html = `
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;padding:14px 0 8px;">
+      <div>
+        <div style="font-size:14px;font-weight:700;">${a.description}</div>
+        ${a.serialNo?`<div style="font-size:11px;color:var(--text3);">S/N: ${a.serialNo}</div>`:''}
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn btn-secondary btn-sm" onclick="openAssetModal('${a.id}')">Edit Asset</button>
+        <button class="btn btn-ghost btn-sm" onclick="showTab('dashboard');setTimeout(()=>document.querySelector(\'[data-id=\"${a.id}\"]\')?document.querySelector(\'[data-id=\"${a.id}\"]\').scrollIntoView({block:\'center\'}):null,200)" title="Jump to this asset on dashboard">→ Dashboard</button>
+      </div>
+    </div>
+    <div class="grid-4" style="margin-bottom:12px;">
+      <div class="stat-card" style="padding:8px 12px;">
+        <div class="stat-label">Cost</div>
+        <div class="stat-value" style="font-size:16px;">R ${fmt(a.cost)}</div></div>
+      <div class="stat-card" style="padding:8px 12px;">
+        <div class="stat-label">Acc Depr to Date</div>
+        <div class="stat-value" style="font-size:16px;color:var(--accent);">(R ${fmt(runAccumNow)})</div>
+        <div class="stat-sub">BV: R ${fmt(Math.max(residual||0,a.cost-runAccumNow))}</div></div>
+      <div class="stat-card" style="padding:8px 12px;">
+        <div class="stat-label">Residual (${resLabel})</div>
+        <div class="stat-value" style="font-size:16px;">R ${fmt(residual)}</div>
+        <div class="stat-sub">Depreciable: R ${fmt(a.cost-residual)}</div></div>
+      <div class="stat-card" style="padding:8px 12px;">
+        <div class="stat-label">Monthly Depr</div>
+        <div class="stat-value" style="font-size:16px;">R ${fmt(monthlyAmt)}</div>
+        <div class="stat-sub">${period?period+'yr · ':''}${a.accRate||0}%/yr</div></div>
+    </div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">
+      Group: ${gidName[a.groupId]||'—'} &nbsp;|&nbsp;
+      Acquired: ${a.acquisitionDate||'—'} &nbsp;|&nbsp;
+      Method: ${a.taxMethod||'—'} &nbsp;|&nbsp;
+      ${a.disposed?`<span style="color:var(--amber);">Disposed ${a.disposalDate||''}</span>`:'<span style="color:var(--green);">Active</span>'}
+    </div>
+
+    <div style="font-size:12px;font-weight:600;margin:12px 0 6px;">Transaction Ledger</div>
+    <table class="tbl" style="font-size:11px;">
+      <thead><tr>
+        <th>Date</th><th>Description</th>
+        <th class="r">Amount (R)</th>
+        <th class="r">Acc Depr (R)</th>
+        <th class="r">BV (R)</th>
+      </tr></thead><tbody>`;
+
+  // Build ledger from stored data
+  const opening  = (db.openings||{})[a.id] || 0;
+  const ledger   = (db.ledger||{})[a.id]   || {};
+  const FY_MO    = ['Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec','Jan','Feb'];
+  let runAccum   = 0;
+  const floor    = Math.max(residual, 1);
+
+  // Opening balance row (28/02/2022)
+  if (opening > 0) {
+    html += `<tr>
+      <td>2022-02-28</td>
+      <td style="color:var(--text2);">Opening accumulated depreciation</td>
+      <td class="r mono" style="color:var(--text3);">(${fmt(opening)})</td>
+      <td class="r mono">(${fmt(opening)})</td>
+      <td class="r mono">${fmt(Math.max(floor, a.cost - opening))}</td>
+    </tr>`;
+    runAccum = opening;
+  }
+
+  // Opening cost row
+  html += `<tr style="background:var(--green-light);">
+    <td>${a.acquisitionDate||'—'}</td>
+    <td style="font-weight:600;">Capitalisation</td>
+    <td class="r mono" style="font-weight:600;">${fmt(a.cost)}</td>
+    <td class="r mono">(${fmt(runAccum)})</td>
+    <td class="r mono" style="font-weight:600;">${fmt(Math.max(floor, a.cost - runAccum))}</td>
+  </tr>`;
+
+  // FY entries from ledger
+  const startFY = parseInt((db.meta||{}).firstLedgerFY || 2023);
+  for (let fy = startFY; fy <= fyYear; fy++) {
+    const months = ledger[String(fy)] || [];
+    if (!months.some(v => v)) continue;
+    const fyB = getFYBoundaries(fy);
+    FY_MO.forEach((m, i) => {
+      const amt = months[i] || 0;
+      if (!amt) return;
+      const calYr  = fyB.calYearOf(m);
+      const mo     = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12}[m];
+      const lastDay = new Date(calYr, mo, 0).getDate();
+      const dateStr = `${calYr}-${String(mo).padStart(2,'0')}-${lastDay}`;
+      const isNeg   = amt < 0;
+      runAccum     += amt;
+      const bv      = Math.max(floor, a.cost - runAccum);
+      html += `<tr>
+        <td style="color:var(--text2);">${dateStr}</td>
+        <td style="color:var(--text2);">Depreciation — ${m} ${fy}</td>
+        <td class="r mono" style="color:${isNeg?'var(--green)':'var(--text3)'};">${isNeg?'+ ':'('}${fmt(Math.abs(amt))}${isNeg?'':')'}
+        </td>
+        <td class="r mono">(${fmt(runAccum)})</td>
+        <td class="r mono">${fmt(bv)}</td>
+      </tr>`;
+    });
+  }
+
+  // Formula-based entries for current open year (2026) if not in ledger
+  if (!ledger[String(fyYear)] || !ledger[String(fyYear)].some(v=>v)) {
+    const computed = getMonthlyAmounts(a, fyYear);
+    const fyB      = getFYBoundaries(fyYear);
+    FY_MO.forEach((m, i) => {
+      const amt = computed[i] || 0;
+      if (!amt) return;
+      const calYr  = fyB.calYearOf(m);
+      const mo     = {Jan:1,Feb:2,Mar:3,Apr:4,May:5,Jun:6,Jul:7,Aug:8,Sep:9,Oct:10,Nov:11,Dec:12}[m];
+      const lastDay = new Date(calYr, mo, 0).getDate();
+      const dateStr = `${calYr}-${String(mo).padStart(2,'0')}-${lastDay}`;
+      const projAccum = runAccum + amt;
+      const projBV    = Math.max(floor, a.cost - projAccum);
+      html += `<tr style="color:var(--text3);font-style:italic;">
+        <td>${dateStr}</td>
+        <td>Depreciation — ${m} ${fyYear} <span style="font-size:9px;">(formula)</span></td>
+        <td class="r mono">(${fmt(amt)})</td>
+        <td class="r mono">(${fmt(projAccum)})</td>
+        <td class="r mono">${fmt(projBV)}</td>
+      </tr>`;
+      runAccum = projAccum;
+    });
+  }
+
+  html += `</tbody></table>`;
+  document.getElementById('asset-detail-wrap').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════
+// MONTHLY (current year — with overrides)
+// ═══════════════════════════════════════════════════════
+function renderMonthly() {
+  if (!db) return;
+  _clearCache();
+  const fyYear = parseInt(document.getElementById('monthly-year').value);
+  const groupFilter = document.getElementById('monthly-group').value;
+
+  // Populate group select
+  const sel = document.getElementById('monthly-group');
+  const curVal = sel.value;
+  sel.innerHTML = '<option value="">All groups</option>' +
+    (db.groups||[]).map(g=>`<option value="${g.id}"${g.id===curVal?' selected':''}>${g.name}</option>`).join('');
+
+  const assets = (db.assets||[]).filter(a => !a.disposed && (!groupFilter || a.groupId === groupFilter));
+
+  const fyBoundsM = getFYBoundaries(fyYear);
+  const monthsM   = fyBoundsM.months;
+  document.getElementById('monthly-card-title').textContent =
+    `Monthly Depreciation — FY ${fyYear} (${monthsM[0]} ${fyBoundsM.calYearOf(monthsM[0])} – ${monthsM[11]} ${fyYear})`;
+
+  // Initialise group collapse state
+  if (!window.moGroupExpanded) window.moGroupExpanded = {};
+
+  // Columns: Asset | Cost | Acc Depr | Mar | Apr | … | Feb | FY Total | BV
+  const colCount = 3 + 12 + 2; // asset + cost + accum + 12 months + total + BV
+
+  let html = `<table class="tbl" style="min-width:1400px;">
+    <thead><tr>
+      <th class="sticky-left" style="width:260px;min-width:260px;">Asset</th>
+      <th class="r" style="min-width:100px;">Cost</th>
+      <th class="r" style="min-width:100px;">Acc Depr</th>
+      ${monthsM.map(m=>`<th class="r" style="min-width:80px;">${m}<br><small style="font-weight:400;color:var(--text3)">${fyBoundsM.calYearOf(m)}</small></th>`).join('')}
+      <th class="r" style="min-width:90px;font-weight:700;">FY Total</th>
+      <th class="r" style="min-width:100px;">BV</th>
+    </tr></thead><tbody>`;
+
+  const monthTotals = {}; monthsM.forEach(m => { monthTotals[m] = 0; });
+  let grandTotal = 0, grandCost = 0, grandAccum = 0, grandBV = 0;
+
+  const groups  = db.groups || [];
+  const grouped = {};
+  assets.forEach(a => {
+    if (!grouped[a.groupId]) grouped[a.groupId] = [];
+    grouped[a.groupId].push(a);
+  });
+
+  groups.forEach(g => {
+    const gassets = grouped[g.id];
+    if (!gassets || !gassets.length) return;
+
+    if (window.moGroupExpanded[g.id] === undefined) window.moGroupExpanded[g.id] = true;
+    const expanded = window.moGroupExpanded[g.id];
+    const arrow    = expanded ? '▾' : '▸';
+
+    let grpTotals = {}; monthsM.forEach(m => { grpTotals[m] = 0; });
+    let grpTotal = 0, grpCost = 0, grpAccum = 0;
+
+    // Pre-compute group totals
+    gassets.forEach(a => {
+      const amounts = getMonthlyAmounts(a, fyYear);
+      const accum   = getAccumDeprForFY(a, fyYear - 1); // opening accum = prior year close
+      grpCost  += a.cost || 0;
+      grpAccum += accum;
+      monthsM.forEach((m, i) => {
+        const amt = amounts[i] || 0;
+        grpTotals[m] += amt;
+        grpTotal     += amt;
+      });
+    });
+    const grpBV = grpCost - grpAccum - grpTotal;
+
+    // Group header row — clickable to collapse
+    html += `<tr class="group-header" onclick="toggleMoGroup('${g.id}')">
+      <td class="sticky-left" colspan="3">
+        <span class="group-toggle" id="mgt-${g.id}">${arrow}</span><strong>${g.name}</strong>
+        <span style="font-size:10px;color:var(--text3);font-weight:400;margin-left:6px;">${gassets.length} assets</span>
+      </td>
+      ${monthsM.map(m=>`<td class="r mono" style="font-size:11px;">${grpTotals[m] ? fmt(grpTotals[m]) : '—'}</td>`).join('')}
+      <td class="r mono" style="font-weight:700;">${fmt(grpTotal)}</td>
+      <td class="r mono" style="font-size:11px;">${fmt(Math.max(0,grpBV))}</td>
+    </tr>`;
+
+    gassets.forEach(a => {
+      const amounts = getMonthlyAmounts(a, fyYear);
+      const openAccum = getAccumDeprForFY(a, fyYear - 1);
+      const cost = a.cost || 0;
+      let fyTotal = 0;
+
+      const cells = monthsM.map((m, i) => {
+        const eff = getEffectiveMonthly(a, fyYear, m);
+        const amt = eff.amount || 0;
+        monthTotals[m] += amt;
+        fyTotal        += amt;
+        grandTotal     += amt;
+        const cls = eff.isOverride ? 'has-override' : (amt === 0 ? 'zero' : '');
+        const dot = eff.isOverride ? `<span class="override-dot" title="Override${eff.note?': '+eff.note:''}"></span>` : '';
+        return `<td class="r month-cell" onclick="openOverrideModal('${a.id}',${fyYear},'${m}')"
+                   style="cursor:pointer;" title="Click to override">
+          <span class="month-val ${cls}">${dot}${amt===0?'—':fmt(amt)}</span>
+        </td>`;
+      }).join('');
+
+      const closingAccum = openAccum + fyTotal;
+      const bv           = Math.max(1, cost - closingAccum);
+      grandCost  += cost;
+      grandAccum += openAccum;
+      grandBV    += bv;
+
+      html += `<tr class="mo-asset-row${expanded?'':' mo-hidden'}" data-mogrp="${g.id}">
+        <td class="sticky-left" style="background:var(--white);">
+          <div style="font-size:11px;padding-left:20px;">${a.description.length>55?a.description.substring(0,55)+'…':a.description}</div>
+        </td>
+        <td class="r mono" style="font-size:11px;">${fmt(cost)}</td>
+        <td class="r mono" style="font-size:11px;">(${fmt(openAccum)})</td>
+        ${cells}
+        <td class="r mono" style="font-weight:600;">${fyTotal?fmt(fyTotal):'—'}</td>
+        <td class="r mono" style="font-size:11px;">${fmt(bv)}</td>
+      </tr>`;
+    });
+
+    grandCost  += grpCost; // already added per asset above — skip double count
+    // (reset since we accumulated per asset already)
+  });
+
+  // Grand total
+  html += `<tr class="grand-total">
+    <td class="sticky-left" style="background:#f0f0ec;">Grand Total</td>
+    <td class="r mono">${fmt(grandCost)}</td>
+    <td class="r mono">(${fmt(grandAccum)})</td>
+    ${monthsM.map(m=>`<td class="r mono">${monthTotals[m]?fmt(monthTotals[m]):'—'}</td>`).join('')}
+    <td class="r mono">${fmt(grandTotal)}</td>
+    <td class="r mono">${fmt(grandBV)}</td>
+  </tr></tbody></table>`;
+
+  document.getElementById('monthly-table-wrap').innerHTML =
+    `<div class="frozen-wrap">${html}</div>`;
+
+  document.getElementById('monthly-totals-row').textContent =
+    `FY Total: R ${fmt(grandTotal)}`;
+
+  renderMonthlyConfirmations(fyYear);
+}
+
+function toggleMoGroup(groupId) {
+  window.moGroupExpanded[groupId] = !window.moGroupExpanded[groupId];
+  const expanded = window.moGroupExpanded[groupId];
+  document.getElementById('mgt-' + groupId).textContent = expanded ? '▾' : '▸';
+  document.querySelectorAll(`tr.mo-asset-row[data-mogrp="${groupId}"]`).forEach(r => {
+    r.classList.toggle('mo-hidden', !expanded);
+  });
+}
+
+function renderMonthlyConfirmations(fyYear) {
+  const confs    = (db.monthlyConfirmations || {})[String(fyYear)] || {};
+  const closed   = (db.closedYears || []).includes(fyYear);
+  const fyBoundsC = getFYBoundaries(fyYear);
+  const currentYear = db.client?.currentYear || new Date().getFullYear();
+
+  // Show/hide year close controls
+  const badge   = document.getElementById('year-closed-badge');
+  const btnClose  = document.getElementById('btn-close-year');
+  const btnReopen = document.getElementById('btn-reopen-year');
+  if (badge)    badge.style.display    = closed ? '' : 'none';
+  if (btnClose)  btnClose.style.display  = (!closed && fyYear < currentYear) ? '' : 'none';
+  if (btnReopen) btnReopen.style.display = closed ? '' : 'none';
+
+  let html = '<div style="display:flex;flex-wrap:wrap;gap:8px;">';
+  fyBoundsC.months.forEach(m => {
+    const c   = confs[m] || {};
+    const locked   = c.locked === true;
+    const calYr    = fyBoundsC.calYearOf(m);
+    const yearLocked = closed;
+
+    // Compute month total for display
+    const assets = db.assets || [];
+    let monthTotal = 0;
+    assets.forEach(a => {
+      const amounts = getMonthlyAmounts(a, fyYear);
+      const idx = FY_MONTHS.indexOf(m);
+      monthTotal += idx >= 0 ? (amounts[idx] || 0) : 0;
+    });
+
+    const statusColor  = locked ? 'var(--green-light)' : 'var(--white)';
+    const badgeClass   = locked ? 'badge-green' : 'badge-gray';
+    const statusLabel  = locked ? 'Posted & Locked' : (yearLocked ? 'Year Closed' : 'Draft');
+
+    html += `<div style="min-width:200px;padding:10px;border:1px solid var(--border);border-radius:4px;background:${statusColor}">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;">
+        <strong style="font-size:12px;">${m} ${calYr}</strong>
+        <span class="badge ${badgeClass}">${statusLabel}</span>
+      </div>
+      <div style="font-size:11px;color:var(--text2);margin-bottom:6px;">
+        Depreciation: R ${fmt(monthTotal)}
+        ${locked && c.journalRef ? `<br>Ref: ${c.journalRef}` : ''}
+        ${locked && c.by ? `<br>By: ${c.by} ${c.date ? '· '+c.date.substring(0,10) : ''}` : ''}
+      </div>
+      ${!locked && !yearLocked
+        ? `<button class="btn btn-primary btn-sm" onclick="postAndLockMonth(${fyYear},'${m}')" style="width:100%;">
+             Post &amp; Lock ${m}
+           </button>`
+        : locked
+        ? `<button class="btn btn-secondary btn-sm" onclick="unlockMonth(${fyYear},'${m}')" style="width:100%;color:var(--red);border-color:var(--red);">
+             Unlock
+           </button>`
+        : `<div style="font-size:10px;color:var(--text3);text-align:center;">Close year first</div>`
+      }
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('monthly-confirm-body').innerHTML = html;
+}
+
+/** Post & Lock a month — shows preview modal before committing */
+function postAndLockMonth(fyYear, month) {
+  if (!db) return;
+  const fyBoundsP = getFYBoundaries(fyYear);
+  const calYr     = fyBoundsP.calYearOf(month);
+  const idx       = FY_MONTHS.indexOf(month);
+  if (idx < 0) return;
+
+  // Build lines — all assets with non-zero depreciation for this month
+  const lines = [];
+  (db.assets || []).forEach(a => {
+    const amounts = getMonthlyAmounts(a, fyYear);
+    const amt = amounts[idx] || 0;
+    if (amt > 0) {
+      lines.push({ id: a.id, description: a.description, groupId: a.groupId, amount: amt });
+    }
+  });
+
+  // Build editable table — each amount is an inline input
+  function buildTableHtml() {
+    const total = lines.reduce((s,l) => s + (parseFloat(l.amount)||0), 0);
+    let t = `<table class="journal-tbl" style="width:100%;">
+      <thead><tr>
+        <th style="text-align:left;padding:4px 6px;">Asset</th>
+        <th style="text-align:right;padding:4px 6px;width:140px;">Depreciation (R)</th>
+      </tr></thead><tbody>`;
+    lines.forEach((l, i) => {
+      t += `<tr>
+        <td style="padding:3px 6px;font-size:11px;">${l.description.length>65?l.description.substring(0,64)+'…':l.description}</td>
+        <td style="padding:3px 6px;text-align:right;">
+          <input type="number" step="0.01" min="0" value="${l.amount.toFixed(2)}"
+            style="width:120px;text-align:right;font-family:monospace;font-size:11px;padding:2px 4px;"
+            oninput="window._journalModalState.lines[${i}].amount=parseFloat(this.value)||0;_updateJournalTotal()">
+        </td></tr>`;
+    });
+    t += `<tr style="font-weight:700;border-top:2px solid var(--border);">
+      <td style="padding:4px 6px;">TOTAL</td>
+      <td style="padding:4px 6px;text-align:right;font-family:monospace;" id="jnl-total">${fmt(total)}</td>
+    </tr></tbody></table>`;
+    return t;
+  }
+
+  const modalBg = document.getElementById('override-modal');
+  if (!modalBg) { alert('Modal not available'); return; }
+  document.getElementById('override-modal-title').textContent =
+    `Journal Preview — Depreciation ${month} ${calYr}`;
+  const modalBody   = modalBg.querySelector('.modal-body');
+  const modalFooter = modalBg.querySelector('.modal-footer');
+  const savedBody   = modalBody.innerHTML;
+  const savedFooter = modalFooter.innerHTML;
+
+  modalBody.innerHTML = `
+    <div style="font-size:11px;color:var(--text2);margin-bottom:8px;">
+      Click any amount to edit it for this month only. Formula continues unchanged next month.
+    </div>
+    <div style="max-height:360px;overflow-y:auto;">${buildTableHtml()}</div>
+    <div style="margin-top:10px;">
+      <label style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:var(--text2);">
+        Journal Reference</label>
+      <input id="jnl-ref-input" type="text" placeholder="e.g. JNL-2026-03" style="margin-top:4px;">
+    </div>`;
+
+  modalFooter.innerHTML = `
+    <button class="btn btn-secondary" onclick="_cancelJournalModal()">Cancel</button>
+    <button class="btn btn-secondary" onclick="_downloadDeprJournalCSV(${fyYear},'${month}',document.getElementById('jnl-ref-input')?.value||'')">⬇ Download CSV</button>
+    <button class="btn btn-primary" onclick="_confirmPostAndLock(${fyYear},'${month}',${idx})">🔒 Post &amp; Lock ${month}</button>`;
+
+  modalBg.classList.add('open');
+  window._journalModalState = { fyYear, month, idx, lines, savedBody, savedFooter };
+}
+
+function _updateJournalTotal() {
+  const total = (window._journalModalState?.lines||[]).reduce((s,l)=>s+(parseFloat(l.amount)||0),0);
+  const el = document.getElementById('jnl-total');
+  if (el) el.textContent = fmt(total);
+}
+
+function _cancelJournalModal() {
+  const { savedBody, savedFooter } = window._journalModalState || {};
+  const modalBg = document.getElementById('override-modal');
+  if (savedBody)   modalBg.querySelector('.modal-body').innerHTML   = savedBody;
+  if (savedFooter) modalBg.querySelector('.modal-footer').innerHTML = savedFooter;
+  modalBg.classList.remove('open');
+}
+
+function _exportJournalCSV(fyYear, month, idx) {
+  const { lines } = window._journalModalState || {};
+  if (!lines) return;
+  const fyBoundsE = getFYBoundaries(fyYear);
+  const calYrE    = fyBoundsE.calYearOf(month);
+  const ref       = document.getElementById('jnl-ref-input')?.value || '';
+  const total     = lines.reduce((s,l) => s + l.amount, 0);
+
+  // CSV header + rows
+  let csv = 'Reference,Date,Description,Debit,Credit\n';
+  const date = `${month} ${calYrE}`;
+  lines.forEach(l => {
+    csv += `"${ref}","${date}","Depreciation - ${l.description.replace(/"/g,'""')}","","${l.amount.toFixed(2)}"\n`;
+  });
+  csv += `"${ref}","${date}","Depreciation Expense — ${month} ${fyYear}","${total.toFixed(2)}",""\n`;
+
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `Depreciation_${month}_${fyYear}${ref?'_'+ref:''}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast(`✓ CSV downloaded`, 'green');
+}
+
+function _confirmPostAndLock(fyYear, month, idx) {
+  const { lines, savedBody, savedFooter } = window._journalModalState || {};
+  const ref = document.getElementById('jnl-ref-input')?.value || '';
+
+  // Restore modal
+  _cancelJournalModal();
+
+  // Write edited amounts to ledger — only write THIS month's index
+  // Never overwrite other months — they already have correct values
+  if (!db.ledger) db.ledger = {};
+  const editedAmounts = {};
+  (lines || []).forEach(l => { editedAmounts[l.id] = parseFloat(l.amount) || 0; });
+  (db.assets || []).forEach(a => {
+    const amt = editedAmounts[a.id] !== undefined
+      ? editedAmounts[a.id]
+      : (getMonthlyAmounts(a, fyYear)[idx] || 0);
+    if (!db.ledger[a.id]) db.ledger[a.id] = {};
+    // Preserve existing ledger — only initialise if no entry exists at all
+    if (!db.ledger[a.id][String(fyYear)]) {
+      db.ledger[a.id][String(fyYear)] = new Array(12).fill(0);
+    }
+    // Only write this month's index — leave all other months untouched
+    db.ledger[a.id][String(fyYear)][idx] = amt;
+  });
+  // Lock month
+  if (!db.monthlyConfirmations) db.monthlyConfirmations = {};
+  if (!db.monthlyConfirmations[String(fyYear)]) db.monthlyConfirmations[String(fyYear)] = {};
+  db.monthlyConfirmations[String(fyYear)][month] = {
+    locked: true, by: db.client?.preparedBy || 'User',
+    journalRef: ref, date: new Date().toISOString()
+  };
+
+  _clearCache();
+  _markDirty();
+  showToast(`✓ ${month} ${fyYear} posted and locked`, 'green');
+  renderDashboard();
+  renderMonthlyConfirmations(fyYear);
+  renderDashboard();
+}
+
+/** Unlock a posted month — removes ledger entries for that month index */
+function unlockMonth(fyYear, month) {
+  if (!confirm(`Unlock ${month} ${fyYear}? This will allow recalculation of this month.`)) return;
+  const idx = FY_MONTHS.indexOf(month);
+  if (idx < 0) return;
+
+  // Remove the stored month value from each asset's ledger
+  const assets = db.assets || [];
+  assets.forEach(a => {
+    const yr = (db.ledger || {})[a.id]?.[String(fyYear)];
+    if (yr) yr[idx] = 0; // reset to 0 so formula takes over
+  });
+
+  // Remove lock from confirmations
+  if (db.monthlyConfirmations?.[String(fyYear)]?.[month]) {
+    db.monthlyConfirmations[String(fyYear)][month] = { locked: false };
+  }
+
+  _clearCache();
+  _markDirty();
+  showToast(`${month} ${fyYear} unlocked`, '');
+  renderMonthlyConfirmations(fyYear);
+  renderDashboard();
+}
+
+/** Close a financial year — locks it entirely; no further posting allowed */
+function closeYear() {
+  const fyYear = parseInt(document.getElementById('dash-year').value);
+  if (!confirm(`Close FY${fyYear}?\n\nThis will:\n• Mark the year as closed\n• Advance Current Year to ${fyYear+1}\n\nIndividual months can still be unlocked if needed.`)) return;
+  if (!db.closedYears) db.closedYears = [];
+  if (!db.closedYears.includes(fyYear)) db.closedYears.push(fyYear);
+  // Advance current year
+  if (!db.client) db.client = {};
+  db.client.currentYear = fyYear + 1;
+  _markDirty();
+  showToast(`✓ FY${fyYear} closed. Current year advanced to ${fyYear+1}.`, 'green');
+  populateYearSelects();
+  renderDashboard();
+}
+
+/** Reopen a closed year */
+function reopenYear() {
+  const fyYear = parseInt(document.getElementById('dash-year').value);
+  if (!confirm(`Reopen FY${fyYear}? Closed months will remain locked individually.`)) return;
+  db.closedYears = (db.closedYears || []).filter(y => y !== fyYear);
+  _markDirty();
+  showToast(`FY${fyYear} reopened`, '');
+  renderDashboard();
+}
+
+function clearAllOverrides() {
+  if (!db) return;
+  const fyYear = parseInt(document.getElementById('monthly-year').value);
+  const toDelete = Object.keys(db.overrides || {}).filter(k => k.includes(`|${fyYear}|`));
+  if (!toDelete.length) { alert('No overrides for this year.'); return; }
+  if (!confirm(`Clear ${toDelete.length} override(s) for FY ${fyYear}?`)) return;
+  toDelete.forEach(k => delete db.overrides[k]);
+  renderMonthly();
+}
+
+// ═══════════════════════════════════════════════════════
+// HISTORY (view historic years)
+// ═══════════════════════════════════════════════════════
+function renderHistory() {
+  if (!db) return;
+  _clearCache();
+  const fyYear = parseInt(document.getElementById('hist-year').value);
+  const groupFilter = document.getElementById('hist-group').value;
+  
+  const sel = document.getElementById('hist-group');
+  const curVal = sel.value;
+  sel.innerHTML = '<option value="">All groups</option>' + 
+    (db.groups||[]).map(g=>`<option value="${g.id}"${g.id===curVal?' selected':''}>${g.name}</option>`).join('');
+  
+  const assets = (db.assets||[]).filter(a => !groupFilter || a.groupId === groupFilter);
+  
+  document.getElementById('hist-card-title').textContent = 
+    `Historic Monthly Data — FY ${fyYear} (imported from spreadsheet)`;
+  
+  const yrData = (db.yearlyHistory || {})[String(fyYear)] || {};
+  
+  const fyBoundsH = getFYBoundaries(fyYear);
+  const monthsH   = fyBoundsH.months;
+  let html = `<table class="tbl" style="min-width:1200px;">
+    <thead><tr>
+      <th style="width:280px;position:sticky;left:0;background:var(--surface);z-index:2;">Asset</th>
+      <th class="r">Opening Accum Depr</th>
+      ${monthsH.map(m=>`<th class="r" style="min-width:80px;">${m}</th>`).join('')}
+      <th class="r">FY Total</th>
+      <th class="r">Closing Accum Depr</th>
+      <th class="r">Book Value</th>
+    </tr></thead><tbody>`;
+  
+  let grandFY = 0;
+  
+  const groups = db.groups || [];
+  const grouped = {};
+  assets.forEach(a => {
+    if (!grouped[a.groupId]) grouped[a.groupId] = [];
+    grouped[a.groupId].push(a);
+  });
+  
+  groups.forEach(g => {
+    const gassets = grouped[g.id];
+    if (!gassets || !gassets.length) return;
+    
+    let hasData = gassets.some(a => yrData[a.id]);
+    
+    html += `<tr class="group-header"><td colspan="17" style="position:sticky;left:0;">${g.name}</td></tr>`;
+    
+    gassets.forEach(a => {
+      const ad = yrData[a.id];
+      
+      const cells = monthsH.map(m => {
+        const amt = ad?.monthly?.[m];
+        const hasOv = getOverride(a.id, fyYear, m) !== null;
+        return `<td class="r month-cell" onclick="openOverrideModal('${a.id}',${fyYear},'${m}')" 
+                   style="cursor:pointer;" title="Click to override">
+          <span class="month-val ${hasOv?'has-override':''}${(!amt&&!hasOv)?' zero':''}">
+            ${hasOv ? `<span class="override-dot"></span>${fmt(getOverride(a.id,fyYear,m).amount)}` : 
+              (amt ? fmt(amt) : '—')}
+          </span>
+        </td>`;
+      }).join('');
+      
+      const fyTotal = ad?.monthly ? Object.values(ad.monthly).reduce((s,v)=>s+v,0) : 0;
+      grandFY += fyTotal;
+      
+      html += `<tr>
+        <td style="position:sticky;left:0;background:var(--white);z-index:1;font-size:12px;">
+          ${a.description.length>50?a.description.substring(0,50)+'…':a.description}
+        </td>
+        <td class="r mono">${ad?.accumDepr !== undefined ? '('+fmt(ad.accumDepr)+')' : '—'}</td>
+        ${cells}
+        <td class="r mono">${fyTotal ? fmt(fyTotal) : '—'}</td>
+        <td class="r mono">${ad?.accumDepr !== undefined ? '('+fmt((ad.accumDepr||0)+fyTotal)+')' : '—'}</td>
+        <td class="r mono">${ad?.bookValue !== undefined ? fmt(ad.bookValue) : '—'}</td>
+      </tr>`;
+    });
+  });
+  
+  html += `<tr class="grand-total">
+    <td style="position:sticky;left:0;background:#f0f0ec;" colspan="2">Grand Total</td>
+    ${monthsH.map(()=>'<td></td>').join('')}
+    <td class="r mono">${fmt(grandFY)}</td>
+    <td colspan="2"></td>
+  </tr></tbody></table>`;
+  
+  document.getElementById('hist-table-wrap').innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════
+// OVERRIDE MODAL
+// ═══════════════════════════════════════════════════════
+function openOverrideModal(assetId, fyYear, month) {
+  if (!db) return;
+  const asset = (db.assets||[]).find(a => a.id === assetId);
+  if (!asset) return;
+  
+  overrideContext = { assetId, fyYear, month };
+  
+  const formula = calcMonthly(asset, fyYear, month);
+  const existing = getOverride(assetId, fyYear, month);
+  
+  // Also show history value if available
+  let histAmt = null;
+  if (db.yearlyHistory?.[String(fyYear)]?.[assetId]?.monthly?.[month] !== undefined) {
+    histAmt = db.yearlyHistory[String(fyYear)][assetId].monthly[month];
+  }
+  
+  document.getElementById('override-modal-title').textContent = 
+    `Override — ${asset.description.substring(0,40)} · ${month} ${fyYear}`;
+  
+  let infoHtml = `<strong>Formula amount:</strong> R ${fmt(formula)}<br>`;
+  if (histAmt !== null && histAmt !== formula) {
+    infoHtml += `<strong>Spreadsheet amount:</strong> R ${fmt(histAmt)} `;
+    infoHtml += `<button class="btn btn-sm btn-secondary" onclick="document.getElementById('override-amount-input').value='${histAmt.toFixed(4)}'">Use spreadsheet value</button><br>`;
+  }
+  if (existing) {
+    infoHtml += `<strong>Current override:</strong> R ${fmt(existing.amount)}${existing.note?' ('+existing.note+')':''}`;
+  }
+  document.getElementById('override-formula-info').innerHTML = infoHtml;
+  
+  document.getElementById('override-amount-input').value = existing ? existing.amount : '';
+  document.getElementById('override-note-input').value = existing ? existing.note : '';
+  document.getElementById('override-clear-btn').style.display = existing ? '' : 'none';
+  
+  document.getElementById('override-modal').classList.add('open');
+  document.getElementById('override-amount-input').focus();
+}
+
+function saveOverride() {
+  if (!overrideContext) return;
+  const {assetId, fyYear, month} = overrideContext;
+  const amt = document.getElementById('override-amount-input').value;
+  const note = document.getElementById('override-note-input').value;
+  
+  if (amt === '' || amt === null) {
+    setOverride(assetId, fyYear, month, null, '');
+  } else {
+    setOverride(assetId, fyYear, month, parseFloat(amt), note);
+  }
+  
+  closeModal('override-modal');
+  // Refresh whichever tab is active
+  const activeTab = document.querySelector('.tab-panel.active')?.id;
+  
+  
+  if (activeTab === 'tab-dashboard') renderDashboard();
+}
+
+function clearOverride() {
+  if (!overrideContext) return;
+  const {assetId, fyYear, month} = overrideContext;
+  setOverride(assetId, fyYear, month, null, '');
+  closeModal('override-modal');
+  const activeTab = document.querySelector('.tab-panel.active')?.id;
+  
+  
+}
+
+// ═══════════════════════════════════════════════════════
+// ASSET MODAL
+// ═══════════════════════════════════════════════════════
+function openAssetModal(id) {
+  if (!db) { alert('Load a client first.'); return; }
+  editingAssetId = id;
+  
+  const a = id ? (db.assets||[]).find(x=>x.id===id) : null;
+  document.getElementById('asset-modal-title').textContent = id ? 'Edit Asset' : 'Add Asset';
+  document.getElementById('m-delete-btn').style.display = id ? '' : 'none';
+  
+  // Populate group select
+  document.getElementById('m-group').innerHTML = (db.groups||[]).map(g=>
+    `<option value="${g.id}"${a?.groupId===g.id?' selected':''}>${g.name}</option>`
+  ).join('');
+  
+  document.getElementById('m-desc').value = a?.description || '';
+  document.getElementById('m-serial').value = a?.serialNo || '';
+  document.getElementById('m-date').value = a?.acquisitionDate || '';
+  document.getElementById('m-cost').value = a?.cost || '';
+  document.getElementById('m-residual').value = a?.residual || 0;
+  document.getElementById('m-tax-method').value = a?.taxMethod || 's11e';
+  // Derive period: use stored s11ePeriod if valid; otherwise back-calculate from accRate.
+  // This handles assets where s11ePeriod was stored as 0 but accRate is correct.
+  let loadPeriod = '';
+  if (a && a.taxMethod !== 'nodep') {
+    if (a.s11ePeriod && a.s11ePeriod > 0) {
+      loadPeriod = a.s11ePeriod;
+    } else if (a.accRate && a.accRate > 0) {
+      const derived = Math.round(100 / a.accRate);
+      if (derived > 0) loadPeriod = derived;
+    }
+  }
+  document.getElementById('m-s11e').value = loadPeriod;
+  document.getElementById('m-disposed').value = a?.disposed ? 'true' : 'false';
+  // Show disposal journal button if asset is already disposed
+  const djBtn = document.getElementById('m-disposal-journal-btn');
+  if (djBtn) djBtn.style.display = (a?.disposed) ? '' : 'none';
+  document.getElementById('m-disp-date').value = a?.disposalDate || '';
+  document.getElementById('m-disp-proc').value = a?.disposalProceeds || '';
+  document.getElementById('m-disp-reason').value = a?.disposalReason || '';
+  document.getElementById('m-notes').value = a?.notes || '';
+  
+  toggleTaxMethod();
+  toggleDisposal();
+  onS11ePeriodInput();
+  validateRateField();
+  
+  document.getElementById('asset-modal').classList.add('open');
+}
+
+function onGroupChange() {
+  const gid = document.getElementById('m-group').value;
+  const g = (db.groups||[]).find(x => x.id === gid);
+  if (!g) return;
+  const periodField = document.getElementById('m-s11e');
+  const taxField = document.getElementById('m-tax-method');
+  if (g.taxMethod) taxField.value = g.taxMethod;
+  // Only auto-fill period if period is still blank and group is not nodep
+  if (g.taxMethod !== 'nodep' && !periodField.value && g.s11ePeriod) {
+    periodField.value = g.s11ePeriod;
+  }
+  toggleTaxMethod();
+  onS11ePeriodInput(); // derive rate from whatever period is set
+  clearFieldError('m-group');
+}
+
+function onS11ePeriodInput() {
+  const period = parseInt(document.getElementById('m-s11e').value);
+  const rateField = document.getElementById('m-rate');
+  const derived = document.getElementById('m-rate-derived');
+  const warn = document.getElementById('m-rate-warn');
+
+  if (period > 0) {
+    const exact = 100 / period;
+    rateField.value = exact;
+    derived.textContent = `= ${exact.toFixed(2)}% per year (100 ÷ ${period})`;
+    derived.style.color = 'var(--green)';
+    warn.style.display = 'none';
+  } else {
+    rateField.value = 0;
+    derived.textContent = '— enter years above';
+    derived.style.color = 'var(--text3)';
+    warn.style.display = '';
+  }
+  clearFieldError('m-s11e');
+}
+
+function onRateInput() { /* rate is now derived from period — no-op kept for compatibility */ }
+
+function validateRateField() {
+  const period = parseInt(document.getElementById('m-s11e').value) || 0;
+  const taxMethod = document.getElementById('m-tax-method').value;
+  const warn = document.getElementById('m-rate-warn');
+  // Show warning when s11e or none (accounting) selected and period is zero; hide for nodep/s12c
+  if (warn) warn.style.display = ((taxMethod === 's11e' || taxMethod === 'none') && period <= 0) ? '' : 'none';
+}
+
+function toggleHint(btn, hintId) {
+  const hint = document.getElementById(hintId);
+  if (!hint) return;
+  const visible = hint.classList.toggle('hint-visible');
+  btn.classList.toggle('active', visible);
+}
+
+function toggleTaxMethod() {
+  const m = document.getElementById('m-tax-method').value;
+  const isNodep = m === 'nodep';
+  // Show/hide the write-off period section
+  document.getElementById('m-s11e-wrap').style.display = isNodep ? 'none' : '';
+  // Show/hide the no-depreciation notice
+  document.getElementById('m-nodep-notice').style.display = isNodep ? '' : 'none';
+  // For tax=none, update the period label to clarify it's accounting-only
+  const lbl = document.getElementById('m-s11e-label');
+  if (lbl) {
+    if (m === 'none') {
+      lbl.innerHTML = 'Accounting Write-off Period (years) <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,\'h-s11e\')">?</span>';
+    } else {
+      lbl.innerHTML = 'Write-off Period (years) <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,\'h-s11e\')">?</span>';
+    }
+  }
+  validateRateField();
+}
+
+function toggleDisposal() {
+  const isDisposed = document.getElementById('m-disposed').value === 'true';
+  document.getElementById('m-disposal-wrap').style.display = isDisposed ? '' : 'none';
+  // Only show journal btn if it's an existing disposed asset (has id)
+  const djBtn = document.getElementById('m-disposal-journal-btn');
+  if (djBtn) djBtn.style.display = (isDisposed && editingAssetId) ? '' : 'none';
+}
+
+function copyAsset(id) {
+  if (!db) return;
+  const src = (db.assets||[]).find(a => a.id === id);
+  if (!src) return;
+
+  // Generate a unique description by appending (Copy), (Copy 2), etc.
+  let newDesc = src.description + ' (Copy)';
+  let n = 2;
+  while ((db.assets||[]).some(a => a.description === newDesc)) {
+    newDesc = src.description + ` (Copy ${n++})`;
+  }
+
+  // Open the modal pre-filled with the copy, but new id and modified description
+  editingAssetId = null; // null = new asset
+  const a = src;
+
+  document.getElementById('asset-modal-title').textContent = 'Copy Asset — Edit description before saving';
+  document.getElementById('m-delete-btn').style.display = 'none';
+
+  document.getElementById('m-group').innerHTML = (db.groups||[]).map(g=>
+    `<option value="${g.id}"${a.groupId===g.id?' selected':''}>${g.name}</option>`
+  ).join('');
+
+  document.getElementById('m-desc').value = newDesc;
+  document.getElementById('m-serial').value = '';            // serial should differ
+  document.getElementById('m-date').value = a.acquisitionDate || '';
+  document.getElementById('m-cost').value = a.cost || '';
+  document.getElementById('m-rate').value = a.accRate || '';
+  document.getElementById('m-residual').value = a.residual || 0;
+  document.getElementById('m-tax-method').value = a.taxMethod || 's11e';
+  document.getElementById('m-s11e').value = a.s11ePeriod || 3;
+  document.getElementById('m-disposed').value = 'false';
+  const _djBtn = document.getElementById('m-disposal-journal-btn');
+  if (_djBtn) _djBtn.style.display = 'none';
+  document.getElementById('m-disp-date').value = '';
+  document.getElementById('m-disp-proc').value = '';
+  document.getElementById('m-disp-reason').value = '';
+  document.getElementById('m-notes').value = a.notes || '';
+
+  toggleTaxMethod();
+  toggleDisposal();
+
+  // Highlight the description field so the user knows to change it
+  document.getElementById('asset-modal').classList.add('open');
+  setTimeout(() => {
+    const d = document.getElementById('m-desc');
+    d.focus();
+    d.select();
+  }, 50);
+}
+
+function setFieldError(id, msg) {
+  const el = document.getElementById(id);
+  el.classList.add('field-error');
+  // Insert or update error message element
+  let err = el.parentNode.querySelector('.field-error-msg');
+  if (!err) {
+    err = document.createElement('div');
+    err.className = 'field-error-msg';
+    el.parentNode.appendChild(err);
+  }
+  err.textContent = msg;
+}
+
+function clearFieldError(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.remove('field-error');
+  const err = el.parentNode.querySelector('.field-error-msg');
+  if (err) err.remove();
+}
+
+function clearAllFieldErrors() {
+  document.querySelectorAll('.field-error').forEach(el => el.classList.remove('field-error'));
+  document.querySelectorAll('.field-error-msg').forEach(el => el.remove());
+}
+
+function saveAsset() {
+  if (!db) return;
+
+  clearAllFieldErrors();
+
+  // Read values
+  const desc        = document.getElementById('m-desc').value.trim();
+  const groupId     = document.getElementById('m-group').value;
+  const acqDate     = document.getElementById('m-date').value;
+  const cost        = parseFloat(document.getElementById('m-cost').value);
+  const accRate     = parseFloat(document.getElementById('m-rate').value);
+  const residual    = parseFloat(document.getElementById('m-residual').value) || 0;
+  const taxMethod   = document.getElementById('m-tax-method').value;
+  const s11ePeriod  = parseInt(document.getElementById('m-s11e').value);
+
+  // ── Validation ──────────────────────────────────────────
+  let valid = true;
+
+  if (!desc) {
+    setFieldError('m-desc', 'Description is required.');
+    valid = false;
+  } else {
+    const duplicate = (db.assets||[]).find(x => x.id !== (editingAssetId||'') && x.description === desc);
+    if (duplicate) {
+      setFieldError('m-desc', `"${desc}" is already used by another asset. Descriptions must be unique.`);
+      valid = false;
+    }
+  }
+
+  if (!groupId) {
+    setFieldError('m-group', 'Please select an asset group.');
+    valid = false;
+  }
+
+  if (!acqDate) {
+    setFieldError('m-date', 'Acquisition date is required — depreciation is calculated from this date.');
+    valid = false;
+  }
+
+  if (!cost || isNaN(cost) || cost <= 0) {
+    setFieldError('m-cost', 'Cost must be greater than zero.');
+    valid = false;
+  }
+
+  // Rate/period validation — nodep assets have no write-off period requirement
+  // s12c needs neither rate nor period from the user (fixed 40/20/20/20 schedule)
+  if (taxMethod !== 'nodep' && taxMethod !== 's12c') {
+    const periodOk = s11ePeriod && !isNaN(s11ePeriod) && s11ePeriod >= 1;
+    const rateOk   = accRate && !isNaN(accRate) && accRate > 0;
+    if (!periodOk && !rateOk) {
+      // Neither period nor rate is set — definitely an error
+      setFieldError('m-s11e', taxMethod === 's11e'
+        ? 'Write-off period is required. Enter the number of years (e.g. 5 for golf equipment).'
+        : 'Accounting write-off period is required. Enter the useful life in years.');
+      valid = false;
+    } else if (!periodOk && rateOk) {
+      // Rate is set but period is missing — derive period from rate and populate field
+      // (This handles legacy assets where accRate was set but s11ePeriod wasn't stored)
+      const derivedPeriod = Math.round(100 / accRate);
+      document.getElementById('m-s11e').value = derivedPeriod;
+      onS11ePeriodInput();
+    }
+  }
+
+  // Residual validation — skip for nodep assets
+  if (taxMethod !== 'nodep' && residual >= cost && !isNaN(cost) && cost > 0) {
+    setFieldError('m-residual', 'Residual value must be less than cost. Use R1 if there is no residual value.');
+    valid = false;
+  }
+
+  // Disposal fields — only if disposed is ticked
+  if (document.getElementById('m-disposed').value === 'true') {
+    const dispDate = document.getElementById('m-disp-date').value;
+    if (!dispDate) {
+      setFieldError('m-disp-date', 'Disposal date is required when the asset is marked as disposed.');
+      valid = false;
+    } else if (acqDate && dispDate < acqDate) {
+      setFieldError('m-disp-date', 'Disposal date cannot be before the acquisition date.');
+      valid = false;
+    }
+  }
+
+  if (!valid) {
+    // Scroll to first error
+    const first = document.querySelector('#asset-modal .field-error');
+    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  // ── Build and save ───────────────────────────────────────
+  // Re-read period and rate after possible auto-fill during validation above
+  const finalS11ePeriod = parseInt(document.getElementById('m-s11e').value) || 0;
+  const finalAccRateRaw = parseFloat(document.getElementById('m-rate').value) || 0;
+
+  // Snap accRate to exact 100/s11ePeriod if they're within 0.01% of each other.
+  // Prevents rounding mismatches (e.g. 33.33 vs 33.3333...) creating phantom deferred tax.
+  // nodep assets: accRate = 0, s11ePeriod = 0, residual = 0 (no depreciation at all).
+  let finalAccRate = taxMethod === 'nodep' ? 0 : finalAccRateRaw;
+  if ((taxMethod === 's11e' || taxMethod === 'none') && finalS11ePeriod > 0) {
+    const exactRate = 100 / finalS11ePeriod;
+    if (Math.abs(finalAccRate - exactRate) < 0.01) finalAccRate = exactRate;
+  }
+  const finalResidual = taxMethod === 'nodep' ? 0 : residual;
+
+  const a = {
+    id: editingAssetId || uid(),
+    description: desc,
+    serialNo: document.getElementById('m-serial').value.trim(),
+    groupId,
+    acquisitionDate: acqDate,
+    cost,
+    accRate: finalAccRate,
+    residual: finalResidual,
+    taxMethod,
+    s11ePeriod: (taxMethod === 's11e' || taxMethod === 'none') ? finalS11ePeriod : 0,
+    customPeriod: 0,
+    disposed: document.getElementById('m-disposed').value === 'true',
+    disposalDate: document.getElementById('m-disp-date').value,
+    disposalProceeds: parseFloat(document.getElementById('m-disp-proc').value) || 0,
+    disposalReason: document.getElementById('m-disp-reason').value,
+    notes: document.getElementById('m-notes').value.trim()
+  };
+
+  if (!db.assets) db.assets = [];
+  const idx = db.assets.findIndex(x => x.id === a.id);
+  if (idx >= 0) db.assets[idx] = a; else db.assets.push(a);
+
+  closeModal('asset-modal');
+  renderAssets();
+}
+
+function deleteAsset() {
+  if (!editingAssetId) return;
+  if (!confirm('Delete this asset? This cannot be undone.')) return;
+  db.assets = (db.assets||[]).filter(a=>a.id!==editingAssetId);
+  closeModal('asset-modal');
+  renderAssets();
+}
+
+// ═══════════════════════════════════════════════════════
+// SETTINGS
+// ═══════════════════════════════════════════════════════
+function renderSettings() {
+  if (!db) return;
+  const c = db.client || {};
+  document.getElementById('s-name').value = c.name||'';
+  document.getElementById('s-taxref').value = c.taxRef||'';
+  document.getElementById('s-vat').value = c.vatNo||'';
+  document.getElementById('s-fyend').value = c.fyEnd||'02-28';
+  document.getElementById('s-yr').value = c.currentYear||2027;
+  document.getElementById('s-taxrate').value = c.taxRate||27;
+  document.getElementById('s-threshold').value = c.capitalThreshold||5000;
+  document.getElementById('s-prep').value = c.preparedBy||'';
+  document.getElementById('s-review').value = c.reviewer||'';
+  document.getElementById('s-notes').value = c.notes||'';
+  renderGroupsList();
+  renderAccountingSettings();
+}
+
+function saveSettings() {
+  if (!db) return;
+  if (!db.client) db.client = {};
+  db.client.name = document.getElementById('s-name').value;
+  db.client.taxRef = document.getElementById('s-taxref').value;
+  db.client.vatNo = document.getElementById('s-vat').value;
+  db.client.fyEnd = document.getElementById('s-fyend').value;
+  db.client.currentYear = parseInt(document.getElementById('s-yr').value);
+  db.client.taxRate = parseFloat(document.getElementById('s-taxrate').value);
+  db.client.capitalThreshold = parseFloat(document.getElementById('s-threshold').value);
+  db.client.preparedBy = document.getElementById('s-prep').value;
+  db.client.reviewer = document.getElementById('s-review').value;
+  document.getElementById('hdr-client').textContent = db.client.name;
+  populateYearSelects();   // refresh year dropdowns immediately
+  showToast('✓ Settings saved', 'green');
+}
+
+function saveNotes() {
+  if (!db) return;
+  if (!db.client) db.client = {};
+  db.client.notes = document.getElementById('s-notes').value;
+  showToast('✓ Notes saved', 'green');
+}
+
+// ═══════════════════════════════════════════════════════
+// ACCOUNTING SYSTEM SETTINGS
+// ═══════════════════════════════════════════════════════
+
+function renderAccountingSettings() {
+  if (!db) return;
+  const sys = document.getElementById('s-accsys');
+  if (sys) sys.value = db.client?.accountingSystem || 'sage';
+
+  const tbody = document.getElementById('s-accounts-body');
+  if (!tbody) return;
+
+  const accounts = db.client?.accounts || {};
+  tbody.innerHTML = (db.groups||[]).map(g => {
+    const ac = accounts[g.id] || {};
+    return `<tr>
+      <td style="font-weight:500;font-size:12px;">${g.name}</td>
+      <td><input type="text" style="width:100%;font-size:11px;"
+        id="ac-depr-${g.id}" value="${ac.deprExpense||''}"
+        placeholder="e.g. Depreciation — ${g.name}"></td>
+      <td><input type="text" style="width:100%;font-size:11px;"
+        id="ac-accum-${g.id}" value="${ac.accumDepr||''}"
+        placeholder="e.g. Accumulated Depreciation — ${g.name}"></td>
+      <td><input type="text" style="width:100%;font-size:11px;"
+        id="ac-cost-${g.id}" value="${ac.assetCost||''}"
+        placeholder="e.g. Plant & Machinery — Cost"></td>
+      <td><input type="text" style="width:100%;font-size:11px;"
+        id="ac-disp-${g.id}" value="${ac.disposal||''}"
+        placeholder="Asset Disposal"></td>
+    </tr>`;
+  }).join('');
+}
+
+function saveAccountingSettings() {
+  if (!db) return;
+  if (!db.client) db.client = {};
+  db.client.accountingSystem = document.getElementById('s-accsys').value;
+  if (!db.client.accounts) db.client.accounts = {};
+  (db.groups||[]).forEach(g => {
+    db.client.accounts[g.id] = {
+      deprExpense: document.getElementById(`ac-depr-${g.id}`)?.value || '',
+      accumDepr:   document.getElementById(`ac-accum-${g.id}`)?.value || '',
+      assetCost:   document.getElementById(`ac-cost-${g.id}`)?.value || '',
+      disposal:    document.getElementById(`ac-disp-${g.id}`)?.value || '',
+    };
+  });
+  _markDirty();
+  showToast('✓ Accounting settings saved', 'green');
+}
+
+// ═══════════════════════════════════════════════════════
+// JOURNAL CSV GENERATORS
+// ═══════════════════════════════════════════════════════
+
+/** Build a CSV string from rows array based on accounting system */
+function _buildJournalCSV(rows, sys) {
+  // rows: [{date, dc, account, ref, desc, amount, affecting}]
+  // For Sage: ONE line per entry — debit account + affecting account (contra implied)
+  // Only include Debit rows; Sage handles the credit via Affecting Account
+  if (sys === 'qbo') {
+    // QBO: Date,Journal No,Currency,Memo,Account,Debits,Credits,Description,Name,Location,Class
+    const header = 'Date,Journal No,Currency,Memo,Account,Debits,Credits,Description,Name,Location,Class';
+    const lines  = rows.map(r => {
+      const debit  = r.dc === 'Debit'  ? r.amount.toFixed(2) : '';
+      const credit = r.dc === 'Credit' ? r.amount.toFixed(2) : '';
+      return [r.date, r.ref, 'ZAR', r.affecting||'', r.account,
+              debit, credit, r.desc, '', '', ''].map(v=>`"${v}"`).join(',');
+    });
+    return header + '\n' + lines.join('\n');
+  } else {
+    // Sage: one line per entry, Debit rows only — Affecting Account is the contra
+    const header = 'Date,Debit/Credit,Account,Reference,Description,VAT Type,Exclusive,VAT,Total,Affecting Account,Comment,Analysis Code 1,Analysis Code 2,Analysis Code 3';
+    const lines  = rows
+      .filter(r => r.dc === 'Debit')
+      .map(r =>
+        [r.date, 'Debit', r.account, r.ref, r.desc,
+         'No VAT', r.amount.toFixed(2), '0.00', r.amount.toFixed(2),
+         r.affecting||'', r.comment||'', '', '', ''].map(v=>`"${v}"`).join(',')
+      );
+    return header + '\n' + lines.join('\n');
+  }
+}
+
+/** Download a depreciation journal CSV for a given month — one line per asset GROUP */
+function _downloadDeprJournalCSV(fyYear, month, ref) {
+  const sys      = db.client?.accountingSystem || 'sage';
+  const accounts = db.client?.accounts || {};
+  const fyB      = getFYBoundaries(fyYear);
+  const calYr    = fyB.calYearOf(month);
+  const mo       = ALL_MONTHS_NUM[month];
+  const lastDay  = new Date(calYr, mo, 0).getDate();
+  const dateStr  = sys === 'qbo'
+    ? `${String(mo).padStart(2,'0')}/${lastDay}/${calYr}`
+    : `${lastDay}/${String(mo).padStart(2,'0')}/${calYr}`;
+  const idx      = FY_MONTHS.indexOf(month);
+
+  // Sum per group
+  const groupTotals = {};
+  (db.assets||[]).forEach(a => {
+    const amt = getMonthlyAmounts(a, fyYear)[idx] || 0;
+    if (!amt) return;
+    if (!groupTotals[a.groupId]) groupTotals[a.groupId] = 0;
+    groupTotals[a.groupId] += amt;
+  });
+
+  const rows = [];
+  (db.groups||[]).forEach(g => {
+    const tot = groupTotals[g.id];
+    if (!tot) return;
+    const ac      = accounts[g.id] || {};
+    const deprAcc = ac.deprExpense || `Depreciation — ${g.name}`;
+    const accumAcc= ac.accumDepr   || `Accumulated Depreciation — ${g.name}`;
+    const desc    = `Depreciation ${g.name} — ${month} ${fyYear}`;
+    rows.push({ date:dateStr, dc:'Debit',  account:deprAcc,  ref, desc, amount:tot, affecting:accumAcc });
+    rows.push({ date:dateStr, dc:'Credit', account:accumAcc, ref, desc, amount:tot, affecting:deprAcc  });
+  });
+
+  const csv  = _buildJournalCSV(rows, sys);
+  const blob = new Blob([csv], {type:'text/csv'});
+  const a    = document.createElement('a');
+  a.href     = URL.createObjectURL(blob);
+  a.download = `Depreciation_${month}_${fyYear}${ref?'_'+ref:''}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('✓ Journal CSV downloaded', 'green');
+}
+
+/** Generate disposal journal CSV for the currently editing asset */
+function generateDisposalJournal() {
+  if (!editingAssetId || !db) return;
+  const a = (db.assets||[]).find(x => x.id === editingAssetId);
+  if (!a || !a.disposed) { showToast('Asset is not marked as disposed', ''); return; }
+
+  const sys      = db.client?.accountingSystem || 'sage';
+  const accounts = db.client?.accounts || {};
+  const ac       = accounts[a.groupId] || {};
+  const g        = (db.groups||[]).find(x=>x.id===a.groupId);
+  const gName    = g?.name || 'Asset';
+
+  // Figures at disposal date
+  const dispDate  = a.disposalDate || '';
+  const proceeds  = parseFloat(a.disposalProceeds) || 0;
+  const cost      = a.cost || 0;
+
+  // Accum depr up to disposal — from ledger
+  _clearCache();
+  const dispFY    = getFYBoundaries(db.client?.currentYear || 2026);
+  // Use getAccumDeprForFY for the FY in which disposal occurred
+  // Approximate: get disposal FY from disposal date
+  let dispFYYear  = db.client?.currentYear || 2026;
+  if (a.disposalDate) {
+    const dispDt = new Date(a.disposalDate);
+    const {endMonth, endDay} = parseFYEnd();
+    const fyEnd = new Date(dispDt.getFullYear(), endMonth-1, endDay);
+    dispFYYear  = dispDt <= fyEnd ? dispDt.getFullYear() : dispDt.getFullYear()+1;
+  }
+  const accumDepr = getAccumDeprForFY(a, dispFYYear);
+  const bvAtDisp  = Math.max(0, cost - accumDepr);
+  const profitLoss = proceeds - bvAtDisp;
+
+  // Format date for accounting system
+  let dateStr = dispDate;
+  if (dispDate) {
+    const [yr,mo,dy] = dispDate.split('-');
+    dateStr = sys==='qbo' ? `${mo}/${dy}/${yr}` : `${dy}/${mo}/${yr}`;
+  }
+
+  const ref        = `DISP-${a.id.toUpperCase()}`;
+  const costAcc    = ac.assetCost  || `${gName} — Cost`;
+  const accumAcc   = ac.accumDepr  || `Accumulated Depreciation — ${gName}`;
+  const dispAcc    = ac.disposal   || 'Asset Disposal';
+  const plAcc      = profitLoss >= 0 ? 'Profit on Disposal of Assets' : 'Loss on Disposal of Assets';
+
+  const rows = [];
+  // 1. Cr Asset Cost (remove cost)
+  rows.push({date:dateStr, dc:'Credit', account:costAcc,  ref, desc:`Disposal — ${a.description}`, amount:cost,      affecting:dispAcc});
+  // 2. Dr Accumulated Depreciation (reverse accum)
+  rows.push({date:dateStr, dc:'Debit',  account:accumAcc, ref, desc:`Disposal — ${a.description}`, amount:accumDepr, affecting:dispAcc});
+  // 3. Dr Asset Disposal (BV)  — net of cost and accum
+  if (bvAtDisp > 0) {
+    rows.push({date:dateStr, dc:'Debit', account:dispAcc, ref, desc:`BV at disposal — ${a.description}`, amount:bvAtDisp, affecting:costAcc});
+  }
+  // 4. Dr Cash/Proceeds
+  if (proceeds > 0) {
+    rows.push({date:dateStr, dc:'Debit', account:'Bank / Debtors', ref, desc:`Proceeds — ${a.description}`, amount:proceeds, affecting:dispAcc});
+  }
+  // 5. P&L
+  if (Math.abs(profitLoss) > 0.005) {
+    const plDC = profitLoss >= 0 ? 'Credit' : 'Debit';
+    rows.push({date:dateStr, dc:plDC, account:plAcc, ref,
+      desc:`${profitLoss>=0?'Profit':'Loss'} on disposal — ${a.description}`,
+      amount:Math.abs(profitLoss), affecting:dispAcc});
+  }
+
+  const csv  = _buildJournalCSV(rows, sys);
+  const blob = new Blob([csv], {type:'text/csv'});
+  const el   = document.createElement('a');
+  el.href    = URL.createObjectURL(blob);
+  el.download = `DisposalJournal_${a.id}_${dispDate||'unknown'}.csv`;
+  el.click();
+  URL.revokeObjectURL(el.href);
+  showToast(`✓ Disposal journal downloaded`, 'green');
+}
+
+function renderGroupsList() {
+  if (!db) return;
+  const html = (db.groups||[]).map(g=>`
+    <div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border);">
+      <div style="flex:1;">
+        <div style="font-weight:500;font-size:12px;">${g.name}</div>
+        <div style="font-size:11px;color:var(--text3);">
+          ${g.taxMethod === 'nodep' ? 'No Depreciation' : `${g.rate}%/yr · S11(e) ${g.s11ePeriod}yr · ${g.taxMethod}`}
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="openGroupModal('${g.id}')">Edit</button>
+    </div>
+  `).join('');
+  document.getElementById('groups-list').innerHTML = html || '<div style="color:var(--text3);font-size:12px;">No groups defined.</div>';
+}
+
+function openGroupModal(id) {
+  editingGroupId = id;
+  const g = id ? (db.groups||[]).find(x=>x.id===id) : null;
+  document.getElementById('group-modal-title').textContent = id ? 'Edit Group' : 'Add Group';
+  document.getElementById('g-name').value = g?.name||'';
+  document.getElementById('g-rate').value = g?.rate||33.33;
+  document.getElementById('g-s11e').value = g?.s11ePeriod||3;
+  document.getElementById('g-taxmethod').value = g?.taxMethod||'s11e';
+  document.getElementById('group-modal').classList.add('open');
+}
+
+function saveGroup() {
+  if (!db) return;
+  const g = {
+    id: editingGroupId || uid(),
+    name: document.getElementById('g-name').value.trim(),
+    rate: parseFloat(document.getElementById('g-rate').value)||0,
+    s11ePeriod: parseInt(document.getElementById('g-s11e').value)||3,
+    taxMethod: document.getElementById('g-taxmethod').value,
+    residual: 0
+  };
+  if (!g.name) { alert('Name required.'); return; }
+  if (!db.groups) db.groups = [];
+  const idx = db.groups.findIndex(x=>x.id===g.id);
+  if (idx>=0) db.groups[idx]=g; else db.groups.push(g);
+  closeModal('group-modal');
+  renderGroupsList();
+}
+
+// ═══════════════════════════════════════════════════════
+// UTILITY
+// ═══════════════════════════════════════════════════════
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+  if (id === 'asset-modal') clearAllFieldErrors();
+}
+
+function exportPDF() {
+  if (!db) { alert('No client loaded.'); return; }
+  if (window.jspdf && window.jspdf.jsPDF) { generatePDF(); return; }
+  const script = document.createElement('script');
+  script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+  script.onload = generatePDF;
+  script.onerror = () => alert('Could not load PDF library. Check your internet connection.');
+  document.head.appendChild(script);
+}
+
+function getTaxAccumDeprPDF(asset, fyYear) {
+  // Wrapper so generatePDF can call engine function
+  return getTaxAccumDepr(asset, fyYear);
+}
+
+function generatePDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const fyYear = parseInt(document.getElementById('dash-year').value);
+  const client = db.client || {};
+  const taxRate = (client.taxRate || 27) / 100;
+  const preparedBy = client.preparedBy || '—';
+  const fyBoundsPDF = getFYBoundaries(fyYear);
+  const fyEnd   = fyBoundsPDF.fyEndLabel;
+  const fyStart = fyBoundsPDF.fyStartLabel;
+  const printDate = new Date().toLocaleDateString('en-ZA');
+  const fyEnd_d = fyBoundsPDF.fyEndDate;
+  const fyStart_d = fyBoundsPDF.fyStartDate;
+
+  const RED=[132,8,17],BLACK=[26,26,24],GREY=[110,110,104],LGREY=[247,247,245],DGREY=[215,215,210],WHITE=[255,255,255];
+  const W=297,H=210,ML=8,MR=8,MT=8;
+  let y=MT, pageNum=0;
+
+  function rnd(n){ return n==null?'—':Number(n).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  function sf(sz,st='normal',c=BLACK){ doc.setFontSize(sz);doc.setFont('helvetica',st);doc.setTextColor(...c); }
+  function hl(yy,c=DGREY,lw=0.2){ doc.setDrawColor(...c);doc.setLineWidth(lw);doc.line(ML,yy,W-MR,yy); }
+  function chk(n){ if(y+n>H-10){ doc.addPage();y=MT;ph(); } }
+
+  function ph(){
+    pageNum++;
+    doc.setFillColor(...RED);doc.rect(ML,y,W-ML-MR,7,'F');
+    sf(9,'bold',WHITE);doc.text(client.name||'Client',ML+2,y+4.8);
+    sf(7,'normal',WHITE);doc.text(`Property, Plant and Equipment  ·  Year ended ${fyEnd}`,W-MR-2,y+4.8,{align:'right'});
+    y+=9;sf(6,'normal',GREY);
+    doc.text(`Prepared: ${preparedBy}`,ML,y+3);
+    doc.text(`Printed: ${printDate}`,W-MR-2,y+3,{align:'right'});
+    y+=6;hl(y);y+=2;
+  }
+
+  // Gather all assets visible in this FY
+  const groups = db.groups||[];
+  const allAssets = (db.assets||[]).filter(a => {
+    if(!a.acquisitionDate)return true;
+    const acq=new Date(a.acquisitionDate);
+    if(acq>fyEnd_d)return false;
+    if(a.disposed&&a.disposalDate&&new Date(a.disposalDate)<fyStart_d)return false;
+    return true;
+  });
+
+  // Pre-compute per asset
+  const aData = {};
+  allAssets.forEach(a => {
+    const accumOpen  = getAccumDeprForFY(a, fyYear-1);
+    const accumClose = getAccumDeprForFY(a, fyYear);
+    const cyDepr     = Math.max(0, accumClose - accumOpen);
+    const bvClose    = Math.max(a.residual||0, (a.cost||0) - accumClose);
+    const taxAccum   = getTaxAccumDepr(a, fyYear);
+    const taxBV      = taxAccum!==null ? Math.max(0,(a.cost||0)-taxAccum) : null;
+    const acqDate    = a.acquisitionDate ? new Date(a.acquisitionDate) : null;
+    const isAddition = acqDate && acqDate>=fyStart_d && acqDate<=fyEnd_d;
+    const isDisposal = a.disposed && a.disposalDate &&
+                       new Date(a.disposalDate)>=fyStart_d && new Date(a.disposalDate)<=fyEnd_d;
+    aData[a.id] = { accumOpen, accumClose, cyDepr, bvClose, taxAccum, taxBV, isAddition, isDisposal };
+  });
+
+  // ── PAGE 1: ASSET REGISTER ─────────────────────────────────────────────
+  ph();
+  sf(8,'bold',RED);doc.text('NOTE — PROPERTY, PLANT AND EQUIPMENT',ML,y+3.5);y+=7;
+
+  // Column positions for asset register
+  // Description | Acq Date | Cost | Residual | Acc Depr (Open) | CY Depr | Acc Depr (Close) | BV (Acc) | Tax Acc Depr | BV (Tax)
+  const c={desc:ML,date:80,cost:101,res:116,aO:132,cy:148,aC:164,bv:180,tAO:196,tCY:212,tA:228,tBV:245};
+  const cw=W-ML-MR;
+
+  // Header
+  doc.setFillColor(...LGREY);doc.rect(ML,y,cw,6,'F');
+  sf(5,'bold',GREY);
+  doc.text('Asset',c.desc+1,y+4);
+  doc.text('Acq Date',c.date,y+4,{align:'right'});
+  doc.text('Cost',c.cost,y+4,{align:'right'});
+  doc.text('Residual',c.res,y+4,{align:'right'});
+  doc.text('Acc Depr\nOpening',c.aO,y+2.5,{align:'right'});
+  doc.text('CY Depr',c.cy,y+4,{align:'right'});
+  doc.text('Acc Depr\nClosing',c.aC,y+2.5,{align:'right'});
+  doc.text('BV (Acc)',c.bv,y+4,{align:'right'});
+  doc.text('Acc Tax\nDepr (Open)',c.tAO,y+2.5,{align:'right'});
+  doc.text('CY Tax\nDepr',c.tCY,y+2.5,{align:'right'});
+  doc.text('Acc Tax\nDepr (Close)',c.tA,y+2.5,{align:'right'});
+  doc.text('BV (Tax)',c.tBV,y+4,{align:'right'});
+  y+=7;
+
+  let gTotCost=0,gTotAccO=0,gTotCY=0,gTotAccC=0,gTotBV=0,gTotTA=0,gTotTBV=0;
+
+  groups.forEach(g => {
+    const gassets = allAssets.filter(a=>a.groupId===g.id);
+    if(!gassets.length)return;
+
+    // Split into existing, additions, disposals
+    const existing  = gassets.filter(a=>{
+      const d=aData[a.id]; return !d.isAddition;
+    });
+    const additions = gassets.filter(a=>aData[a.id].isAddition);
+    const disposals = gassets.filter(a=>aData[a.id].isDisposal);
+
+    // Group totals — existing+additions positive, disposals negative
+    let grpCost=0,grpAccO=0,grpCY=0,grpAccC=0,grpBV=0,grpTA=0,grpTBV=0,grpHasTax=false;
+    [...existing,...additions].forEach(a=>{
+      const d=aData[a.id];
+      grpCost+=a.cost||0;grpAccO+=d.accumOpen;grpCY+=d.cyDepr;
+      grpAccC+=d.accumClose;grpBV+=d.bvClose;
+      if(d.taxAccum!==null){grpHasTax=true;grpTA+=d.taxAccum;grpTBV+=d.taxBV||0;}
+    });
+    disposals.forEach(a=>{
+      const d=aData[a.id];
+      grpCost-=a.cost||0;grpAccO-=d.accumOpen;grpAccC-=d.accumClose;grpBV-=d.bvClose;
+      if(d.taxAccum!==null){grpTA-=d.taxAccum;grpTBV-=d.taxBV||0;}
+    });
+
+    // Group header
+    chk(6);doc.setFillColor(235,235,230);doc.rect(ML,y,cw,5.5,'F');
+    sf(6.5,'bold',BLACK);doc.text(g.name.toUpperCase(),c.desc+1,y+3.8);
+    // Group tax totals — disposals excluded (frozen at opening, netted out above)
+    let grpTAO=0,grpTCY=0;
+    [...existing,...additions].forEach(a=>{
+      if(aData[a.id].isDisposal) return;
+      const tp=getTaxAccumDeprPDF(a,fyYear-1)||0;
+      const tc=aData[a.id].taxAccum||0;
+      grpTAO+=tp; grpTCY+=Math.max(0,tc-tp);
+    });
+    sf(6,'bold',BLACK);
+    doc.text(rnd(grpCost),c.cost,y+3.8,{align:'right'});
+    doc.text(grpAccO?`(${rnd(Math.abs(grpAccO))})`:rnd(0),c.aO,y+3.8,{align:'right'});
+    doc.text(grpCY?`(${rnd(grpCY)})`:rnd(0),c.cy,y+3.8,{align:'right'});
+    doc.text(`(${rnd(Math.abs(grpAccC))})`,c.aC,y+3.8,{align:'right'});
+    doc.text(rnd(Math.abs(grpBV)),c.bv,y+3.8,{align:'right'});
+    doc.text(grpHasTax?`(${rnd(grpTAO)})`:'—',c.tAO,y+3.8,{align:'right'});
+    doc.text(grpHasTax?`(${rnd(grpTCY)})`:'—',c.tCY,y+3.8,{align:'right'});
+    doc.text(grpHasTax?`(${rnd(grpTA)})`:'—',c.tA,y+3.8,{align:'right'});
+    doc.text(grpHasTax?rnd(grpTBV):'—',c.tBV,y+3.8,{align:'right'});
+    y+=6;
+
+    // Render asset row helper
+    const renderRow = (a, isNeg) => {
+      chk(5);
+      const d = aData[a.id];
+      const desc = a.description.length>48?a.description.substring(0,47)+'…':a.description;
+      sf(5.5,'normal',isNeg?[150,30,30]:BLACK);
+      doc.text((isNeg?'  (disposal) ':'')+desc,c.desc+4,y+3.2);
+      sf(5.5,'normal',GREY);
+      doc.text(a.acquisitionDate||'—',c.date,y+3.2,{align:'right'});
+      sf(5.5,'normal',isNeg?[150,30,30]:BLACK);
+      // Cost — negative for disposals
+      doc.text(isNeg?`(${rnd(a.cost)})`:rnd(a.cost),c.cost,y+3.2,{align:'right'});
+      doc.text(a.residual?rnd(a.residual):'—',c.res,y+3.2,{align:'right'});
+      // Acc Depr Opening — always in brackets, negative for disposals reverses sign
+      const accOStr = d.accumOpen > 0 ? (isNeg ? rnd(d.accumOpen) : `(${rnd(d.accumOpen)})`) : rnd(0);
+      doc.text(accOStr,c.aO,y+3.2,{align:'right'});
+      // CY Depr — always in brackets
+      doc.text(d.cyDepr?`(${rnd(d.cyDepr)})`:rnd(0),c.cy,y+3.2,{align:'right'});
+      // Acc Depr Closing
+      const accCStr = d.accumClose > 0 ? (isNeg ? rnd(d.accumClose) : `(${rnd(d.accumClose)})`) : rnd(0);
+      doc.text(accCStr,c.aC,y+3.2,{align:'right'});
+      // BV Acc
+      doc.text(isNeg?`(${rnd(d.bvClose)})`:rnd(d.bvClose),c.bv,y+3.2,{align:'right'});
+      // Tax: Opening accum, CY tax depr, closing accum, BV tax
+      const taxPrior = getTaxAccumDeprPDF(a, fyYear-1);
+      const cyTax = d.taxAccum !== null && taxPrior !== null
+        ? Math.max(0, d.taxAccum - taxPrior) : null;
+      const taxFloor = Math.max(0, (a.cost||0) - (d.taxAccum||0));
+      const taxBVfinal = d.taxAccum !== null ? Math.max(1, taxFloor) : null;
+      doc.text(taxPrior!==null?`(${rnd(taxPrior)})`:'—',c.tAO,y+3.2,{align:'right'});
+      doc.text(cyTax?`(${rnd(cyTax)})`:'—',c.tCY,y+3.2,{align:'right'});
+      doc.text(d.taxAccum!==null?`(${rnd(d.taxAccum)})`:'—',c.tA,y+3.2,{align:'right'});
+      doc.text(taxBVfinal!==null?rnd(taxBVfinal):'—',c.tBV,y+3.2,{align:'right'});
+      hl(y+4.5,DGREY,0.1);y+=5;
+    };
+
+    // Existing section label
+    if(existing.length){
+      chk(4);sf(5.5,'bold',GREY);doc.text('Existing',c.desc+2,y+3);y+=4;
+      existing.forEach(a=>renderRow(a,false));
+    }
+    if(additions.length){
+      chk(4);sf(5.5,'bold',GREY);doc.text('Additions',c.desc+2,y+3);y+=4;
+      additions.forEach(a=>renderRow(a,false));
+    }
+    if(disposals.length){
+      chk(4);sf(5.5,'bold',GREY);doc.text('Disposals',c.desc+2,y+3);y+=4;
+      disposals.forEach(a=>renderRow(a,true));
+    }
+
+    // Group subtotal line
+    chk(6);hl(y,BLACK,0.3);y+=1;sf(6,'bold',BLACK);
+    doc.text(`Total — ${g.name}`,c.desc+1,y+3.5);
+    doc.text(rnd(grpCost),c.cost,y+3.5,{align:'right'});
+    doc.text(`(${rnd(Math.abs(grpAccO))})`,c.aO,y+3.5,{align:'right'});
+    doc.text(`(${rnd(grpCY)})`,c.cy,y+3.5,{align:'right'});
+    doc.text(`(${rnd(Math.abs(grpAccC))})`,c.aC,y+3.5,{align:'right'});
+    doc.text(rnd(Math.abs(grpBV)),c.bv,y+3.5,{align:'right'});
+    doc.text(grpHasTax?`(${rnd(grpTAO)})`:'—',c.tAO,y+3.5,{align:'right'});
+    doc.text(grpHasTax?`(${rnd(grpTCY)})`:'—',c.tCY,y+3.5,{align:'right'});
+    doc.text(grpHasTax?`(${rnd(grpTA)})`:'—',c.tA,y+3.5,{align:'right'});
+    doc.text(grpHasTax?rnd(grpTBV):'—',c.tBV,y+3.5,{align:'right'});
+    y+=7;
+
+    gTotCost+=grpCost;gTotAccO+=grpAccO;gTotCY+=grpCY;gTotAccC+=grpAccC;
+    gTotBV+=grpBV;gTotTA+=grpTA;gTotTBV+=grpTBV;
+  });
+
+  // Grand total
+  chk(8);hl(y,BLACK,0.5);y+=1;sf(7,'bold',BLACK);
+  doc.text('Total',c.desc+1,y+4);
+  // Grand total tax opening and CY tax
+  let gTotTAO=0,gTotTCY=0;
+  allAssets.filter(a=>!aData[a.id].isDisposal).forEach(a=>{
+    const tp=getTaxAccumDeprPDF(a,fyYear-1)||0;
+    const tc=aData[a.id].taxAccum||0;
+    gTotTAO+=tp; gTotTCY+=Math.max(0,tc-tp);
+  });
+  doc.text(rnd(gTotCost),c.cost,y+4,{align:'right'});
+  doc.text(`(${rnd(Math.abs(gTotAccO))})`,c.aO,y+4,{align:'right'});
+  doc.text(`(${rnd(gTotCY)})`,c.cy,y+4,{align:'right'});
+  doc.text(`(${rnd(Math.abs(gTotAccC))})`,c.aC,y+4,{align:'right'});
+  doc.text(rnd(Math.abs(gTotBV)),c.bv,y+4,{align:'right'});
+  doc.text(`(${rnd(gTotTAO)})`,c.tAO,y+4,{align:'right'});
+  doc.text(`(${rnd(gTotTCY)})`,c.tCY,y+4,{align:'right'});
+  doc.text(`(${rnd(gTotTA)})`,c.tA,y+4,{align:'right'});
+  doc.text(rnd(gTotTBV),c.tBV,y+4,{align:'right'});
+  hl(y+6,BLACK,0.5);y+=12;
+
+  // Deferred tax
+  chk(32);
+  const dtDiff = Math.abs(gTotBV) - gTotTBV;
+  const dtLiab = dtDiff * taxRate;
+  sf(7,'bold',BLACK);doc.text('DEFERRED TAX',ML,y);y+=5;
+  [
+    ['Accounting carrying value', rnd(Math.abs(gTotBV))],
+    ['Tax book value', rnd(gTotTBV)],
+    ['Temporary difference', rnd(dtDiff)],
+    [`Deferred tax liability @ ${client.taxRate||27}%`, rnd(dtLiab)]
+  ].forEach(([lbl,val],i)=>{
+    const bold=i===3;if(bold){hl(y,BLACK,0.4);y+=1;}
+    sf(6.5,bold?'bold':'normal',bold?RED:BLACK);
+    doc.text(lbl,ML+2,y+3.5);doc.text(`R ${val}`,ML+90,y+3.5,{align:'right'});y+=5.5;
+  });
+  hl(y,BLACK,0.4);y+=3;
+
+  // ── PAGE 2: MOVEMENT SCHEDULE ──────────────────────────────────────────
+  doc.addPage();y=MT;ph();
+  sf(8,'bold',RED);doc.text('CARRYING VALUE MOVEMENT',ML,y+3.5);y+=8;
+
+  // Columns: Asset Class | aOpen | aAdd | aDisp | aDepr | aClose | tOpen | tAdd | tDisp | tDepr | tClose
+  const mc={lbl:ML,aO:70,aA:92,aD:114,aDP:136,aCL:158,tO:178,tA:197,tD:216,tDP:235,tCL:256};
+  doc.setFillColor(...LGREY);doc.rect(ML,y,cw,11,'F');
+  sf(5.5,'bold',GREY);
+  doc.text('ACCOUNTING BASIS',(mc.aO+mc.aCL)/2,y+3.5,{align:'center'});
+  doc.text('TAX BASIS',(mc.tO+mc.tCL)/2,y+3.5,{align:'center'});
+  hl(y+5,DGREY,0.2);
+  sf(5,'normal',GREY);
+  doc.text('Asset Class',mc.lbl+1,y+9);
+  doc.text(`Opening\n${fyStart}`,mc.aO,y+8,{align:'right'});
+  doc.text('Additions',mc.aA,y+9,{align:'right'});
+  doc.text('Disposals',mc.aD,y+9,{align:'right'});
+  doc.text('Depreciation',mc.aDP,y+9,{align:'right'});
+  doc.text(`Closing\n${fyEnd}`,mc.aCL,y+8,{align:'right'});
+  doc.text(`Opening\n${fyStart}`,mc.tO,y+8,{align:'right'});
+  doc.text('Additions',mc.tA,y+9,{align:'right'});
+  doc.text('Disposals',mc.tD,y+9,{align:'right'});
+  doc.text('Depreciation',mc.tDP,y+9,{align:'right'});
+  doc.text(`Closing\n${fyEnd}`,mc.tCL,y+8,{align:'right'});
+  y+=13;
+
+  let mAO=0,mAA=0,mAD=0,mADP=0,mACL=0,mTO=0,mTA=0,mTD=0,mTDP=0,mTCL=0;
+
+  groups.forEach(g=>{
+    const gassets=allAssets.filter(a=>a.groupId===g.id);
+    if(!gassets.length)return;
+    let aO=0,aA=0,aD=0,aDP=0,aCL=0,tO=0,tA=0,tD=0,tDP=0,tCL=0,hasTax=false;
+
+    gassets.forEach(a=>{
+      const d=aData[a.id];
+      const pAccum = getAccumDeprForFY(a,fyYear-1);
+      const pTax   = getTaxAccumDepr(a,fyYear-1);
+      const pBV    = Math.max(a.residual||0,Math.max(1,(a.cost||0)-pAccum));
+      const pTBV   = pTax!==null?Math.max(0,(a.cost||0)-pTax):null;
+
+      if(d.isAddition){
+        aA+=a.cost||0; if(pTBV!==null){tA+=a.cost||0;hasTax=true;}
+      } else if(d.isDisposal){
+        // Opening BV of disposed asset
+        aO+=pBV; aD+=pBV; // disposed — opening BV removed
+        if(pTBV!==null){tO+=pTBV;tD+=pTBV;hasTax=true;}
+      } else {
+        aO+=pBV; if(pTBV!==null){tO+=pTBV;hasTax=true;}
+      }
+
+      if(!d.isDisposal){
+        aDP+=d.cyDepr; aCL+=d.bvClose;
+        if(d.taxAccum!==null){
+          hasTax=true;
+          const cyTax=Math.max(0,(d.taxAccum||0)-(pTax||0));
+          tDP+=cyTax; tCL+=d.taxBV||0;
+        }
+      }
+    });
+
+    chk(6);sf(6.5,'normal',BLACK);doc.text(g.name,mc.lbl+1,y+3.5);
+    doc.text(rnd(aO),mc.aO,y+3.5,{align:'right'});
+    doc.text(aA?rnd(aA):'—',mc.aA,y+3.5,{align:'right'});
+    doc.text(aD?`(${rnd(aD)})`:'—',mc.aD,y+3.5,{align:'right'});
+    doc.text(aDP?`(${rnd(aDP)})`:'—',mc.aDP,y+3.5,{align:'right'});
+    doc.text(rnd(aCL),mc.aCL,y+3.5,{align:'right'});
+    doc.text(hasTax?rnd(tO):'—',mc.tO,y+3.5,{align:'right'});
+    doc.text(hasTax&&tA?rnd(tA):'—',mc.tA,y+3.5,{align:'right'});
+    doc.text(hasTax&&tD?`(${rnd(tD)})`:'—',mc.tD,y+3.5,{align:'right'});
+    doc.text(hasTax?`(${rnd(tDP)})`:'—',mc.tDP,y+3.5,{align:'right'});
+    doc.text(hasTax?rnd(tCL):'—',mc.tCL,y+3.5,{align:'right'});
+    hl(y+5,DGREY,0.1);y+=5.5;
+    mAO+=aO;mAA+=aA;mAD+=aD;mADP+=aDP;mACL+=aCL;
+    mTO+=tO;mTA+=tA;mTD+=tD;mTDP+=tDP;mTCL+=tCL;
+  });
+
+  chk(8);hl(y,BLACK,0.4);y+=1;sf(7,'bold',BLACK);doc.text('Total',mc.lbl+1,y+4);
+  doc.text(rnd(mAO),mc.aO,y+4,{align:'right'});
+  doc.text(mAA?rnd(mAA):'—',mc.aA,y+4,{align:'right'});
+  doc.text(mAD?`(${rnd(mAD)})`:'—',mc.aD,y+4,{align:'right'});
+  doc.text(`(${rnd(mADP)})`,mc.aDP,y+4,{align:'right'});
+  doc.text(rnd(mACL),mc.aCL,y+4,{align:'right'});
+  doc.text(rnd(mTO),mc.tO,y+4,{align:'right'});
+  doc.text(mTA?rnd(mTA):'—',mc.tA,y+4,{align:'right'});
+  doc.text(mTD?`(${rnd(mTD)})`:'—',mc.tD,y+4,{align:'right'});
+  doc.text(`(${rnd(mTDP)})`,mc.tDP,y+4,{align:'right'});
+  doc.text(rnd(mTCL),mc.tCL,y+4,{align:'right'});
+  hl(y+6,BLACK,0.5);y+=14;
+
+  // Footnotes
+  chk(28);sf(5.5,'normal',GREY);
+  [`1. Depreciation is calculated on the straight-line method. Residual values and useful lives are reviewed at each reporting date.`,
+   `2. Tax depreciation is calculated in terms of sections 11(e) and/or 12C of the Income Tax Act No. 58 of 1962. Tax depreciation is not recorded in the financial statements — it is claimed on the annual income tax return and gives rise to temporary differences provided for as deferred tax.`,
+   `3. Deferred tax is provided at ${client.taxRate||27}% (normal company tax rate). A deferred tax liability arises where the accounting carrying value exceeds the tax book value.`,
+   `4. Prepared by: ${preparedBy}. Printed: ${printDate}.`
+  ].forEach(n=>{doc.splitTextToSize(n,cw-4).forEach(l=>{chk(4);doc.text(l,ML+2,y);y+=3.5;});y+=1;});
+
+  // Signature block
+  chk(30);y+=5;
+  const sW=(cw-20)/3;
+  ['PREPARED BY','REVIEWED BY','AUTHORISED BY'].forEach((lbl,i)=>{
+    const sx=ML+i*(sW+10);
+    doc.line(sx,y+12,sx+sW-5,y+12);
+    sf(5.5,'normal',GREY);doc.text(lbl,sx,y+16);doc.text('Date: ___________________',sx,y+21);
+  });
+
+  // Page numbers
+  const tp=doc.getNumberOfPages();
+  for(let p=1;p<=tp;p++){
+    doc.setPage(p);sf(6,'normal',GREY);
+    doc.text(`Page ${p} of ${tp}`,W-MR,H-4,{align:'right'});
+    doc.text(client.name||'',ML,H-4);
+  }
+
+  doc.save(`${(client.name||'client').replace(/[^a-zA-Z0-9]/g,'_')}_PPE_FY${fyYear}.pdf`);
+}
+
+function importFromXLSX() {
+  alert('To import from an updated spreadsheet, use the Python migration script to regenerate the yearlyHistory section of the JSON.');
+}
+
+
+function blankRegister(name, c) {
+  return {
+    client: { name: name || 'New Client', taxRef: (c&&c.tax_ref)||'', vatNo: (c&&c.vat_no)||'', fyEnd: '02-28', currentYear: new Date().getFullYear(), taxRate: 27, capitalThreshold: 5000, preparedBy: '', reviewer: '', notes: '' },
+    groups: [], assets: [], monthlyConfirmations: {}, closedYears: [], yearlyHistory: {}, overrides: {},
+    meta: { accumDeprSemantic: 'closing', created: new Date().toISOString() }
+  };
+}
+function _processLoadedData(data, c) {
+  db = data;
+  if (!db.client) db.client = {};
+  if (!db.overrides) db.overrides = {};
+  if (!db.yearlyHistory) db.yearlyHistory = {};
+  if (!db.monthlyConfirmations) db.monthlyConfirmations = {};
+  if (!db.closedYears) db.closedYears = [];
+  if (!db.groups) db.groups = [];
+  if (!db.assets) db.assets = [];
+  if (db.ledger && db.meta && !db.meta.firstLedgerFY) {
+    let minFY = 9999;
+    for (const aid in db.ledger) for (const yr in db.ledger[aid]) if (parseInt(yr) < minFY) minFY = parseInt(yr);
+    if (minFY < 9999) db.meta.firstLedgerFY = minFY;
+  }
+  // The Clients table is the master for the client's name; tax and VAT numbers fill in when blank
+  if (c) {
+    db.client.name = c.name || db.client.name;
+    if (!db.client.taxRef && c.tax_ref) db.client.taxRef = c.tax_ref;
+    if (!db.client.vatNo && c.vat_no) db.client.vatNo = c.vat_no;
+  }
+  _lastSaved = JSON.stringify(db);
+  _isDirty = false; _updateDirtyIndicator(); _setSaveState('');
+  document.getElementById('hdr-client').textContent = db.client.name || '';
+  populateYearSelects();
+  showTab('dashboard');
+}
+function _setSaveState(t) { const e = document.getElementById('save-state'); if (e) e.textContent = t; }
+async function openCurrent() {
+  try {
+    await Tutin.ready();
+    let id = Tutin.currentClientId();
+    let clients = await Tutin.clients();
+    if (!id) {
+      const c = await Tutin.pickClient({ title: 'Open the asset register for which client?' });
+      if (!c) return;
+      id = c.id; Tutin.setCurrentClient(id); clients = await Tutin.clients();
+    }
+    const cl = clients.find(x => x.id === id) || {};
+    const d = await Tutin.docLoad('asset-register', id);
+    curClientId = id;
+    if (d) { _processLoadedData(d, cl); }
+    else { _processLoadedData(blankRegister(cl.name, cl), cl); showTab('settings'); }
+  } catch (e) { alert('Could not open: ' + e.message); }
+}
+async function saveClient() {
+  if (!db || !curClientId || _saving) return;
+  const json = JSON.stringify(db);
+  if (json === _lastSaved) return;
+  _saving = true; _setSaveState('Saving…');
+  try {
+    await Tutin.docSave('asset-register', curClientId, db);
+    _lastSaved = json; _markClean(); _setSaveState('Saved');
+  } catch (e) { _setSaveState('Not saved — will retry'); console.error(e); }
+  _saving = false;
+}
+setInterval(saveClient, 3000);
+window.addEventListener('pagehide', () => { saveClient(); });
+Tutin.ready().then(() => { openCurrent(); Tutin.onClientChange(() => { saveClient().then(openCurrent); }); });
+
+// Close modals by clicking the dark backdrop only (not the modal itself or its children).
+// Uses mousedown instead of click so Chrome's number-input spinner buttons (which fire
+// mousedown on the backdrop) can't accidentally close the modal.
+document.querySelectorAll('.modal-bg').forEach(bg => {
+  bg.addEventListener('mousedown', e => { if (e.target === bg) bg.classList.remove('open'); });
+});
+
+// Enter key in override modal
+document.getElementById('override-amount-input').addEventListener('keydown', e => {
+  if (e.key === 'Enter') saveOverride();
+});
+</script>
+</body>
+</html>
