@@ -12286,13 +12286,40 @@ $('bk-body').addEventListener('click',async e=>{
 
 async function newBook(cid,cname){
   const n=prompt('Name for the new book:',(cname||'')+' – FY'+new Date().getFullYear());if(!n)return;
-  const m=parseInt(prompt('Financial year-end month (1–12, for example 2 for February):','2'),10);
+  const cr=await clientRow(cid);const dm=cr?MONTHS_.indexOf(String(cr.fy_end||'').trim().toLowerCase())+1:0;
+  const m=dm>0?dm:parseInt(prompt('Financial year-end month (1–12, for example 2 for February):','2'),10);
   if(!(m>=1&&m<=12))return alert('Enter a month number between 1 and 12.');
   try{
     const st=JSON.parse(JSON.stringify(DEFAULT_STATE));st.client.name=cname||'';
     const r=await BooksDB.importState(cid,n.trim(),st,m,_account.username);
     await openBook(r.bookId);
   }catch(e){alert('Could not create the book: '+e.message)}
+}
+
+
+/* ---------- client details come from the Clients table (master) ---------- */
+const MONTHS_=['january','february','march','april','may','june','july','august','september','october','november','december'];
+async function clientRow(cid){
+  try{const r=await sb.from('clients').select('name,reg_no,vat_no,business_address,business_tel,entity_type,fy_end').eq('id',cid).maybeSingle();return r.data||null}catch(e){return null}
+}
+function entityFor(t){t=String(t||'').toLowerCase();if(t==='soleprop'||t==='individual')return'sole';if(t==='partnership')return'partnership';return t?'company':''}
+async function applyClientMaster(){
+  if(!ctx)return;
+  const c=await clientRow(ctx.book.client_id);if(!c)return;
+  ensureClient();const cl=state.client;
+  const put=(k,v)=>{v=(v==null?'':String(v)).trim();if(v)cl[k]=v};
+  put('name',c.name);put('reg',c.reg_no);put('vatNo',c.vat_no);put('address',c.business_address);put('phone',c.business_tel);
+  const e=entityFor(c.entity_type);if(e)cl.entityType=e;
+  const m=MONTHS_.indexOf(String(c.fy_end||'').trim().toLowerCase())+1;
+  if(m>0&&m!==ctx.book.fy_end_month){
+    try{await BooksDB.setFyEndMonth(ctx.book.id,m);ctx.book.fy_end_month=m;const s=loadSettings();s.fyEndMonth=String(m);localStorage.setItem(SETTINGS_KEY,JSON.stringify(s))}catch(err){console.warn('fy end',err)}
+  }
+  // these fields are maintained in Clients, so they cannot be typed over here
+  ['client-name','client-reg','client-vatno','client-address','client-phone'].forEach(id=>{const el=document.getElementById(id);if(el){el.readOnly=true;el.style.background='#f3f4f6';el.title='Maintained in Clients'}});
+  const en=document.getElementById('client-entity');if(en){en.disabled=true;en.title='Maintained in Clients'}
+  const v=document.getElementById('view-client-settings');
+  if(v&&!document.getElementById('cl-master-note')){const n=document.createElement('div');n.id='cl-master-note';n.style.cssText='margin:0 0 10px;padding:8px 12px;background:#eef2ff;border-radius:8px;font-size:13px;color:#374151';n.textContent='Name, registration no., entity type, VAT no., address and phone come from the Clients list. Change them there.';v.insertBefore(n,v.firstChild)}
+  try{renderClientDetails()}catch(err){}
 }
 
 /* ---------- open ---------- */
@@ -12302,6 +12329,7 @@ async function openBook(id){
   const s=loadSettings();s.fyEndMonth=String(ctx.book.fy_end_month||2);localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));
   lastSig=null;lockWarned='';
   try{_loadStateFromJSON(JSON.stringify(ctx.state),ctx.book.name)}catch(e){ctx=null;return showList()}
+  await applyClientMaster();
   const lk=ctx.book.locked_through_fy;
   const label=ctx.book.name+(lk?'  🔒 locked through FY'+lk:'');
   $('file-label').textContent=label;const tb=$('top-bar-filename');if(tb){tb.textContent=label;tb.classList.remove('no-file')}
