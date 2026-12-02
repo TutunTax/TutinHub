@@ -135,13 +135,13 @@ function draw(){
   list.sort((a,b)=>RANK[a.st]-RANK[b.st]||((a.due||0)-(b.due||0)));
   $('cnt').textContent=list.length+' shown';
   if(!list.length){$('tbl').innerHTML='<div class="empty">'+(all.length?'Nothing in this view.':'No companies tracked yet. Use “+ Track a company”.')+'</div>';return}
-  $('tbl').innerHTML='<table><thead><tr><th>Company</th><th>Due</th><th>Status</th><th>Fee</th><th>Payment</th><th>Assignment</th></tr></thead><tbody>'+list.map(r=>{
+  $('tbl').innerHTML='<table><thead><tr><th>Company</th><th>Due</th><th>Status</th><th>Fee</th><th>Payment</th><th>Assignment</th><th>Comments</th></tr></thead><tbody>'+list.map(r=>{
     const a=r.ret&&r.ret.assignment_id?ASN[r.ret.assignment_id]:null;
     return '<tr class="r" data-id="'+r.c.id+'"><td><b>'+esc(r.c.name)+'</b><div class="mut">'+esc(r.c.reg_no||'')+'</div></td>'+
       '<td>'+(r.due?fmtD(iso(r.due)):'<span class="mut">no month</span>')+(r.st==='overdue'?'<div class="mut" style="color:#991b1b">'+(-r.days)+' days late</div>':'')+'</td>'+
       '<td>'+pill(r)+'</td><td>'+money(r.ret&&r.ret.cipc_fee)+'</td>'+
       '<td>'+(r.ret&&r.ret.payment_status?esc(r.ret.payment_status):'')+'</td>'+
-      '<td>'+(a?esc(a.assignment_ref)+' <span class="mut">'+esc(a.status||'')+(a.assigned_to?' · '+esc(a.assigned_to):'')+'</span>':'')+'</td></tr>';
+      '<td>'+(a?esc(a.assignment_ref)+' <span class="mut">'+esc(a.status||'')+(a.assigned_to?' · '+esc(a.assigned_to):'')+'</span>':'')+'</td><td style="min-width:260px;max-width:420px;font-size:13px;line-height:1.4">'+esc(r.ret&&r.ret.comments||'')+'</td></tr>';
   }).join('')+'</tbody></table>';
 }
 function pill(r){
