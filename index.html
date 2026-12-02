@@ -20,15 +20,15 @@ header{background:#840811;color:#fff;min-height:60px;padding:0 20px;display:flex
 .user button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;height:34px;padding:0 12px;cursor:pointer;font-size:13px}
 .wrap{flex:1;display:flex;min-height:0}
 nav{width:240px;background:#fff;border-right:1px solid #e3e6ec;padding:10px;overflow:auto;flex-shrink:0}
-.nl{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;padding:16px 14px 6px}
-.ni{display:flex;align-items:center;min-height:42px;padding:0 14px;border-radius:8px;font-size:14px;color:#374151;cursor:pointer;border:0;background:none;width:100%;text-align:left;font-family:inherit}
+.nl{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;padding:12px 14px 6px}.nd{height:1px;background:#e3e6ec;margin:8px 4px 4px}
+.ni{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 14px;border-radius:8px;font-size:14px;color:#374151;cursor:pointer;border:0;background:none;width:100%;text-align:left;font-family:inherit}
 .ni:hover{background:#f3e9ea}.ni.on{background:#f3dcde;color:#840811;font-weight:600}
 .ni.off{color:#9ca3af;cursor:default}.ni.off:hover{background:none}
-.ni small{margin-left:auto;font-size:11px;color:#9ca3af}
+.ni svg{flex-shrink:0}.ni small{margin-left:auto;font-size:11px;color:#9ca3af;white-space:nowrap}.ni span{line-height:1.2}
 main{flex:1;min-width:0;position:relative}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 #home{position:absolute;inset:0;overflow:auto}
-@media(max-width:800px){nav{width:70px}.ni span,.nl{display:none}}
+@media(max-width:800px){nav{width:70px}.ni span,.ni small,.nl{display:none}.ni{justify-content:center;padding:0}}
 
 #home{padding:28px 32px 40px;display:flex;flex-direction:column;gap:20px}
 #home h1{margin:0;font-size:28px;color:#840811}
@@ -69,16 +69,31 @@ tr.go{cursor:pointer}tr.go:hover{background:#faf5f5}
 </div>
 <script>
 const MENU=[
- {l:'',items:[['Home','home']]},
- {l:'Daily work',items:[['Clients','ProTax.html','clients'],['Assignments','ProTax.html','assign'],['Time','Time.html'],['Returns','ProTax.html','clients']]},
- {l:'Compliance',items:[['CIPC Tool',null]]},
- {l:'Accounting',items:[['TutinBooks','TutinBooks.html'],['Import Books','Import_Books.html'],['Asset Register',null],['Bad Debt Register',null]]},
- {l:'Advisory',items:[['Management Reports',null],['Home Office Apportionment','Home_Office_Apportionment.html']]}
+ {l:'Workspace',items:[['Home','home'],['Clients','ProTax.html','clients'],['Assignments','ProTax.html','assign'],['Time','Time.html']]},
+ {l:'Tax & Compliance',items:[['CIPC Tool',null]]},
+ {l:'Accounting',items:[['TutinBooks','TutinBooks.html'],['Asset Register',null],['Bad Debt Register',null]]},
+ {l:'Advisory',items:[['Management Reports',null],['Home Office Apportionment','Home_Office_Apportionment.html']]},
+ {l:'Admin',admin:true,items:[['Import Books','Import_Books.html']]}
 ];
+const IC={
+ 'Home':'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+ 'Clients':'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/>',
+ 'Assignments':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
+ 'Time':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ 'CIPC Tool':'<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6"/>',
+ 'TutinBooks':'<path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>',
+ 'Import Books':'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+ 'Asset Register':'<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5"/>',
+ 'Bad Debt Register':'<circle cx="12" cy="12" r="9"/><path d="M14.5 9c-.5-1-1.500-1.500-2.700-1.500-1.500 0-2.500.8-2.500 2s1 1.800 2.700 2.200c1.700.4 2.700 1 2.700 2.200s-1 2-2.700 2c-1.300 0-2.400-.6-2.900-1.700M12 6v1.500M12 16.500V18"/>',
+ 'Management Reports':'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ 'Home Office Apportionment':'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 15h6"/>'
+};
+
 const nav=document.getElementById('nav'),f=document.getElementById('f'),home=document.getElementById('home');
 let active='Home';
 function drawNav(){
-  nav.innerHTML=MENU.map(g=>(g.l?'<div class="nl">'+g.l+'</div>':'')+g.items.map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'"><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>').join('')).join('');
+  const adm=Tutin.profile&&String(Tutin.profile.role).toLowerCase()==='admin';
+  nav.innerHTML=MENU.filter(g=>!g.admin||adm).map((g,k)=>(k?'<div class="nd"></div>':'')+'<div class="nl">'+g.l+'</div>'+g.items.map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'" title="'+i[0]+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(IC[i[0]]||'')+'</svg><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>').join('')).join('');
 }
 async function leave(){
   // let the page we are leaving save any unsaved work first
@@ -196,7 +211,7 @@ document.getElementById('home').addEventListener('click',e=>{
   if(b.dataset.go)open_(b.dataset.go);
 });
 drawNav();
-Tutin.ready().then(p=>{document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
+Tutin.ready().then(p=>{drawNav();document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
 // warm up ProTax in the background so Clients opens straight away
 Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='ProTax.html';f.src='ProTax.html?v=20261202c'}},1000));
 </script></body></html>
