@@ -1506,14 +1506,29 @@ const SB_LISTS={
   Tutin_Anomalies:_L('time_anomalies',[['UserEmail','user_email','t'],['UserName','user_name','t'],['ClientKey','client_label','cl'],['EntryDate','entry_date','d'],['HoursLogged','hours_logged','n'],['StopReason','stop_reason','t'],['Description','description','t'],['Reviewed','reviewed','b'],['ReviewedBy','reviewed_by','t'],['ReviewNotes','review_notes','t'],['TimeEntryId','time_entry_ref','t']],{title:'title'}),
   Tutin_Audit_Log:_L('audit_log',[['ClientKey','client_key','t'],['EntityType','entity_type','t'],['EntityID','entity_id','t'],['Action','action','t'],['OldValue','old_value','t'],['NewValue','new_value','t'],['PerformedBy','performed_by','t'],['Timestamp','logged_at','ts']],{})
 };
-let _cl=null; // client lookup cache
+let _cl=null,_clP=null; // client lookup cache
+async function _pagedRows(table,cols){
+  // first page with the total count, then every remaining page at the same time
+  const first=await sb.from(table).select(cols,{count:'exact'}).order('id').range(0,999);
+  if(first.error)throw new Error(first.error.message);
+  let rows=first.data;const total=first.count||rows.length;
+  if(total>rows.length){
+    const jobs=[];for(let from=1000;from<total;from+=1000)jobs.push(sb.from(table).select(cols).order('id').range(from,from+999));
+    const res=await Promise.all(jobs);
+    res.forEach(r=>{if(r.error)throw new Error(r.error.message);rows=rows.concat(r.data)});
+  }
+  return rows;
+}
 async function _clients(force){
   if(_cl&&!force)return _cl;
-  let rows=[],from=0;
-  for(;;){const r=await sb.from('clients').select('id,client_key,name').order('id').range(from,from+999);if(r.error)throw new Error(r.error.message);rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000;}
-  const byId={},byKey={},byName={};
-  rows.forEach(c=>{byId[c.id]=c;byKey[c.client_key]=c;const n=(c.name||'').trim().toLowerCase();if(n&&!(n in byName))byName[n]=c;});
-  _cl={byId,byKey,byName};return _cl;
+  if(_clP&&!force)return _clP;
+  _clP=(async()=>{
+    const rows=await _pagedRows('clients','id,client_key,name');
+    const byId={},byKey={},byName={};
+    rows.forEach(c=>{byId[c.id]=c;byKey[c.client_key]=c;const n=(c.name||'').trim().toLowerCase();if(n&&!(n in byName))byName[n]=c;});
+    _cl={byId,byKey,byName};return _cl;
+  })();
+  try{return await _clP}finally{_clP=null}
 }
 const _isTrue=v=>v===true||v==='true'||v==='Yes'||v==='yes';
 function _rowToItem(spec,row,cl){
@@ -1567,11 +1582,7 @@ function _filterOf(qs){
   const m=decodeURIComponent(qs).match(/\$filter=fields\/(\w+) eq '((?:[^']|'')*)'/);
   return m?{field:m[1],value:m[2].replace(/''/g,"'")}:null;
 }
-async function _fetchAll(spec){
-  let rows=[],from=0;
-  for(;;){const r=await sb.from(spec.t).select('*').order('id').range(from,from+999);if(r.error)throw new Error(r.error.message);rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000;}
-  return rows;
-}
+async function _fetchAll(spec){return _pagedRows(spec.t,'*');}
 async function gGet(url){
   if(!_account)throw new Error('Not authenticated');
   if(/\/sites\/[^/]+:/.test(url))return{id:'supabase'};
@@ -1707,9 +1718,13 @@ async function loadAll(){
 
     // fByDisplay is now defined inside getColMap block above
 
+    // start all four lists at once instead of one after the other
+    const _pRT=getAll(L_RETURN_TYPES,'$select=id&$expand=fields'),_pC=getAll(L_CLIENTS,'$select=id&$expand=fields'),
+          _pD=getAll(L_DIRECTORS,'$select=id&$expand=fields'),_pR=getAll(L_RETURNS,'$select=id&$expand=fields');
+    [_pRT,_pC,_pD,_pR].forEach(x=>x.catch(()=>{}));
     sync('Loading return types…');
     try{
-      const rtItems=await getAll(L_RETURN_TYPES,'$select=id&$expand=fields');
+      const rtItems=await _pRT;
       const rtColMap=await getColMap(L_RETURN_TYPES);
       _rtColMap=rtColMap;  // store globally for saveReturnType
       DB_returnTypes=rtItems.map(item=>{
@@ -1729,13 +1744,13 @@ async function loadAll(){
     }
 
     sync('Loading clients…');
-    const cItems=await getAll(L_CLIENTS,'$select=id&$expand=fields');
+    const cItems=await _pC;
 
     sync('Loading directors…');
-    const dItems=await getAll(L_DIRECTORS,'$select=id&$expand=fields');
+    const dItems=await _pD;
 
     sync('Loading returns…');
-    const rItems=await getAll(L_RETURNS,'$select=id&$expand=fields');
+    const rItems=await _pR;
 
 
 
@@ -6012,9 +6027,10 @@ async function ttBootstrap() {
     ttStartCutoffWatch();
 
     // Load entries, timer and phrases in background
-    ttLoadEntries(usersMap, timersMap, entriesMap, siteId).catch(e => console.warn('TT entries:', e.message));
+    const _inHub = document.documentElement.classList.contains('in-hub');
+    if (!_inHub) ttLoadEntries(usersMap, timersMap, entriesMap, siteId).catch(e => console.warn('TT entries:', e.message));
     ttCheckRunningTimer(timersMap, siteId).catch(e => console.warn('TT timer:', e.message));
-    ttLoadPhrases().catch(e => console.warn('TT phrases:', e.message));
+    if (!_inHub) ttLoadPhrases().catch(e => console.warn('TT phrases:', e.message));
 
   } catch (e) {
     console.warn('TutinTime bootstrap error:', e.message, e.stack);

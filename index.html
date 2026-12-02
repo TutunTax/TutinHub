@@ -197,4 +197,6 @@ document.getElementById('home').addEventListener('click',e=>{
 });
 drawNav();
 Tutin.ready().then(p=>{document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
+// warm up ProTax in the background so Clients opens straight away
+Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='ProTax.html';f.src='ProTax.html?v=20261202c'}},1000));
 </script></body></html>

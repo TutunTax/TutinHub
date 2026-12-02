@@ -62,14 +62,29 @@ const SB_LISTS={
   Tutin_Anomalies:_L('time_anomalies',[['UserEmail','user_email','t'],['UserName','user_name','t'],['ClientKey','client_label','cl'],['EntryDate','entry_date','d'],['HoursLogged','hours_logged','n'],['StopReason','stop_reason','t'],['Description','description','t'],['Reviewed','reviewed','b'],['ReviewedBy','reviewed_by','t'],['ReviewNotes','review_notes','t'],['TimeEntryId','time_entry_ref','t']],{title:'title'}),
   Tutin_Audit_Log:_L('audit_log',[['ClientKey','client_key','t'],['EntityType','entity_type','t'],['EntityID','entity_id','t'],['Action','action','t'],['OldValue','old_value','t'],['NewValue','new_value','t'],['PerformedBy','performed_by','t'],['Timestamp','logged_at','ts']],{})
 };
-let _cl=null; // client lookup cache
+let _cl=null,_clP=null; // client lookup cache
+async function _pagedRows(table,cols){
+  // first page with the total count, then every remaining page at the same time
+  const first=await sb.from(table).select(cols,{count:'exact'}).order('id').range(0,999);
+  if(first.error)throw new Error(first.error.message);
+  let rows=first.data;const total=first.count||rows.length;
+  if(total>rows.length){
+    const jobs=[];for(let from=1000;from<total;from+=1000)jobs.push(sb.from(table).select(cols).order('id').range(from,from+999));
+    const res=await Promise.all(jobs);
+    res.forEach(r=>{if(r.error)throw new Error(r.error.message);rows=rows.concat(r.data)});
+  }
+  return rows;
+}
 async function _clients(force){
   if(_cl&&!force)return _cl;
-  let rows=[],from=0;
-  for(;;){const r=await sb.from('clients').select('id,client_key,name').order('id').range(from,from+999);if(r.error)throw new Error(r.error.message);rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000;}
-  const byId={},byKey={},byName={};
-  rows.forEach(c=>{byId[c.id]=c;byKey[c.client_key]=c;const n=(c.name||'').trim().toLowerCase();if(n&&!(n in byName))byName[n]=c;});
-  _cl={byId,byKey,byName};return _cl;
+  if(_clP&&!force)return _clP;
+  _clP=(async()=>{
+    const rows=await _pagedRows('clients','id,client_key,name');
+    const byId={},byKey={},byName={};
+    rows.forEach(c=>{byId[c.id]=c;byKey[c.client_key]=c;const n=(c.name||'').trim().toLowerCase();if(n&&!(n in byName))byName[n]=c;});
+    _cl={byId,byKey,byName};return _cl;
+  })();
+  try{return await _clP}finally{_clP=null}
 }
 const _isTrue=v=>v===true||v==='true'||v==='Yes'||v==='yes';
 function _rowToItem(spec,row,cl){
@@ -123,11 +138,7 @@ function _filterOf(qs){
   const m=decodeURIComponent(qs).match(/\$filter=fields\/(\w+) eq '((?:[^']|'')*)'/);
   return m?{field:m[1],value:m[2].replace(/''/g,"'")}:null;
 }
-async function _fetchAll(spec){
-  let rows=[],from=0;
-  for(;;){const r=await sb.from(spec.t).select('*').order('id').range(from,from+999);if(r.error)throw new Error(r.error.message);rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000;}
-  return rows;
-}
+async function _fetchAll(spec){return _pagedRows(spec.t,'*');}
 async function gGet(url){
   if(!_account)throw new Error('Not authenticated');
   if(/\/sites\/[^/]+:/.test(url))return{id:'supabase'};
