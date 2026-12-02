@@ -347,10 +347,28 @@ function holdings(){
   });
   return h;
 }
+function certRows(){
+  const certs={};
+  [...D.tx].sort((x,y)=>String(x.tx_date).localeCompare(String(y.tx_date))).forEach(t=>{
+    const cn=String(t.certificate_no||'').trim();if(!cn)return;const cls=t.share_class||dclass();
+    if(['Issue','Transfer','Reissue Certificate'].includes(t.tx_type))certs[cn]={no:cn,pid:t.to_party_id,shares:num(t.shares),cls,status:'Active'};
+    else if(t.tx_type==='Cancel Certificate'){certs[cn]=certs[cn]||{no:cn,pid:t.from_party_id||t.to_party_id,shares:num(t.shares),cls,status:'Cancelled'};certs[cn].status='Cancelled'}
+  });
+  return Object.values(certs);
+}
+/* current holders: from active certificates when any exist, otherwise from the transaction ledger (same rule as the original CIPC tool) */
 function holderRows(){
-  const h=holdings();const rows=[];let total=0;
-  D.parties.forEach(p=>Object.entries(h[p.id]||{}).forEach(([cls,sh])=>{if(Math.abs(sh)>1e-9){rows.push({party:p,cls,shares:sh});total+=sh}}));
-  rows.forEach(r=>r.pct=total?r.shares/total*100:0);
+  const act=certRows().filter(c=>c.status==='Active'&&c.pid&&Math.abs(c.shares)>1e-4);
+  const rows=[];let total=0;
+  if(act.length){
+    const g={};act.forEach(c=>{const k=c.pid+'||'+c.cls;g[k]=g[k]||{party:D.parties.find(p=>p.id===c.pid)||{},cls:c.cls,shares:0};g[k].shares+=c.shares});
+    Object.values(g).forEach(r=>{if(Math.abs(r.shares)>1e-4){rows.push(r);total+=r.shares}});
+  }else{
+    const h=holdings();
+    D.parties.forEach(p=>Object.entries(h[p.id]||{}).forEach(([cls,sh])=>{if(Math.abs(sh)>1e-9){rows.push({party:p,cls,shares:sh});total+=sh}}));
+  }
+  const tot={};rows.forEach(r=>tot[r.cls]=(tot[r.cls]||0)+r.shares);
+  rows.forEach(r=>r.pct=tot[r.cls]?r.shares/tot[r.cls]*100:0);
   rows.sort((a,b)=>b.shares-a.shares);
   return {rows,total};
 }
@@ -363,7 +381,9 @@ async function sharesHtml(){
   const {rows,total}=holderRows(),s=D.set;
   const warn=[];
   if(s.authorised_shares&&total>s.authorised_shares)warn.push('Issued shares ('+total+') exceed the authorised shares ('+s.authorised_shares+').');
-  Object.entries(holdings()).forEach(([pid,cl])=>Object.entries(cl).forEach(([c,v])=>{if(v<0)warn.push(pname(pid)+' has a negative '+c+' balance. Check the register.')}));
+  Object.entries(holdings()).forEach(([pid,cl])=>Object.entries(cl).forEach(([c,v])=>{if(v<0)warn.push(pname(pid)+' has a negative '+c+' balance in the transaction ledger. Check whether this was meant as a certificate cancellation.')}));
+  const actTot=certRows().filter(c=>c.status==='Active').reduce((a,c)=>a+c.shares,0);
+  if(actTot&&Math.abs(actTot-total)>1e-4)warn.push('Active certificate total does not agree with the current register total.');
   const set=fr('Authorised shares',s.authorised_shares!=null?String(s.authorised_shares):'')+fr('Default share class',s.default_class)+fr('Registered office',s.registered_office||'')+fr('Mandate principal',s.mandate_principal)+fr('Mandate expiry',fdate(s.mandate_expiry));
   const hold=rows.length?'<table><thead><tr><th>Shareholder</th><th>Class</th><th class="r">Shares</th><th class="r">%</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.party.name)+'</b><div class="mut">'+esc(r.party.party_type)+(r.party.id_no?' · '+esc(r.party.id_no):'')+'</div></td><td>'+esc(r.cls)+'</td><td class="r">'+r.shares+'</td><td class="r">'+pct(r.pct)+'</td></tr>').join('')+'<tr><td colspan="2"><b>Issued shares</b></td><td class="r"><b>'+total+'</b></td><td></td></tr></tbody></table>':'<div class="empty">No shares issued yet.</div>';
   const parties=D.parties.length?'<table><thead><tr><th>Name</th><th>Type</th><th>ID / reg no</th><th>Contact</th></tr></thead><tbody>'+D.parties.map(p=>'<tr class="k" data-party="'+p.id+'"><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.party_type)+'</td><td>'+esc(p.id_no||'')+'</td><td>'+esc(p.email||p.cell||'')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No shareholders or other parties captured.</div>';

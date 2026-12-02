@@ -42,8 +42,10 @@ tr.r{cursor:pointer}tr.r:hover{background:#faf5f5}
 .sec{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#840811;font-weight:700;margin:16px 0 8px}
 .chk{display:flex;gap:8px;align-items:center;font-weight:600}.chk input{width:auto}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:200}
-</style></head><body>
-<div class="wrap">
+.tabsb{display:flex;gap:6px;padding:10px 26px 0;background:#f4f6f8}.tabsb button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;font-weight:600;color:#5b6475;padding:8px 14px}.tabsb button.on{color:#840811;border-bottom-color:#840811}</style></head><body>
+<div class="tabsb"><button id="tb_r" class="on">Annual returns</button><button id="tb_d">Documents</button></div>
+<iframe id="docsF" style="display:none;width:100%;border:0;height:calc(100vh - 46px)"></iframe>
+<div class="wrap" id="retWrap">
   <div class="top"><h1>CIPC Annual Returns</h1>
     <select id="yr" style="width:auto"></select>
     <button class="p" id="track" style="margin-left:auto">+ Track a company</button>
@@ -169,9 +171,10 @@ function openPanel(cid){
    '<div class="f"><label>Comments</label><textarea id="p_c" rows="4">'+esc(ret.comments||'')+'</textarea></div>'+
    '<div class="sec">Assignment</div>'+(a?'<div>'+esc(a.assignment_ref)+' · '+esc(a.status||'')+(a.assigned_to?' · '+esc(a.assigned_to):'')+'</div>':
      '<div class="g2"><div class="f"><label>Assign to</label><select id="p_as"><option value="">–</option>'+staff.map(s=>'<option'+(s===def?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select></div><div class="f" style="align-self:end"><button id="p_mk">Create assignment</button></div></div>')+
-   '</div><div class="ft"><button id="p_x">Close</button><button class="p" id="p_s">Save</button></div>';
+   '</div><div class="ft"><button id="p_d" style="margin-right:auto">Documents</button><button id="p_x">Close</button><button class="p" id="p_s">Save</button></div>';
   $('panel').style.display='flex';$('ov').style.display='block';
   $('p_x').onclick=closePanel;$('p_s').onclick=()=>save(false);
+  $('p_d').onclick=()=>{const id=cur.cid;closePanel();try{localStorage.setItem('tutin-client',id)}catch(e){}const f=$('docsF');f.removeAttribute('src');showTab('d')};
   const mk=$('p_mk');if(mk)mk.onclick=makeAssignment;
 }
 function closePanel(){$('panel').style.display='none';$('ov').style.display='none';cur=null}
@@ -233,6 +236,12 @@ $('track').onclick=()=>{
   };
 };
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+function showTab(t){
+  const d=t==='d';$('retWrap').style.display=d?'none':'';$('docsF').style.display=d?'block':'none';
+  $('tb_r').classList.toggle('on',!d);$('tb_d').classList.toggle('on',d);
+  if(d&&!$('docsF').getAttribute('src'))$('docsF').setAttribute('src','CIPC_Docs.html');
+}
+$('tb_r').onclick=()=>showTab('r');$('tb_d').onclick=()=>showTab('d');
 initAuth();
 </script>
 </body></html>

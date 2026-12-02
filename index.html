@@ -161,7 +161,7 @@ async function open_(name){
     };
     run();
   };
-  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v=20261202d'}else go();
+  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v=20261202e'}else go();
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)open_(b.dataset.n)});
 async function label(id){
@@ -245,5 +245,5 @@ document.getElementById('home').addEventListener('click',e=>{
 drawNav();
 Tutin.ready().then(p=>{drawNav();document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
 // warm up Clients in the background so it opens straight away
-Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='Clients.html';f.src='Clients.html?v=20261202d'}},1000));
+Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='Clients.html';f.src='Clients.html?v=20261202e'}},1000));
 </script></body></html>
