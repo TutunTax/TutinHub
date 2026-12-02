@@ -1,0 +1,2144 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Time — Tutin</title>
+<link rel="icon" href="icon-192.png">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+:root {
+  --accent:#840811; --accent-dim:#fdeced;
+  --ink:#111827; --ink-mid:#374151; --ink-light:#6b7280;
+  --rule:#e5e7eb; --surface:#f7f7f5; --white:#ffffff;
+  --green:#166534; --green-dim:#dcfce7; --green-border:#86efac;
+  --amber:#92400e; --amber-dim:#fef3c7; --amber-border:#fcd34d;
+  --blue:#1e40af; --blue-dim:#dbeafe; --blue-border:#93c5fd;
+  --red-dim:#fee2e2; --red-border:#fca5a5;
+  --mono:'Courier New',Courier,monospace;
+  --radius:6px;
+  --shadow:0 1px 3px rgba(0,0,0,.1);
+  --sidebar:300px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--surface);color:var(--ink);font-size:15px;line-height:1.5;display:flex;flex-direction:column;}
+/* ═══════════════════════════════════════════════════════
+   TUTINTIME — Overlay
+   ═══════════════════════════════════════════════════════ */
+#tt-overlay{display:flex;position:fixed;inset:0;z-index:9000;background:#f4f6f8;flex-direction:column;}
+#tt-overlay.open{display:flex;}
+#tt-header{background:#8B1A1A;color:#fff;padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;gap:16px;}
+#tt-header h1{font-size:17px;font-weight:700;margin:0;}
+.tt-close{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.35);color:#fff;padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;}
+.tt-close:hover{background:rgba(255,255,255,.25);}
+#tt-nav{display:flex;gap:2px;overflow-x:auto;}
+.tt-tab{padding:6px 14px;border-radius:4px;font-size:14px;font-weight:600;cursor:pointer;color:rgba(255,255,255,.75);background:transparent;border:none;white-space:nowrap;}
+.tt-tab:hover{color:#fff;background:rgba(255,255,255,.15);}
+.tt-tab.active{color:#fff;background:rgba(255,255,255,.25);}
+#tt-body{flex:1;overflow:auto;padding:20px;}
+.tt-panel{display:none;}
+.tt-panel.active{display:block;}
+
+/* Timer tab */
+.tt-card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+.tt-timer-display{font-size:52px;font-weight:700;color:#8B1A1A;text-align:center;margin:10px 0;font-variant-numeric:tabular-nums;letter-spacing:.04em;}
+.tt-timer-state{text-align:center;color:#6b7280;margin-bottom:16px;font-size:14px;}
+.tt-btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;}
+.tt-btn{padding:9px 18px;border-radius:8px;border:1px solid #e5e7eb;background:#fff;font:inherit;font-size:14px;cursor:pointer;font-weight:600;}
+.tt-btn.primary{background:#8B1A1A;border-color:#8B1A1A;color:#fff;}
+.tt-btn.danger{border-color:#fecaca;color:#b91c1c;}
+.tt-btn:disabled{opacity:.4;cursor:not-allowed;}
+
+/* Stats grid */
+.tt-stats-grid{display:grid;grid-template-columns:1fr 300px;gap:24px;align-items:start;}
+@media(max-width:900px){.tt-stats-grid{grid-template-columns:1fr;}}
+.tt-stats-sub{font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin-bottom:12px;font-weight:600;}
+/* Bar chart: fixed 300px tall, scrolls horizontally if bars too many */
+.tt-bar-chart{position:relative;height:300px;border-bottom:2px solid #e5e7eb;display:flex;align-items:flex-end;padding:40px 0 30px;overflow-x:auto;overflow-y:visible;}
+/* Each bar column: min 28px wide, flexible up to full space */
+.tt-bar-outer{display:flex;flex-direction:column;justify-content:flex-end;align-items:center;flex:1 1 0;min-width:28px;height:230px;position:relative;}
+.tt-bar{width:65%;background:#8B1A1A;border-radius:3px 3px 0 0;opacity:.85;cursor:pointer;transition:opacity .15s;}
+.tt-bar:hover,.tt-bar.today{opacity:1;}
+.tt-bar.today{background:#111827;}
+/* Label above bar */
+.tt-bar-val{position:absolute;top:-26px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;color:#374151;white-space:nowrap;line-height:1;}
+/* Day number below baseline */
+.tt-bar-day{position:absolute;bottom:-20px;left:50%;transform:translateX(-50%);font-size:9px;color:#9ca3af;white-space:nowrap;line-height:1;}
+.tt-bar-day.today-lbl{color:#111827;font-weight:700;}
+.tt-stats-total{font-size:15px;color:#6b7280;margin-top:8px;}
+.tt-stats-total b{color:#111827;}
+.tt-hbar-row{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px;}
+.tt-hbar-label{width:160px;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#374151;}
+.tt-hbar-track{flex:1;background:#fdf2f2;border-radius:6px;height:16px;overflow:hidden;}
+.tt-hbar-fill{height:100%;background:#8B1A1A;border-radius:6px;}
+.tt-hbar-value{width:60px;text-align:right;flex-shrink:0;color:#374151;font-weight:600;}
+
+/* ── Timer card: mockup layout ── */
+.tt-timer-card{display:grid;grid-template-columns:220px minmax(0,1fr) 190px;gap:0;background:#fff;border:1px solid #e5e7eb;border-radius:12px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+.tt-timer-left{background:#8B1A1A;color:#fff;padding:20px 22px;display:flex;flex-direction:column;justify-content:center;border-radius:12px 0 0 12px;}
+.tt-timer-left-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;opacity:.75;margin-bottom:6px;}
+.tt-timer-clock{font-size:clamp(22px,3.5vw,38px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:0;line-height:1;color:#fff;margin-bottom:6px;white-space:nowrap;}
+.tt-timer-running-client{font-size:15px;font-weight:700;color:#fff;line-height:1.3;margin-bottom:2px;}
+.tt-timer-started{font-size:12px;opacity:.7;color:#fff;}
+.tt-timer-middle{padding:20px 24px;display:flex;flex-direction:column;justify-content:space-between;gap:14px;border-right:1px solid #f3f4f6;border-left:1px solid #f3f4f6;min-width:0;overflow:hidden;}
+.tt-timer-right{padding:20px 20px;display:flex;flex-direction:column;gap:10px;justify-content:center;border-radius:0 12px 12px 0;}
+/* Quick phrases inline chips */
+.tt-phrases-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;}
+.tt-phrase-inline-chip{padding:4px 12px;border-radius:999px;border:1px solid #e5e7eb;background:#f9fafb;font-size:13px;cursor:pointer;color:#374151;font-family:inherit;}
+.tt-phrase-inline-chip:hover{background:#fdf2f2;border-color:#8B1A1A;color:#8B1A1A;}
+.tt-phrase-add-chip{padding:4px 12px;border-radius:999px;border:1px dashed #8B1A1A;background:transparent;font-size:13px;cursor:pointer;color:#8B1A1A;font-family:inherit;}
+.tt-phrase-add-chip:hover{background:#fdf2f2;}
+/* Stop/Save and Discard buttons matching mockup */
+.tt-btn-stop{width:100%;padding:14px;background:#8B1A1A;color:#fff;border:2px solid #8B1A1A;border-radius:8px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;}
+.tt-btn-stop:hover{background:#6d1515;}
+.tt-btn-discard{width:100%;padding:12px;background:#fff;color:#b91c1c;border:2px solid #fca5a5;border-radius:8px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;}
+.tt-btn-discard:hover{background:#fee2e2;}
+@media(max-width:900px){
+  .tt-timer-card{grid-template-columns:1fr;}
+  .tt-timer-left{flex-direction:row;align-items:center;gap:24px;padding:16px 20px;}
+  .tt-timer-right{flex-direction:row;padding:16px 20px;}
+  .tt-timer-right .tt-btn-stop,.tt-timer-right .tt-btn-discard{width:auto;flex:1;}
+}
+
+
+.tt-combo{position:relative;}
+.tt-combo-panel{display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;max-height:230px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.12);z-index:100;}
+.tt-combo-panel.open{display:block;}
+.tt-combo-item{padding:9px 11px;cursor:pointer;font-size:13px;}
+.tt-combo-item:hover,.tt-combo-item.hi{background:#fdf2f2;color:#8B1A1A;}
+.tt-combo-empty{padding:9px 11px;color:#6b7280;font-size:13px;}
+.tt-combo-search{padding:8px;border-bottom:1px solid #e5e7eb;}
+.tt-combo-search input{width:100%;padding:7px;border:1px solid #d1d5db;border-radius:6px;font:inherit;}
+
+/* Multi-select combo (reports) */
+.tt-multicombo-toolbar{display:flex;gap:6px;padding:8px;border-bottom:1px solid #e5e7eb;}
+.tt-checkrow{display:flex;align-items:center;gap:8px;padding:7px 11px;cursor:pointer;font-size:13px;}
+.tt-checkrow:hover{background:#fdf2f2;}
+.tt-checkrow input{width:auto;}
+
+/* Pill toggle (billable) */
+.tt-pill-toggle{display:inline-flex;border-radius:999px;overflow:hidden;border:1px solid #e5e7eb;font-size:13px;user-select:none;}
+.tt-pill-toggle input{display:none;}
+.tt-pill-toggle label{padding:5px 14px;cursor:pointer;background:#fff;color:#6b7280;transition:background .12s,color .12s;}
+.tt-pill-toggle input:checked + label{background:#8B1A1A;color:#fff;font-weight:700;}
+.tt-pill-toggle label:first-of-type{border-right:1px solid #e5e7eb;}
+.tt-pill-wrap{display:flex;align-items:center;gap:8px;margin-top:10px;}
+.tt-pill-wrap .tt-pill-label{font-size:12px;color:#6b7280;margin:0;}
+
+/* Form helpers */
+.tt-label{display:block;font-size:12px;color:#6b7280;margin-bottom:4px;font-weight:600;}
+.tt-input{width:100%;padding:9px;border:1px solid #d1d5db;border-radius:8px;background:#fff;font:inherit;font-size:15px;}
+.tt-input:focus{outline:none;border-color:#8B1A1A;}
+.tt-textarea{width:100%;padding:9px;border:1px solid #d1d5db;border-radius:8px;background:#fff;font:inherit;font-size:15px;min-height:70px;}
+.tt-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.tt-grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;}
+@media(max-width:600px){.tt-grid4{grid-template-columns:1fr 1fr;}.tt-grid2{grid-template-columns:1fr;}}
+
+/* Table */
+.tt-table-wrap{overflow-x:auto;}
+.tt-table{width:100%;border-collapse:collapse;background:#fff;font-size:13px;}
+.tt-table th,.tt-table td{border-bottom:1px solid #e5e7eb;padding:8px 10px;text-align:left;vertical-align:top;}
+.tt-table th{background:#f9fafb;color:#374151;font-weight:700;white-space:nowrap;}
+.tt-table tr:hover td{background:#fafafa;}
+.tt-table .right{text-align:right;}
+.tt-table .muted{color:#9ca3af;}
+
+/* Entries filter bar */
+.tt-filter-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:14px;}
+.tt-filter-bar .tt-label{margin-bottom:3px;}
+
+/* Reports summary */
+.tt-summary-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;}
+@media(max-width:600px){.tt-summary-grid{grid-template-columns:1fr;}}
+.tt-kpi{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:14px;}
+.tt-kpi .kpi-label{font-size:12px;color:#6b7280;margin-bottom:4px;}
+.tt-kpi .kpi-val{font-size:24px;font-weight:700;color:#111827;}
+
+/* Daily matrix */
+.tt-matrix-wrap{overflow:auto;}
+.tt-matrix{font-size:12px;border-collapse:collapse;white-space:nowrap;}
+.tt-matrix th,.tt-matrix td{border:1px solid #e5e7eb;padding:5px 8px;}
+.tt-matrix th{background:#f9fafb;font-weight:700;}
+.tt-matrix td.zero{color:#d1d5db;}
+.tt-matrix td.total,.tt-matrix th.total{font-weight:700;background:#f9fafb;}
+
+/* Admin / Manage */
+.tt-admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:700px){.tt-admin-grid{grid-template-columns:1fr;}}
+.tt-manage-item{display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #e5e7eb;font-size:14px;gap:8px;}
+.tt-manage-item:last-child{border-bottom:none;}
+.tt-manage-name{font-weight:600;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;}
+.tt-manage-meta{font-size:12px;color:#6b7280;}
+.tt-badge-active{background:#dcfce7;color:#166534;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;}
+.tt-badge-inactive{background:#fee2e2;color:#991b1b;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:700;}
+
+/* Toast / status */
+.tt-status{font-size:13px;color:#6b7280;text-align:center;padding:6px 0;}
+.tt-err{color:#b91c1c;font-size:13px;padding:8px 12px;background:#fee2e2;border-radius:8px;margin-bottom:10px;}
+
+/* Stats user-picker (admin) */
+.tt-stats-user-row{display:flex;align-items:center;gap:10px;margin-bottom:12px;}
+.tt-stats-user-row label{font-size:12px;color:#6b7280;white-space:nowrap;font-weight:600;}
+.tt-stats-user-row select{max-width:200px;padding:6px 9px;border:1px solid #d1d5db;border-radius:6px;font:inherit;font-size:14px;}
+
+/* Section title */
+.tt-section-title{font-size:16px;font-weight:700;margin:18px 0 10px;color:#111827;}
+.tt-h2{font-size:20px;font-weight:700;margin:0 0 16px;}
+
+/* Print report */
+@media print{
+  #tt-header,#tt-nav,.tt-btn,.tt-btns,.tt-filter-bar,.no-print{display:none!important;}
+  #tt-body{padding:0;}
+  .tt-card{border:0;box-shadow:none;padding:0;}
+}
+
+body.mobile #tt-tab-admin{display:none!important;}
+body.mobile button[onclick="ttShowTab('reports',this)"]{display:none!important;}
+
+</style>
+</head><body>
+<div id="tt-overlay">
+  <!-- Header -->
+  <div id="tt-header">
+    <div style="display:flex;align-items:center;gap:14px;">
+      <h1>⏱ TutinTime</h1>
+      <nav id="tt-nav">
+        <button class="tt-tab active" onclick="ttShowTab('timer',this)">Timer</button>
+        <button class="tt-tab" onclick="ttShowTab('entries',this)">Entries</button>
+        <button class="tt-tab" onclick="ttShowTab('reports',this)">Reports</button>
+        <button class="tt-tab" id="tt-tab-admin" onclick="ttShowTab('admin',this)" style="display:none;">Admin / Manage</button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Body -->
+  <div id="tt-body">
+
+    <!-- ── TIMER TAB ── -->
+    <div class="tt-panel active" id="tt-panel-timer">
+      <div style="width:96%;max-width:2400px;margin:0 auto;padding:0 0 32px;">
+
+        <!-- ── Timer card: 3-column mockup layout ── -->
+        <div class="tt-timer-card">
+
+          <!-- LEFT: Clock + running info (dark red) -->
+          <div class="tt-timer-left">
+            <div class="tt-timer-left-label" id="tt-left-label">No timer running</div>
+            <div class="tt-timer-clock" id="tt-display">00:00:00</div>
+            <div class="tt-timer-running-client" id="tt-left-client"></div>
+            <div class="tt-timer-started" id="tt-left-started"></div>
+            <!-- Hidden state element for compatibility -->
+            <div id="tt-state" style="display:none;"></div>
+          </div>
+
+          <!-- MIDDLE: Client, Description, Billable, Quick phrases -->
+          <div class="tt-timer-middle">
+            <!-- Client -->
+            <div>
+              <label class="tt-label">Client</label>
+              <div class="tt-combo" id="tt-client-combo">
+                <input id="tt-client-input" class="tt-input" style="font-size:14px;" autocomplete="off" placeholder="Search clients…" oninput="ttComboFilter('tt-client-combo')" onfocus="ttComboOpen('tt-client-combo')" onblur="setTimeout(()=>ttComboClose('tt-client-combo'),150)">
+                <div class="tt-combo-panel" id="tt-client-combo-panel"></div>
+              </div>
+            </div>
+            <!-- Description -->
+            <div>
+              <label class="tt-label">Description</label>
+              <input id="tt-desc-input" class="tt-input" style="font-size:14px;" placeholder="What are you working on?" oninput="ttUpdateTimerMeta()">
+            </div>
+            <!-- Billable + Quick phrases row -->
+            <div style="display:flex;align-items:flex-start;gap:20px;flex-wrap:wrap;">
+              <div>
+                <div class="tt-label" style="margin-bottom:6px;">Billable?</div>
+                <div class="tt-pill-toggle">
+                  <input type="radio" name="tt-billable-timer" id="tt-bill-yes" value="Yes">
+                  <label for="tt-bill-yes" onclick="ttUpdateTimerMeta()">Yes</label>
+                  <input type="radio" name="tt-billable-timer" id="tt-bill-no" value="No" checked>
+                  <label for="tt-bill-no" onclick="ttUpdateTimerMeta()">No</label>
+                </div>
+              </div>
+              <div style="flex:1;min-width:0;">
+                <div class="tt-label" style="margin-bottom:6px;">Quick phrases</div>
+                <div class="tt-phrases-wrap" id="tt-inline-phrases">
+                  <span style="font-size:13px;color:#9ca3af;">Loading phrases…</span>
+                </div>
+              </div>
+            </div>
+            <div class="tt-status" id="tt-timer-status" style="margin-top:0;font-size:13px;text-align:left;"></div>
+          </div>
+
+          <!-- RIGHT: Action buttons -->
+          <div class="tt-timer-right">
+            <!-- Start button (shown when idle) -->
+            <button id="tt-start-btn-r" class="tt-btn-stop" onclick="ttStartTimer()">▶ Start</button>
+            <!-- Hidden legacy buttons for JS compatibility -->
+            <button id="tt-start-btn" onclick="ttStartTimer()" style="display:none;"></button>
+            <button id="tt-stop-btn" onclick="ttStopTimer()" style="display:none;"></button>
+            <button id="tt-discard-btn" onclick="ttDiscardTimer()" style="display:none;"></button>
+            <!-- Stop & Discard (shown when running) -->
+            <button id="tt-stop-btn-r" class="tt-btn-stop" onclick="ttStopTimer()" style="display:none;">⏹ Stop &amp; Save</button>
+            <button id="tt-discard-btn-r" class="tt-btn-discard" onclick="ttDiscardTimer()" style="display:none;">✕ Discard</button>
+          </div>
+
+        </div>
+
+        <!-- ── Monthly dashboard ── -->
+        <div class="tt-card" style="padding:24px 28px;">
+          <!-- Header: month nav + title + viewing filter -->
+          <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap;">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button onclick="ttShiftMonth(-1)" style="width:32px;height:32px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;">‹</button>
+              <button onclick="ttShiftMonth(1)" style="width:32px;height:32px;border:1px solid #e5e7eb;border-radius:6px;background:#fff;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;">›</button>
+            </div>
+            <div id="tt-month-label" style="font-size:22px;font-weight:800;color:#111827;flex:1;"></div>
+            <div id="tt-stats-user-row" class="tt-stats-user-row" style="display:none;margin:0;">
+              <label style="font-size:13px;color:#6b7280;font-weight:600;">Viewing:</label>
+              <select id="tt-stats-user-select" onchange="ttLoadStatsByUser()" style="margin-left:8px;">
+                <option value="">— Select user —</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="tt-stats-grid">
+            <!-- LEFT: Daily bar chart -->
+            <div>
+              <div class="tt-stats-sub" id="tt-daily-hours-label">Daily hours (my entries)</div>
+              <div class="tt-bar-chart" id="tt-daily-bars"></div>
+              <div class="tt-stats-total" id="tt-month-total" style="margin-top:28px;font-size:16px;font-weight:700;color:#8B1A1A;"></div>
+            </div>
+            <!-- RIGHT: Top clients -->
+            <div>
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+                <span style="font-size:20px;">👥</span>
+                <span class="tt-stats-sub" id="tt-clients-scope-label" style="margin-bottom:0;">Top clients</span>
+              </div>
+              <div id="tt-top-clients"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div><!-- /timer panel -->
+
+    <!-- ── ENTRIES TAB ── -->
+    <div class="tt-panel" id="tt-panel-entries">
+      <div class="tt-h2">Time Entries</div>
+
+      <!-- Filter bar -->
+      <div class="tt-filter-bar">
+        <div id="tt-entries-user-wrap" style="display:none;">
+          <label class="tt-label">User</label>
+          <select id="tt-entries-user-filter" class="tt-input" style="min-width:140px;" onchange="ttRenderEntries()">
+            <option value="">All users</option>
+          </select>
+        </div>
+        <div>
+          <label class="tt-label">Client</label>
+          <select id="tt-entries-client-filter" class="tt-input" style="min-width:160px;" onchange="ttRenderEntries()">
+            <option value="">All clients</option>
+          </select>
+        </div>
+        <div>
+          <label class="tt-label">From</label>
+          <input type="date" id="tt-entries-from" class="tt-input" style="min-width:130px;" onchange="ttRenderEntries()">
+        </div>
+        <div>
+          <label class="tt-label">To</label>
+          <input type="date" id="tt-entries-to" class="tt-input" style="min-width:130px;" onchange="ttRenderEntries()">
+        </div>
+        <div>
+          <label class="tt-label">Billable</label>
+          <select id="tt-entries-bill-filter" class="tt-input" onchange="ttRenderEntries()">
+            <option value="">All</option>
+            <option value="Yes">Yes</option>
+            <option value="No">No</option>
+          </select>
+        </div>
+        <button class="tt-btn" onclick="ttClearEntryFilters()">Clear</button>
+      </div>
+
+      <!-- Manual entry form (staff: today only; admin: any date/user) -->
+      <div class="tt-card" style="margin-bottom:14px;">
+        <div class="tt-section-title" style="margin-top:0;">Add Entry</div>
+        <div class="tt-grid2" style="margin-bottom:10px;">
+          <div>
+            <label class="tt-label">Client</label>
+            <div class="tt-combo" id="tt-me-client-combo">
+              <input id="tt-me-client-input" class="tt-input" autocomplete="off" placeholder="Search clients…" oninput="ttComboFilter('tt-me-client-combo')" onfocus="ttComboOpen('tt-me-client-combo')" onblur="setTimeout(()=>ttComboClose('tt-me-client-combo'),150)">
+              <div class="tt-combo-panel" id="tt-me-client-combo-panel"></div>
+            </div>
+          </div>
+          <div id="tt-me-user-wrap" style="display:none;">
+            <label class="tt-label">User</label>
+            <select id="tt-me-user-select" class="tt-input">
+              <option value="">— Select user —</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label class="tt-label">Description</label>
+          <textarea id="tt-me-desc" class="tt-textarea" placeholder="Description of work"></textarea>
+          <button onclick="ttTogglePhrasePanel('tt-me-desc')" style="margin-top:4px;background:#f0f0f0;border:1px solid #ddd;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;">⚡ Phrases</button>
+        </div>
+        <div class="tt-grid4" style="margin-bottom:10px;">
+          <div>
+            <label class="tt-label">Date</label>
+            <input type="date" id="tt-me-date" class="tt-input">
+          </div>
+          <div>
+            <label class="tt-label">Start</label>
+            <input type="time" id="tt-me-start" class="tt-input">
+          </div>
+          <div>
+            <label class="tt-label">End</label>
+            <input type="time" id="tt-me-end" class="tt-input">
+          </div>
+          <div>
+            <div class="tt-pill-wrap" style="margin-top:26px;">
+              <span class="tt-pill-label">Billable?</span>
+              <div class="tt-pill-toggle">
+                <input type="radio" name="tt-me-bill" id="tt-me-bill-yes" value="Yes">
+                <label for="tt-me-bill-yes">Yes</label>
+                <input type="radio" name="tt-me-bill" id="tt-me-bill-no" value="No" checked>
+                <label for="tt-me-bill-no">No</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tt-btns" style="justify-content:flex-start;">
+          <button class="tt-btn primary" onclick="ttSaveManualEntry()">Save Entry</button>
+        </div>
+        <div class="tt-status" id="tt-me-status"></div>
+      </div>
+
+      <!-- Entries table -->
+      <div class="tt-card">
+        <div class="tt-table-wrap">
+          <table class="tt-table" id="tt-entries-table">
+            <thead><tr>
+              <th>Date</th>
+              <th id="tt-col-user" style="display:none;">User</th>
+              <th>Client</th>
+              <th>Description</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>Duration</th>
+              <th class="right">Hours</th>
+              <th>Billable</th>
+              <th class="no-print"></th>
+            </tr></thead>
+            <tbody id="tt-entries-body"></tbody>
+          </table>
+        </div>
+        <div class="tt-status" id="tt-entries-status">Loading…</div>
+      </div>
+
+      <!-- Edit entry modal (inline) -->
+      <div id="tt-edit-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9999;align-items:center;justify-content:center;">
+        <div style="background:#fff;border-radius:14px;padding:26px 28px;width:480px;max-width:95vw;box-shadow:0 8px 32px rgba(0,0,0,.18);">
+          <div style="font-size:18px;font-weight:700;margin-bottom:18px;">Edit Entry</div>
+          <input type="hidden" id="tt-edit-id">
+          <div class="tt-grid2" style="margin-bottom:10px;">
+            <div>
+              <label class="tt-label">Client</label>
+              <div class="tt-combo" id="tt-edit-client-combo">
+                <input id="tt-edit-client-input" class="tt-input" autocomplete="off" oninput="ttComboFilter('tt-edit-client-combo')" onfocus="ttComboOpen('tt-edit-client-combo')" onblur="setTimeout(()=>ttComboClose('tt-edit-client-combo'),150)">
+                <div class="tt-combo-panel" id="tt-edit-client-combo-panel"></div>
+              </div>
+            </div>
+            <div>
+              <label class="tt-label">Date</label>
+              <input type="date" id="tt-edit-date" class="tt-input">
+            </div>
+          </div>
+          <div style="margin-bottom:10px;">
+            <label class="tt-label">Description</label>
+            <textarea id="tt-edit-desc" class="tt-textarea"></textarea>
+            <button onclick="ttTogglePhrasePanel('tt-edit-desc')" style="margin-top:4px;background:#f0f0f0;border:1px solid #ddd;border-radius:6px;padding:5px 10px;font-size:12px;cursor:pointer;">⚡ Phrases</button>
+          </div>
+          <div class="tt-grid2" style="margin-bottom:10px;">
+            <div>
+              <label class="tt-label">Start</label>
+              <input type="time" id="tt-edit-start" class="tt-input">
+            </div>
+            <div>
+              <label class="tt-label">End</label>
+              <input type="time" id="tt-edit-end" class="tt-input">
+            </div>
+          </div>
+          <div class="tt-pill-wrap" style="margin-bottom:16px;">
+            <span class="tt-pill-label">Billable?</span>
+            <div class="tt-pill-toggle">
+              <input type="radio" name="tt-edit-bill" id="tt-edit-bill-yes" value="Yes">
+              <label for="tt-edit-bill-yes">Yes</label>
+              <input type="radio" name="tt-edit-bill" id="tt-edit-bill-no" value="No" checked>
+              <label for="tt-edit-bill-no">No</label>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button class="tt-btn danger" onclick="ttDeleteEntry()">Delete</button>
+            <button class="tt-btn" onclick="ttCloseEdit()">Cancel</button>
+            <button class="tt-btn primary" onclick="ttSaveEdit()">Save</button>
+          </div>
+          <div class="tt-status" id="tt-edit-status"></div>
+        </div>
+      </div>
+
+    </div><!-- /entries panel -->
+
+    <!-- ── REPORTS TAB ── -->
+    <div class="tt-panel" id="tt-panel-reports">
+      <div class="tt-h2">Reports</div>
+
+      <!-- Filters -->
+      <div class="tt-card" style="margin-bottom:14px;">
+        <div class="tt-filter-bar">
+          <div id="tt-rpt-user-wrap" style="display:none;">
+            <label class="tt-label">User</label>
+            <select id="tt-rpt-user" class="tt-input" style="min-width:140px;">
+              <option value="">All users</option>
+            </select>
+          </div>
+          <div style="flex:1;min-width:200px;">
+            <label class="tt-label">Clients</label>
+            <div class="tt-combo" id="tt-rpt-client-combo">
+              <input id="tt-rpt-client-input" class="tt-input" autocomplete="off" placeholder="All clients" oninput="ttRptTyping()" onfocus="ttComboOpen('tt-rpt-client-combo')" onblur="setTimeout(()=>ttComboClose('tt-rpt-client-combo'),150)">
+              <div class="tt-combo-panel" id="tt-rpt-client-combo-panel"></div>
+            </div>
+          </div>
+          <div>
+            <label class="tt-label">From</label>
+            <input type="date" id="tt-rpt-from" class="tt-input" style="min-width:130px;">
+          </div>
+          <div>
+            <label class="tt-label">To</label>
+            <input type="date" id="tt-rpt-to" class="tt-input" style="min-width:130px;">
+          </div>
+          <div>
+            <label class="tt-label">Billable</label>
+            <select id="tt-rpt-bill" class="tt-input">
+              <option value="">All</option>
+              <option value="Yes">Yes</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+          <button class="tt-btn primary" onclick="ttRunReport()">Run Report</button>
+          <button class="tt-btn" onclick="window.print()" class="no-print">Print</button>
+        </div>
+        <div id="tt-rpt-selected-clients" style="font-size:12px;color:#6b7280;margin-top:4px;"></div>
+      </div>
+
+      <!-- Summary KPIs -->
+      <div class="tt-summary-grid" id="tt-rpt-kpis" style="display:none;">
+        <div class="tt-kpi"><div class="kpi-label">Total Hours</div><div class="kpi-val" id="tt-rpt-total">0</div></div>
+        <div class="tt-kpi"><div class="kpi-label">Billable Hours</div><div class="kpi-val" id="tt-rpt-billable">0</div></div>
+        <div class="tt-kpi"><div class="kpi-label">Non-Billable Hours</div><div class="kpi-val" id="tt-rpt-nonbill">0</div></div>
+      </div>
+
+      <!-- Report table -->
+      <div class="tt-card" id="tt-rpt-table-card" style="display:none;">
+        <div class="tt-table-wrap">
+          <table class="tt-table" id="tt-rpt-table">
+            <thead><tr>
+              <th>Date</th>
+              <th id="tt-rpt-col-user" style="display:none;">User</th>
+              <th>Client</th>
+              <th>Description</th>
+              <th>Start</th>
+              <th>End</th>
+              <th>Duration</th>
+              <th class="right">Hours</th>
+              <th>Billable</th>
+            </tr></thead>
+            <tbody id="tt-rpt-body"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Daily Matrix (admin only) -->
+      <div id="tt-matrix-section" style="display:none;">
+        <div class="tt-section-title">Daily Matrix</div>
+        <div class="tt-filter-bar">
+          <div>
+            <label class="tt-label">From</label>
+            <input type="date" id="tt-mx-from" class="tt-input" style="min-width:130px;">
+          </div>
+          <div>
+            <label class="tt-label">To</label>
+            <input type="date" id="tt-mx-to" class="tt-input" style="min-width:130px;">
+          </div>
+          <button class="tt-btn primary" onclick="ttRunMatrix()">Run Matrix</button>
+        </div>
+        <div class="tt-card">
+          <div class="tt-matrix-wrap" id="tt-matrix-wrap">
+            <div class="tt-status">Run the matrix above to see daily hours by user.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tt-status" id="tt-rpt-status"></div>
+    </div><!-- /reports panel -->
+
+    <!-- ── ADMIN / MANAGE TAB ── -->
+    <div class="tt-panel" id="tt-panel-admin">
+      <div class="tt-h2">Admin / Manage</div>
+      <div class="tt-admin-grid">
+
+        <!-- Clients -->
+        <div class="tt-card">
+          <div class="tt-section-title" style="margin-top:0;">Clients</div>
+          <div style="display:flex;gap:8px;margin-bottom:14px;">
+            <input id="tt-new-client-name" class="tt-input" placeholder="New client name" style="flex:1;">
+            <button class="tt-btn primary" onclick="ttAddClient()">Add</button>
+          </div>
+          <div class="tt-status" id="tt-client-mgmt-status"></div>
+          <div id="tt-clients-manage-list"></div>
+        </div>
+
+        <!-- Users -->
+        <div class="tt-card">
+          <div class="tt-section-title" style="margin-top:0;">Users</div>
+          <div style="margin-bottom:10px;">
+            <div class="tt-grid2" style="gap:8px;margin-bottom:8px;">
+              <div>
+                <label class="tt-label">Name</label>
+                <input id="tt-new-user-name" class="tt-input" placeholder="Full name">
+              </div>
+              <div>
+                <label class="tt-label">Email</label>
+                <input id="tt-new-user-email" class="tt-input" type="email" placeholder="email@address.com">
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <select id="tt-new-user-role" class="tt-input" style="max-width:130px;">
+                <option value="Staff">Staff</option>
+                <option value="Admin">Admin</option>
+              </select>
+              <button class="tt-btn primary" onclick="ttAddUser()">Add User</button>
+            </div>
+          </div>
+          <div class="tt-status" id="tt-user-mgmt-status"></div>
+          <div id="tt-users-manage-list"></div>
+        </div>
+
+      </div>
+    </div><!-- /admin panel -->
+
+  </div><!-- /tt-body -->
+</div><!-- /tt-overlay -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-data.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+//  TUTINTIME — SharePoint-backed time tracking
+// ═══════════════════════════════════════════════════════════════════════
+
+// SP List names
+const L_TT_USERS     = 'Tutin_Users';
+const L_TT_TIMERS    = 'Tutin_Running_Timers';
+const L_TT_ENTRIES   = 'Tutin_Time_Entries';
+const L_TT_PHRASES   = 'Tutin_User_Phrases';
+const L_TT_ANOMALIES = 'Tutin_Anomalies';
+
+// State
+let DB={clients:[]};
+let _ttUser = null;        // { name, role, email }
+let _ttClients = [];       // sorted client names (from Tutin_Client_Register, existing list)
+let _ttAllUsers = [];      // names of all active users (admin only)
+let _ttEntries = [];       // cached entries (all for admin, own for staff)
+let _ttTimerInterval    = null;
+let _ttPillInterval     = null;   // updates the pill button clock
+let _ttCutoffInterval   = null;   // checks for 18:00 cutoff
+let _ttCutoffWarned     = false;  // has the 18:00 warning been shown
+let _ttSnoozeCount      = 0;      // number of snoozes used
+let _ttRunningTimer     = null;   // { id, startTime, client, description, billable }
+let _ttPhrases          = [];     // cached user phrases [ {id, phrase, useCount, sortOrder} ]
+let _ttPhrasesMap       = {};     // col map for Tutin_User_Phrases
+let _ttColMaps = {};       // { listName: colMap }
+let _ttInitDone = false;
+let _ttSelectedReportClients = []; // multi-select for report client filter
+
+// ── Column map helpers ──────────────────────────────────────────────────
+async function ttGetColMap(listName) {
+  if (_ttColMaps[listName]) return _ttColMaps[listName];
+  const siteId = await getSiteId();
+  const d = await gGet(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${listName}/columns?$top=100`);
+  const map = {};
+  (d.value || []).forEach(c => { if (c.name && c.displayName) map[c.name] = c.displayName; });
+  _ttColMaps[listName] = map;
+  return map;
+}
+
+function ttFBD(fields, colMap, displayName) {
+  const entry = Object.entries(colMap).find(([k, v]) => v === displayName);
+  const iName = entry ? entry[0] : null;
+  if (iName && fields[iName] != null) return fields[iName];
+  if (fields[displayName] != null) return fields[displayName];
+  const lc = displayName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const match = Object.keys(fields).find(k => k.toLowerCase().replace(/[^a-z0-9]/g, '') === lc);
+  if (match) return fields[match];
+  return '';
+}
+
+function ttFieldName(colMap, displayName) {
+  const entry = Object.entries(colMap).find(([k, v]) => v === displayName);
+  return entry ? entry[0] : displayName;
+}
+
+// ── Bootstrap (called after ProTax signs in) ───────────────────────────
+async function ttBootstrap() {
+  if (!_account) return;
+  try {
+    const siteId = await getSiteId();
+
+    // Get col maps for TT lists
+    const [usersMap, timersMap, entriesMap] = await Promise.all([
+      ttGetColMap(L_TT_USERS),
+      ttGetColMap(L_TT_TIMERS),
+      ttGetColMap(L_TT_ENTRIES)
+    ]);
+
+    // Find current user by email
+    const email = _account.username.toLowerCase();
+    const prefer = { headers: { 'Prefer': 'HonorNonIndexedQueriesWarningMayFailRandomly' } };
+
+    // Load all users to find current user
+    const usersRaw = await getAll(L_TT_USERS, '$select=id&$expand=fields');
+
+    let currentUser = null;
+    const allActive = [];
+    for (const item of usersRaw) {
+      const f = item.fields || {};
+      const uEmail = (ttFBD(f, usersMap, 'Email') || '').toString().trim().toLowerCase();
+      const uName  = (ttFBD(f, usersMap, 'Title') || ttFBD(f, usersMap, 'Name') || '').toString().trim();
+      const uRole  = (ttFBD(f, usersMap, 'Role') || 'Staff').toString().trim();
+      const uActiveRaw = ttFBD(f, usersMap, 'Active');
+      const uActive = (uActiveRaw === true || uActiveRaw === 'true' || String(uActiveRaw).toLowerCase() === 'yes');
+      if (!uActive) continue;
+      if (uName) allActive.push(uName);
+      if (uEmail === email) {
+        currentUser = { name: uName, role: uRole, email: uEmail };
+      }
+    }
+
+    if (!currentUser) {
+      console.warn('TutinTime: email not in Tutin_Users:', email, 'Found users:', allActive);
+      return;
+    }
+    _ttUser = currentUser;
+    _ttAllUsers = allActive.sort();
+
+    // Clients from existing ProTax DB
+    _ttClients = DB.clients.map(c => c.companyName).filter(Boolean).sort();
+
+    // Show buttons immediately after user confirmed
+    const btn = document.getElementById('tt-btn');
+    if (btn) btn.style.display = '';
+    const asnBtn = document.getElementById('asn-btn');
+    if (asnBtn) asnBtn.style.display = '';
+    // Show Setup button for Admin users only
+    const setupBtn = document.getElementById('setup-btn');
+    if (setupBtn && currentUser && currentUser.role === 'Admin') setupBtn.style.display = '';
+    // Render dynamic staff tabs from live user list
+    _ttInitDone = true;
+
+    // Start pill clock and cutoff watcher
+    ttStartPillTick();
+    ttStartCutoffWatch();
+
+    // Load entries, timer and phrases in background
+    ttLoadEntries(usersMap, timersMap, entriesMap, siteId).catch(e => console.warn('TT entries:', e.message));
+    ttCheckRunningTimer(timersMap, siteId).catch(e => console.warn('TT timer:', e.message));
+    ttLoadPhrases().catch(e => console.warn('TT phrases:', e.message));
+
+  } catch (e) {
+    console.warn('TutinTime bootstrap error:', e.message, e.stack);
+  }
+}
+
+async function ttLoadEntries(usersMap, timersMap, entriesMap, siteId) {
+  try {
+    siteId = siteId || await getSiteId();
+    const token = await getToken();
+    const isAdmin = _ttUser && _ttUser.role === 'Admin';
+
+    let url = `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_ENTRIES}/items?$top=999&$expand=fields`;
+    // If staff, we want to filter by UserName but UserName may not be indexed.
+    // We use the Prefer header and load all, then filter client-side for staff.
+    let items = [];
+    while (url) {
+      const r = await fetch(url, {
+        headers: {
+          Authorization: 'Bearer ' + token,
+          Accept: 'application/json',
+          Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly'
+        }
+      });
+      if (!r.ok) throw new Error(r.status + ': ' + await r.text());
+      const d = await r.json();
+      items = items.concat(d.value || []);
+      url = d['@odata.nextLink'] || null;
+    }
+
+    // Map to entry objects
+    const eMap = _ttColMaps[L_TT_ENTRIES] || {};
+    const all = items.map(item => {
+      const f = item.fields || {};
+      return {
+        id: item.id,
+        date:     (ttFBD(f, eMap, 'EntryDate')  || '').toString().substring(0,10),
+        user:     (ttFBD(f, eMap, 'UserName')   || ttFBD(f, eMap, 'Title') || '').toString().trim(),
+        client:   (ttFBD(f, eMap, 'ClientKey')  || '').toString().trim(),
+        desc:     (ttFBD(f, eMap, 'Description')|| '').toString().trim(),
+        start:    (ttFBD(f, eMap, 'StartTime')  || '').toString().trim(),
+        end:      (ttFBD(f, eMap, 'EndTime')    || '').toString().trim(),
+        duration: (ttFBD(f, eMap, 'Duration')   || '').toString().trim(),
+        hours:    parseFloat(ttFBD(f, eMap, 'Hours') || 0) || 0,
+        billable: (ttFBD(f, eMap, 'Billable')   || 'No').toString().trim() === 'Yes' ? 'Yes' : 'No'
+      };
+    });
+
+    // Sort newest first
+    all.sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
+
+    if (isAdmin) {
+      _ttEntries = all;
+    } else {
+      _ttEntries = all.filter(e => e.user === _ttUser.name);
+    }
+
+    ttRenderEntries();
+    ttRenderMonthStats();
+  } catch (e) {
+    console.warn('ttLoadEntries error:', e.message);
+  }
+}
+
+async function ttCheckRunningTimer(timersMap, siteId) {
+  try {
+    siteId = siteId || await getSiteId();
+    const token = await getToken();
+    const tMap = timersMap || _ttColMaps[L_TT_TIMERS] || {};
+    const email = _account.username.toLowerCase();
+
+    // Fetch timer for this user (filter by UserEmail with non-indexed header)
+    const r = await fetch(
+      `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_TIMERS}/items?$expand=fields&$top=999`,
+      { headers: { Authorization: 'Bearer ' + token, Accept: 'application/json', Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' } }
+    );
+    if (!r.ok) return;
+    const d = await r.json();
+    const all = (d.value || []).filter(item => {
+      const f = item.fields || {};
+      const ue = (ttFBD(f, tMap, 'UserEmail') || '').toString().trim().toLowerCase();
+      return ue === email;
+    });
+    if (all.length === 0) {
+      _ttRunningTimer = null;
+      ttUpdateTimerUI();
+      return;
+    }
+    const item = all[0];
+    const f = item.fields || {};
+    _ttRunningTimer = {
+      id:          item.id,
+      startTime:   new Date(ttFBD(f, tMap, 'StartTime') || ''),
+      client:      (ttFBD(f, tMap, 'ClientKey') || '').toString().trim(),
+      description: (ttFBD(f, tMap, 'Description') || '').toString().trim(),
+      billable:    (ttFBD(f, tMap, 'Billable') || 'No') === 'Yes' ? 'Yes' : 'No'
+    };
+    ttUpdateTimerUI();
+    ttStartTick();
+    // Next-day detection — if timer started on a previous day, auto-stop and flag
+    await ttCheckNextDay(_ttRunningTimer);
+  } catch (e) {
+    console.warn('ttCheckRunningTimer:', e.message);
+  }
+}
+
+// ── Overlay open/close ──────────────────────────────────────────────────
+async function openTT() {
+  document.getElementById('tt-overlay').classList.add('open');
+  // Lazy-init if first open
+  if (!_ttInitDone) {
+    await ttBootstrap();
+  }
+  // Populate combos
+  ttPopulateCombos();
+  // Admin-only elements
+  const isAdmin = _ttUser && _ttUser.role === 'Admin';
+  const adminTab = document.getElementById('tt-tab-admin');
+  if (adminTab) adminTab.style.display = isAdmin ? '' : 'none';
+  const statsUserRow = document.getElementById('tt-stats-user-row');
+  if (statsUserRow) statsUserRow.style.display = isAdmin ? '' : 'none';
+  if (isAdmin && _ttAllUsers.length) {
+    const sel = document.getElementById('tt-stats-user-select');
+    sel.innerHTML = '<option value="">All users</option>' + _ttAllUsers.map(n => `<option value="${n}">${n}</option>`).join('');
+    // Entries user filter
+    const ef = document.getElementById('tt-entries-user-filter');
+    ef.innerHTML = '<option value="">All users</option>' + _ttAllUsers.map(n => `<option value="${n}">${n}</option>`).join('');
+    document.getElementById('tt-entries-user-wrap').style.display = '';
+    document.getElementById('tt-col-user').style.display = '';
+    document.getElementById('tt-me-user-wrap').style.display = '';
+    const meUS = document.getElementById('tt-me-user-select');
+    meUS.innerHTML = '<option value="">— My entry —</option>' + _ttAllUsers.map(n => `<option value="${n}">${n}</option>`).join('');
+    // Reports
+    document.getElementById('tt-rpt-user-wrap').style.display = '';
+    const ru = document.getElementById('tt-rpt-user');
+    ru.innerHTML = '<option value="">All users</option>' + _ttAllUsers.map(n => `<option value="${n}">${n}</option>`).join('');
+    document.getElementById('tt-rpt-col-user').style.display = '';
+    document.getElementById('tt-matrix-section').style.display = '';
+  }
+  // Prefill today's date in manual entry
+  const today = new Date().toISOString().substring(0,10);
+  const meDate = document.getElementById('tt-me-date');
+  if (meDate && !meDate.value) meDate.value = today;
+  // Render stats
+  ttRenderMonthStats();
+  // Pre-populate timer UI
+  ttUpdateTimerUI();
+}
+
+function closeTT() {
+  document.getElementById('tt-overlay').classList.remove('open');
+}
+
+function ttShowTab(name, btn) {
+  document.querySelectorAll('.tt-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tt-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tt-panel-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+  if (name === 'admin') ttLoadAdminData();
+}
+
+// ── Combo boxes ─────────────────────────────────────────────────────────
+// ── HTML escape helper ───────────────────────────────────────────────────
+function ttEsc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+// ── Combo boxes — use data-idx to avoid any quoting issues with client names ──
+// _ttComboItems maps panel-id -> filtered list currently rendered
+const _ttComboItems = {};
+
+function ttBuildItems(list) {
+  return list.map((c, i) => {
+    const safe = c.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return `<div class="tt-combo-item" data-idx="${i}">${safe}</div>`;
+  }).join('');
+}
+
+function ttPopulateCombos() {
+  // Single-select client combos
+  const ids = ['tt-client-combo', 'tt-me-client-combo', 'tt-edit-client-combo'];
+  ids.forEach(id => {
+    const panel = document.getElementById(id + '-panel');
+    if (!panel) return;
+    _ttComboItems[id + '-panel'] = [..._ttClients];
+    panel.innerHTML = _ttClients.length === 0
+      ? '<div class="tt-combo-empty">No clients</div>'
+      : ttBuildItems(_ttClients);
+    // Attach delegated listener once
+    if (!panel._ttBound) {
+      panel._ttBound = true;
+      panel.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        const el = e.target.closest('[data-idx]');
+        if (!el) return;
+        const list = _ttComboItems[panel.id] || [];
+        const val = list[parseInt(el.dataset.idx)];
+        if (val !== undefined) ttComboSelect(id, val);
+      });
+    }
+  });
+
+  // Report multi-select combo
+  ttRptRender('');
+  ttUpdateRptClientLabel();
+
+  // Entries client filter <select>
+  const ecf = document.getElementById('tt-entries-client-filter');
+  if (ecf) {
+    const cur = ecf.value;
+    ecf.innerHTML = '<option value="">All clients</option>' +
+      _ttClients.map(c => {
+        const safe = c.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        return `<option value="${safe}">${safe}</option>`;
+      }).join('');
+    ecf.value = cur;
+  }
+}
+
+// Report multi-select combo: checkbox rows, optionally filtered by typed text
+function ttRptRender(q) {
+  const rptPanel = document.getElementById('tt-rpt-client-combo-panel');
+  if (!rptPanel) return;
+  q = (q || '').toLowerCase();
+  const filtered = q ? _ttClients.filter(c => c.toLowerCase().includes(q)) : [..._ttClients];
+  _ttComboItems['tt-rpt-client-combo-panel'] = filtered;
+  const toolbarHtml = '<div class="tt-multicombo-toolbar">' +
+    '<button type="button" class="tt-btn" style="font-size:12px;padding:4px 8px;" id="tt-rpt-btn-all">All</button>' +
+    '<button type="button" class="tt-btn" style="font-size:12px;padding:4px 8px;" id="tt-rpt-btn-none">None</button>' +
+    '</div>';
+  const rowsHtml = filtered.length === 0
+    ? '<div class="tt-combo-empty">No matches</div>'
+    : filtered.map((c, i) => {
+        const safe = c.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        const checked = _ttSelectedReportClients.includes(c) ? ' checked' : '';
+        return `<div class="tt-checkrow"><label style="display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;"><input type="checkbox" data-idx="${i}"${checked}><span>${safe}</span></label></div>`;
+      }).join('');
+  rptPanel.innerHTML = toolbarHtml + rowsHtml;
+  rptPanel.classList.add('open');
+  document.getElementById('tt-rpt-btn-all').onclick = () => { _ttSelectedReportClients = [..._ttClients]; ttRptRender(ttRptQuery()); ttUpdateRptClientLabel(); };
+  document.getElementById('tt-rpt-btn-none').onclick = () => { _ttSelectedReportClients = []; ttRptRender(ttRptQuery()); ttUpdateRptClientLabel(); };
+  if (!rptPanel._ttBound) {
+    rptPanel._ttBound = true;
+    // keep focus in the input while clicking inside the panel so it doesn't close
+    rptPanel.addEventListener('mousedown', function(e) { e.preventDefault(); });
+    rptPanel.addEventListener('change', function(e) {
+      const cb = e.target.closest('input[type="checkbox"][data-idx]');
+      if (!cb) return;
+      const list = _ttComboItems['tt-rpt-client-combo-panel'] || [];
+      const name = list[parseInt(cb.dataset.idx)];
+      if (name === undefined) return;
+      const idx = _ttSelectedReportClients.indexOf(name);
+      if (cb.checked && idx === -1) _ttSelectedReportClients.push(name);
+      else if (!cb.checked && idx !== -1) _ttSelectedReportClients.splice(idx, 1);
+      ttUpdateRptClientLabel();
+    });
+  }
+}
+let _ttRptTyped = '';
+function ttRptQuery() { return _ttRptTyped; }
+function ttRptTyping() {
+  const inp = document.getElementById('tt-rpt-client-input');
+  _ttRptTyped = inp ? inp.value : '';
+  ttRptRender(_ttRptTyped);
+}
+
+function ttComboOpen(id) {
+  if (id === 'tt-rpt-client-combo') { _ttRptTyped = ''; ttRptRender(''); return; }
+  const panel = document.getElementById(id + '-panel');
+  if (panel) panel.classList.add('open');
+  ttComboFilter(id);
+}
+function ttComboClose(id) {
+  const p = document.getElementById(id + '-panel');
+  if (p) p.classList.remove('open');
+  if (id === 'tt-rpt-client-combo') { _ttRptTyped = ''; ttUpdateRptClientLabel(); }
+}
+function ttComboFilter(id) {
+  const inp = document.getElementById(id.replace('-combo','') + '-input');
+  const panel = document.getElementById(id + '-panel');
+  if (!inp || !panel) return;
+  const q = inp.value.toLowerCase();
+  const filtered = q ? _ttClients.filter(c => c.toLowerCase().includes(q)) : [..._ttClients];
+  _ttComboItems[panel.id] = filtered;
+  panel.innerHTML = filtered.length === 0
+    ? '<div class="tt-combo-empty">No matches</div>'
+    : ttBuildItems(filtered);
+  panel.classList.add('open');
+  // Re-bind delegated listener if needed
+  if (!panel._ttBound) {
+    panel._ttBound = true;
+    panel.addEventListener('mousedown', function(e) {
+      e.preventDefault();
+      const el = e.target.closest('[data-idx]');
+      if (!el) return;
+      const list = _ttComboItems[panel.id] || [];
+      const val = list[parseInt(el.dataset.idx)];
+      if (val !== undefined) ttComboSelect(id, val);
+    });
+  }
+}
+function ttComboSelect(id, val) {
+  const inp = document.getElementById(id.replace('-combo','') + '-input');
+  if (inp) inp.value = val;
+  ttComboClose(id);
+}
+
+// Report multi-combo helpers
+function ttComboToggle(name) {  // kept for any direct calls
+  const idx = _ttSelectedReportClients.indexOf(name);
+  if (idx === -1) _ttSelectedReportClients.push(name);
+  else _ttSelectedReportClients.splice(idx, 1);
+  ttUpdateRptClientLabel();
+}
+function ttComboSelectAll() {
+  _ttSelectedReportClients = [..._ttClients];
+  ttPopulateCombos();
+}
+function ttComboClearAll() {
+  _ttSelectedReportClients = [];
+  ttPopulateCombos();
+}
+function ttUpdateRptClientLabel() {
+  const lbl = document.getElementById('tt-rpt-selected-clients');
+  if (!lbl) return;
+  if (_ttSelectedReportClients.length === 0 || _ttSelectedReportClients.length === _ttClients.length) {
+    lbl.textContent = '';
+    const inp = document.getElementById('tt-rpt-client-input');
+    if (inp && document.activeElement !== inp) inp.value = '';
+  } else {
+    lbl.textContent = 'Selected: ' + _ttSelectedReportClients.join(', ');
+    const inp = document.getElementById('tt-rpt-client-input');
+    if (inp && document.activeElement !== inp) inp.value = `${_ttSelectedReportClients.length} client${_ttSelectedReportClients.length > 1 ? 's' : ''} selected`;
+  }
+}
+
+// ── Timer logic ─────────────────────────────────────────────────────────
+function ttUpdateTimerUI() {
+  const running = !!_ttRunningTimer;
+  const startBtn = document.getElementById('tt-start-btn');
+  const stopBtn  = document.getElementById('tt-stop-btn');
+  const discBtn  = document.getElementById('tt-discard-btn');
+  const state    = document.getElementById('tt-state');
+  if (startBtn) startBtn.style.display = running ? 'none' : '';
+  if (stopBtn)  stopBtn.style.display  = running ? '' : 'none';
+  if (discBtn)  discBtn.style.display  = running ? '' : 'none';
+  // New mockup-style right panel buttons
+  const stopBtnR  = document.getElementById('tt-stop-btn-r');
+  const discBtnR  = document.getElementById('tt-discard-btn-r');
+  const startBtnR = document.getElementById('tt-start-btn-r');
+  if (stopBtnR)  stopBtnR.style.display  = running ? '' : 'none';
+  if (discBtnR)  discBtnR.style.display  = running ? '' : 'none';
+  if (startBtnR) startBtnR.style.display = running ? 'none' : '';
+  // Left panel
+  const leftLabel    = document.getElementById('tt-left-label');
+  const leftClient   = document.getElementById('tt-left-client');
+  const leftStarted  = document.getElementById('tt-left-started');
+  if (running && _ttRunningTimer) {
+    if (state)      state.textContent = `Timer running — ${_ttRunningTimer.client || 'No client'}`;
+    if (leftLabel)  leftLabel.textContent = 'Timer running';
+    if (leftClient) leftClient.textContent = _ttRunningTimer.client || '';
+    if (leftStarted && _ttRunningTimer.startTime) {
+      leftStarted.textContent = 'Started ' + _ttRunningTimer.startTime.toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'});
+    }
+    const inp = document.getElementById('tt-client-input');
+    if (inp && _ttRunningTimer.client) inp.value = _ttRunningTimer.client;
+    const desc = document.getElementById('tt-desc-input');
+    if (desc) desc.value = _ttRunningTimer.description || '';
+    const bill = _ttRunningTimer.billable === 'Yes' ? 'tt-bill-yes' : 'tt-bill-no';
+    const billEl = document.getElementById(bill);
+    if (billEl) billEl.checked = true;
+  } else {
+    if (state)      state.textContent = 'No timer running';
+    if (leftLabel)  leftLabel.textContent = 'No timer running';
+    if (leftClient) leftClient.textContent = '';
+    if (leftStarted) leftStarted.textContent = '';
+    ttSetDisplay('00:00:00');
+  }
+}
+
+function ttStartTick() {
+  if (_ttTimerInterval) clearInterval(_ttTimerInterval);
+  _ttTimerInterval = setInterval(() => {
+    if (!_ttRunningTimer) { clearInterval(_ttTimerInterval); return; }
+    const elapsed = Math.floor((Date.now() - _ttRunningTimer.startTime.getTime()) / 1000);
+    ttSetDisplay(ttFormatDuration(elapsed));
+  }, 1000);
+}
+
+function ttSetDisplay(str) {
+  const d = document.getElementById('tt-display');
+  if (d) d.textContent = str;
+}
+
+function ttFormatDuration(secs) {
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = secs % 60;
+  return [h, m, s].map(n => String(n).padStart(2, '0')).join(':');
+}
+
+// ── Pill button live timer ────────────────────────────────────────────────
+function ttStartPillTick() {
+  if (_ttPillInterval) clearInterval(_ttPillInterval);
+  _ttPillInterval = setInterval(() => {
+    const lbl = document.getElementById('tt-pill-label');
+    if (!lbl) return;
+    if (_ttRunningTimer) {
+      const elapsed = Math.floor((Date.now() - _ttRunningTimer.startTime.getTime()) / 1000);
+      lbl.textContent = ttFormatDuration(elapsed);
+      // pulse red border to indicate running
+      const btn = document.getElementById('tt-btn');
+      if (btn) btn.style.borderColor = 'rgba(255,100,100,.8)';
+    } else {
+      lbl.textContent = 'Time';
+      const btn = document.getElementById('tt-btn');
+      if (btn) btn.style.borderColor = 'rgba(255,255,255,.35)';
+    }
+  }, 1000);
+}
+
+// ── 18:00 cutoff ─────────────────────────────────────────────────────────
+function ttStartCutoffWatch() {
+  if (_ttCutoffInterval) clearInterval(_ttCutoffInterval);
+  _ttCutoffWarned = false;
+  _ttSnoozeCount  = 0;
+  _ttCutoffInterval = setInterval(() => ttCheckCutoff(), 30000); // check every 30s
+  ttCheckCutoff(); // check immediately
+}
+
+function ttCheckCutoff() {
+  // No 18:00 auto-stop. A timer left running is closed at 00:00 of the day it was started.
+  if (!_ttRunningTimer) return;
+  const st=_ttRunningTimer.startTime;
+  const midnight=new Date(st.getFullYear(),st.getMonth(),st.getDate()+1,0,0,0);
+  if (new Date() >= midnight) ttStopAtMidnight(_ttRunningTimer);
+}
+async function ttStopAtMidnight(timer) {
+  if (!timer || timer._stopping) return;
+  timer._stopping = true;
+  try {
+    const st=timer.startTime;
+    const midnight=new Date(st.getFullYear(),st.getMonth(),st.getDate()+1,0,0,0);
+    await ttStopTimerInternal('Stopped at 00:00 - timer not stopped', midnight);
+    const status = document.getElementById('tt-timer-status');
+    if (status) status.textContent = 'Timer was left running and was stopped at 00:00. Ask an admin to correct the entry if needed.';
+  } catch(e) { timer._stopping = false; console.warn('Midnight stop error:', e.message); }
+}
+
+function ttShowCutoffWarning(cutoffMins) {
+  const cutoffStr = `${String(Math.floor(cutoffMins/60)).padStart(2,'0')}:${String(cutoffMins%60).padStart(2,'0')}`;
+  // Show toast-style warning
+  let warn = document.getElementById('tt-cutoff-warn');
+  if (!warn) {
+    warn = document.createElement('div');
+    warn.id = 'tt-cutoff-warn';
+    warn.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#840811;color:#fff;padding:16px 20px;border-radius:10px;font-size:14px;z-index:99999;box-shadow:0 4px 16px rgba(0,0,0,.3);max-width:320px;';
+    document.body.appendChild(warn);
+  }
+  warn.innerHTML = `
+    <div style="font-weight:700;margin-bottom:8px;">⏱ Timer stopping at ${cutoffStr}</div>
+    <div style="font-size:13px;margin-bottom:12px;">Your timer will stop automatically in 2 minutes. Still working?</div>
+    <div style="display:flex;gap:8px;">
+      <button onclick="ttSnooze()" style="background:#fff;color:#840811;border:none;padding:6px 14px;border-radius:6px;font-weight:700;cursor:pointer;">Still Working (+30 min)</button>
+      <button onclick="ttDismissCutoffWarn()" style="background:rgba(255,255,255,.2);color:#fff;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;">Dismiss</button>
+    </div>`;
+}
+
+function ttSnooze() {
+  if (_ttSnoozeCount >= 2) {
+    alert('Maximum snooze limit reached. Timer will stop at the next cutoff.');
+    return;
+  }
+  _ttSnoozeCount++;
+  _ttCutoffWarned = false;
+  ttDismissCutoffWarn();
+}
+
+function ttDismissCutoffWarn() {
+  const w = document.getElementById('tt-cutoff-warn');
+  if (w) w.remove();
+}
+
+async function ttAutoCutoff(reason) {
+  if (!_ttRunningTimer) return;
+  clearInterval(_ttCutoffInterval);
+  ttDismissCutoffWarn();
+  const timer = _ttRunningTimer;
+  try {
+    // Stop the timer and save the entry
+    await ttStopTimerInternal(reason);
+    // Log anomaly
+    await ttLogAnomaly(timer, reason);
+    // Show notification
+    let note = document.getElementById('tt-cutoff-note');
+    if (!note) {
+      note = document.createElement('div');
+      note.id = 'tt-cutoff-note';
+      note.style.cssText = 'position:fixed;bottom:24px;right:24px;background:#1a7f4b;color:#fff;padding:16px 20px;border-radius:10px;font-size:14px;z-index:99999;box-shadow:0 4px 16px rgba(0,0,0,.3);';
+      document.body.appendChild(note);
+    }
+    note.innerHTML = `<strong>Timer stopped automatically.</strong><br>Entry saved and flagged for admin review.`;
+    setTimeout(() => { if (note) note.remove(); }, 6000);
+  } catch(e) {
+    console.warn('Auto cutoff error:', e.message);
+  }
+}
+
+async function ttLogAnomaly(timer, reason) {
+  try {
+    const siteId = await getSiteId();
+    const now    = new Date();
+    const elapsed = Math.floor((now.getTime() - timer.startTime.getTime()) / 1000);
+    const hours   = parseFloat((elapsed / 3600).toFixed(4));
+    await gPost(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_ANOMALIES}/items`, {
+      fields: {
+        UserEmail:    _ttUser ? _ttUser.email : '',
+        UserName:     _ttUser ? _ttUser.name  : '',
+        ClientKey:    timer.client || '',
+        EntryDate:    now.toISOString().substring(0, 10),
+        HoursLogged:  hours,
+        StopReason:   reason,
+        Description:  timer.description || '',
+        TimeEntryId:  String(timer.savedEntryId || ''),
+        Reviewed:     false
+      }
+    });
+  } catch(e) {
+    console.warn('ttLogAnomaly:', e.message);
+  }
+}
+
+// ── Next-day detection ────────────────────────────────────────────────────
+async function ttCheckNextDay(timer) {
+  if (!timer) return;
+  const st=timer.startTime;
+  const midnight=new Date(st.getFullYear(),st.getMonth(),st.getDate()+1,0,0,0);
+  if (new Date() >= midnight) await ttStopAtMidnight(timer);
+}
+
+// ── Internal stop (used by auto-cutoff and next-day) ─────────────────────
+async function ttStopTimerInternal(reason, endAt) {
+  if (!_ttRunningTimer) return;
+  const timer  = _ttRunningTimer;
+  const siteId = await getSiteId();
+  const now    = endAt || new Date();
+  const elapsed = Math.floor((now.getTime() - timer.startTime.getTime()) / 1000);
+  const hours   = parseFloat((elapsed / 3600).toFixed(4));
+  const eMap    = _ttColMaps[L_TT_ENTRIES] || await ttGetColMap(L_TT_ENTRIES);
+  const fields  = {};
+  const ef      = (dn) => ttFieldName(eMap, dn);
+  fields[ef('UserName')]    = _ttUser ? _ttUser.name : '';
+  fields[ef('ClientKey')]   = timer.client || '';
+  fields[ef('EntryDate')]   = timer.startTime.toISOString().substring(0, 10);
+  fields[ef('StartTime')]   = timer.startTime.toTimeString().substring(0, 8);
+  fields[ef('EndTime')]     = now.toTimeString().substring(0, 8);
+  fields[ef('Hours')]       = hours;
+  fields[ef('Description')] = (timer.description || '') + (reason ? ` [${reason}]` : '');
+  fields[ef('Billable')]    = timer.billable || 'No';
+  const saved = await gPost(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_ENTRIES}/items`, { fields });
+  _ttRunningTimer.savedEntryId = saved && saved.id ? saved.id : '';
+  await gDelete(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_TIMERS}/items/${timer.id}`);
+  clearInterval(_ttTimerInterval);
+  _ttRunningTimer = null;
+  ttSetDisplay('00:00:00');
+  ttUpdateTimerUI();
+}
+
+// ── User phrases ──────────────────────────────────────────────────────────
+async function ttLoadPhrases() {
+  if (!_ttUser) return;
+  try {
+    const siteId = await getSiteId();
+    _ttPhrasesMap = await ttGetColMap(L_TT_PHRASES);
+    const raw = await getAll(L_TT_PHRASES, '$select=id&$expand=fields');
+    _ttPhrases = raw
+      .map(item => {
+        const f = item.fields || {};
+        return {
+          id:        item.id,
+          email:     (ttFBD(f, _ttPhrasesMap, 'UserEmail') || '').toLowerCase(),
+          phrase:    ttFBD(f, _ttPhrasesMap, 'Phrase') || '',
+          sortOrder: parseFloat(ttFBD(f, _ttPhrasesMap, 'SortOrder') || 0),
+          useCount:  parseFloat(ttFBD(f, _ttPhrasesMap, 'UseCount')  || 0)
+        };
+      })
+      .filter(p => p.email === _ttUser.email && p.phrase)
+      .sort((a, b) => b.useCount - a.useCount || a.sortOrder - b.sortOrder);
+    ttRenderInlinePhrases();
+  } catch(e) {
+    console.warn('ttLoadPhrases:', e.message);
+  }
+}
+
+function ttRenderInlinePhrases() {
+  const wrap = document.getElementById('tt-inline-phrases');
+  if (!wrap) return;
+  const chips = _ttPhrases.map(p => {
+    const safe = p.phrase.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    return `<button class="tt-phrase-inline-chip" data-id="${ttEsc(p.id)}" data-phrase="${ttEsc(p.phrase)}" onclick="ttApplyPhrase(this,'tt-desc-input')">${safe}</button>`;
+  }).join('');
+  wrap.innerHTML = chips +
+    `<button class="tt-phrase-add-chip" onclick="ttShowAddPhraseInline()">＋ Add phrase</button>`;
+}
+
+function ttShowAddPhraseInline() {
+  const wrap = document.getElementById('tt-inline-phrases');
+  if (!wrap) return;
+  wrap.innerHTML = `<div style="display:flex;gap:6px;align-items:center;width:100%;">
+    <input id="tt-new-phrase-input" type="text" placeholder="New phrase…" style="flex:1;border:1px solid #d1d5db;border-radius:6px;padding:5px 10px;font-size:13px;font-family:inherit;">
+    <button onclick="ttSaveNewPhrase('tt-desc-input')" style="background:#8B1A1A;color:#fff;border:none;padding:5px 12px;border-radius:6px;font-size:13px;cursor:pointer;font-family:inherit;">Save</button>
+    <button onclick="ttRenderInlinePhrases()" style="background:none;border:1px solid #e5e7eb;padding:5px 10px;border-radius:6px;font-size:13px;cursor:pointer;font-family:inherit;">Cancel</button>
+  </div>`;
+  const inp = document.getElementById('tt-new-phrase-input');
+  if (inp) setTimeout(()=>inp.focus(), 50);
+}
+
+function ttRenderPhrasePanel(targetInputId) {
+  document.querySelectorAll('.tt-phrase-panel').forEach(el => el.remove());
+  const input = document.getElementById(targetInputId);
+  if (!input) return;
+  const panel = document.createElement('div');
+  panel.className = 'tt-phrase-panel';
+  panel.style.cssText = 'position:fixed;background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:12px;box-shadow:0 4px 20px rgba(0,0,0,.15);z-index:99999;min-width:280px;max-width:420px;';
+  const chips = _ttPhrases.map(p => {
+    const safe = p.phrase.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    const eid = ttEsc(p.id);
+    const eph = ttEsc(p.phrase);
+    const tid = targetInputId.replace(/'/g,"\\'");
+    return '<button class="tt-phrase-chip" data-id="'+eid+'" data-phrase="'+eph+'" style="display:inline-block;margin:3px;padding:4px 10px;border-radius:999px;border:1px solid #e5e7eb;background:#f9f9f9;font-size:13px;cursor:pointer;" onclick="ttApplyPhrase(this,\''+tid+'\')">'+safe+'</button>';
+  }).join('');
+  const tid2 = targetInputId.replace(/'/g,"\\'");
+  panel.innerHTML =
+    '<div style="font-size:12px;color:#888;margin-bottom:8px;">Click to append &middot; <span style="cursor:pointer;color:#840811;" onclick="this.nextElementSibling.style.display=\'flex\'">+ Add phrase</span></div>'+
+    '<div>'+(chips||'<span style="font-size:13px;color:#aaa;">No saved phrases yet</span>')+'</div>'+
+    '<div class="tt-phrase-new" style="display:none;margin-top:10px;gap:6px;align-items:center;">'+
+      '<input id="tt-new-phrase-input" type="text" placeholder="New phrase\u2026" style="flex:1;border:1px solid #ddd;border-radius:6px;padding:6px 10px;font-size:13px;">'+
+      '<button onclick="ttSaveNewPhrase(\''+tid2+'\')" style="background:#840811;color:#fff;border:none;padding:6px 12px;border-radius:6px;font-size:13px;cursor:pointer;">Save</button>'+
+    '</div>';
+  // Position below the input using fixed coordinates
+  document.body.appendChild(panel);
+  const rect = input.getBoundingClientRect();
+  const panelW = 420;
+  let left = rect.left;
+  if (left + panelW > window.innerWidth - 12) left = window.innerWidth - panelW - 12;
+  panel.style.left = Math.max(8, left) + 'px';
+  panel.style.top = (rect.bottom + 6) + 'px';
+  // Close when clicking outside
+  setTimeout(() => {
+    document.addEventListener('click', function _pClose(e) {
+      if (!panel.contains(e.target) && e.target !== input) {
+        panel.remove();
+        document.removeEventListener('click', _pClose);
+      }
+    });
+  }, 10);
+}
+
+function ttTogglePhrasePanel(targetInputId) {
+  const existing = document.querySelector('.tt-phrase-panel');
+  if (existing) { existing.remove(); return; }
+  ttRenderPhrasePanel(targetInputId);
+}
+
+function ttApplyPhrase(btn, targetInputId) {
+  const phrase = btn.dataset.phrase;
+  const input  = document.getElementById(targetInputId);
+  if (!input) return;
+  // Only append if a timer is actively running (user is adding context)
+  // Otherwise start fresh so previous saved task doesn't bleed through
+  const cur = (_ttRunningTimer && input.value.trim()) ? input.value.trim() : '';
+  input.value = cur ? cur + ' · ' + phrase : phrase;
+  // Increment use count in background
+  ttIncrementPhraseUse(btn.dataset.id);
+  // If timer is running, update description on SP
+  if (_ttRunningTimer) {
+    _ttRunningTimer.description = input.value;
+    ttUpdateTimerDescription(input.value).catch(e => console.warn('phrase update:', e.message));
+  }
+}
+
+async function ttUpdateTimerDescription(desc) {
+  if (!_ttRunningTimer) return;
+  const siteId = await getSiteId();
+  const tMap   = _ttColMaps[L_TT_TIMERS] || {};
+  const fields = {};
+  fields[ttFieldName(tMap, 'Description')] = desc;
+  await gPatch(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_TIMERS}/items/${_ttRunningTimer.id}`, { fields });
+}
+
+async function ttSaveNewPhrase(targetInputId) {
+  const newInput = document.getElementById('tt-new-phrase-input');
+  if (!newInput) return;
+  const phrase = newInput.value.trim();
+  if (!phrase) return;
+  try {
+    const siteId = await getSiteId();
+    const fields = {
+      UserEmail: _ttUser ? _ttUser.email : '',
+      Phrase:    phrase,
+      SortOrder: _ttPhrases.length,
+      UseCount:  0
+    };
+    const saved = await gPost(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_PHRASES}/items`, { fields });
+    _ttPhrases.push({ id: saved.id, email: _ttUser.email, phrase, sortOrder: fields.SortOrder, useCount: 0 });
+    ttRenderInlinePhrases(); // re-render inline chips
+    ttRenderPhrasePanel(targetInputId); // also re-render if popup is open
+  } catch(e) {
+    alert('Could not save phrase: ' + e.message);
+  }
+}
+
+async function ttIncrementPhraseUse(itemId) {
+  try {
+    const phrase = _ttPhrases.find(p => p.id === itemId);
+    if (!phrase) return;
+    phrase.useCount++;
+    const siteId = await getSiteId();
+    await gPatch(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_PHRASES}/items/${itemId}`, {
+      fields: { UseCount: phrase.useCount }
+    });
+  } catch(e) { /* non-critical */ }
+}
+
+async function ttStartTimer() {
+  const client = document.getElementById('tt-client-input').value.trim();
+  const desc   = document.getElementById('tt-desc-input').value.trim();
+  const bill   = document.querySelector('input[name="tt-bill-yes"]:checked')
+    ? document.querySelector('input[name="tt-bill-yes"]').checked ? 'Yes' : 'No'
+    : (document.getElementById('tt-bill-yes') && document.getElementById('tt-bill-yes').checked ? 'Yes' : 'No');
+  const billable = document.getElementById('tt-bill-yes') && document.getElementById('tt-bill-yes').checked ? 'Yes' : 'No';
+
+  const status = document.getElementById('tt-timer-status');
+  if (status) status.textContent = 'Starting…';
+  try {
+    const siteId = await getSiteId();
+    const tMap = _ttColMaps[L_TT_TIMERS] || await ttGetColMap(L_TT_TIMERS);
+    const now = new Date().toISOString();
+    const fields = {};
+    fields['Title'] = _ttUser.name;
+    fields[ttFieldName(tMap, 'UserEmail') !== 'UserEmail' ? ttFieldName(tMap, 'UserEmail') : 'UserEmail'] = _account.username;
+    fields[ttFieldName(tMap, 'ClientKey') !== 'ClientKey' ? ttFieldName(tMap, 'ClientKey') : 'ClientKey'] = client;
+    fields[ttFieldName(tMap, 'Description') !== 'Description' ? ttFieldName(tMap, 'Description') : 'Description'] = desc;
+    fields[ttFieldName(tMap, 'StartTime') !== 'StartTime' ? ttFieldName(tMap, 'StartTime') : 'StartTime'] = now;
+    fields[ttFieldName(tMap, 'Billable') !== 'Billable' ? ttFieldName(tMap, 'Billable') : 'Billable'] = billable;
+
+    const item = await gPost(
+      `https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_TIMERS}/items`,
+      { fields }
+    );
+    _ttRunningTimer = { id: item.id, startTime: new Date(now), client, description: desc, billable };
+    ttUpdateTimerUI();
+    ttStartTick();
+    if (status) status.textContent = '';
+  } catch (e) {
+    if (status) status.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function ttUpdateTimerMeta() {
+  if (!_ttRunningTimer) return;
+  const desc = document.getElementById('tt-desc-input').value.trim();
+  const billable = document.getElementById('tt-bill-yes') && document.getElementById('tt-bill-yes').checked ? 'Yes' : 'No';
+  _ttRunningTimer.description = desc;
+  _ttRunningTimer.billable = billable;
+  // Debounce SP update
+  if (ttUpdateTimerMeta._t) clearTimeout(ttUpdateTimerMeta._t);
+  ttUpdateTimerMeta._t = setTimeout(async () => {
+    try {
+      const siteId = await getSiteId();
+      const tMap = _ttColMaps[L_TT_TIMERS] || {};
+      const fields = {};
+      fields[ttFieldName(tMap, 'Description') !== 'Description' ? ttFieldName(tMap, 'Description') : 'Description'] = desc;
+      fields[ttFieldName(tMap, 'Billable') !== 'Billable' ? ttFieldName(tMap, 'Billable') : 'Billable'] = billable;
+      await gPatch(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_TIMERS}/items/${_ttRunningTimer.id}`, { fields });
+    } catch (e) { /* silent */ }
+  }, 1500);
+}
+
+async function ttStopTimer() {
+  if (!_ttRunningTimer) return;
+  const status = document.getElementById('tt-timer-status');
+  if (status) status.textContent = 'Saving…';
+  try {
+    const endTime = new Date();
+    const startTime = _ttRunningTimer.startTime;
+    const secs = Math.max(0, Math.floor((endTime - startTime) / 1000));
+    const hours = Math.round((secs / 3600) * 10000) / 10000;
+    const duration = ttFormatDuration(secs);
+    const desc = document.getElementById('tt-desc-input').value.trim() || _ttRunningTimer.description;
+    const billable = document.getElementById('tt-bill-yes') && document.getElementById('tt-bill-yes').checked ? 'Yes' : _ttRunningTimer.billable;
+    const siteId = await getSiteId();
+    const eMap = _ttColMaps[L_TT_ENTRIES] || await ttGetColMap(L_TT_ENTRIES);
+
+    const fields = {};
+    fields['Title'] = _ttUser.name + ' ' + startTime.toISOString().substring(0,10);
+    fields[ttFieldName(eMap,'UserName')]    = _ttUser.name;
+    fields[ttFieldName(eMap,'ClientKey')]   = _ttRunningTimer.client;
+    fields[ttFieldName(eMap,'EntryDate')]   = startTime.toISOString().substring(0,10);
+    fields[ttFieldName(eMap,'StartTime')]   = startTime.toTimeString().substring(0,8);
+    fields[ttFieldName(eMap,'EndTime')]     = endTime.toTimeString().substring(0,8);
+    fields[ttFieldName(eMap,'Duration')]    = duration;
+    fields[ttFieldName(eMap,'Hours')]       = hours;
+    fields[ttFieldName(eMap,'Description')] = desc;
+    fields[ttFieldName(eMap,'Billable')]    = billable;
+
+    // Save entry
+    await gPost(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_ENTRIES}/items`, { fields });
+    // Delete timer
+    await gDelete(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_TIMERS}/items/${_ttRunningTimer.id}`);
+
+    clearInterval(_ttTimerInterval);
+    _ttRunningTimer = null;
+    ttSetDisplay('00:00:00');
+    ttUpdateTimerUI();
+    // Clear the input fields immediately after save
+    const descEl = document.getElementById('tt-desc-input');
+    const clientEl = document.getElementById('tt-client-input');
+    if(descEl) descEl.value = '';
+    if(clientEl) clientEl.value = '';
+    if (status) status.textContent = 'Saved ✓';
+    setTimeout(() => { if (status) status.textContent = ''; }, 3000);
+    // Reload entries
+    await ttLoadEntries(null, null, eMap, siteId);
+  } catch (e) {
+    if (status) status.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function ttDiscardTimer() {
+  if (!_ttRunningTimer) return;
+  if (!confirm('Discard this timer without saving?')) return;
+  try {
+    const siteId = await getSiteId();
+    await gDelete(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_TIMERS}/items/${_ttRunningTimer.id}`);
+    clearInterval(_ttTimerInterval);
+    _ttRunningTimer = null;
+    ttSetDisplay('00:00:00');
+    ttUpdateTimerUI();
+    document.getElementById('tt-client-input').value = '';
+    document.getElementById('tt-desc-input').value = '';
+  } catch (e) {
+    const status = document.getElementById('tt-timer-status');
+    if (status) status.textContent = 'Error: ' + e.message;
+  }
+}
+
+// ── Month stats ─────────────────────────────────────────────────────────
+let _ttMonthOffset = 0; // 0=current month, negative=past months
+
+function ttShiftMonth(delta) {
+  _ttMonthOffset += delta;
+  if (_ttMonthOffset > 0) _ttMonthOffset = 0;
+  ttRenderMonthStats();
+}
+
+function ttRenderMonthStats(stats) {
+  // Build stats from _ttEntries (or from provided stats object)
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth() + _ttMonthOffset, 1);
+  // Use local year/month — never toISOString() which converts to UTC and can shift the month
+  const targetYear  = target.getFullYear();
+  const targetMonth = target.getMonth(); // 0-based
+  const monthPrefix = targetYear + '-' + String(targetMonth + 1).padStart(2, '0');
+  const monthLabel  = target.toLocaleString('en-ZA', { month: 'long', year: 'numeric' });
+  const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const isAdmin = _ttUser && _ttUser.role === 'Admin';
+
+  // Who are we viewing? null = all users (admin), string = specific user
+  const selectedUser = stats && stats.targetUser ? stats.targetUser : null;
+  // For non-admin, always show own data only
+  const viewUser = isAdmin ? selectedUser : (_ttUser ? _ttUser.name : '');
+
+  // Filter entries this month
+  const monthEntries = _ttEntries.filter(e => e.date && e.date.startsWith(monthPrefix));
+
+  // Daily hours — filtered to viewUser (or all if viewUser is null/admin viewing all)
+  const dailyMap = {};
+  monthEntries.forEach(e => {
+    if (!viewUser || e.user === viewUser) {
+      dailyMap[e.date] = (dailyMap[e.date] || 0) + e.hours;
+    }
+  });
+  const daily = [];
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = monthPrefix + '-' + String(d).padStart(2,'0');
+    daily.push({ date: key, day: d, hours: Math.round((dailyMap[key] || 0)*100)/100 });
+  }
+
+  // Top clients — same filter as daily
+  const byClient = {};
+  monthEntries.forEach(e => {
+    if (!viewUser || e.user === viewUser) {
+      byClient[e.client] = (byClient[e.client] || 0) + e.hours;
+    }
+  });
+  const topClients = Object.entries(byClient)
+    .sort((a,b) => b[1]-a[1]).slice(0,10)
+    .map(([c, h]) => ({ client: c, hours: Math.round(h*100)/100 }));
+
+  const totalMine = daily.reduce((s,d) => s + d.hours, 0);
+
+  // Render label
+  const lbl = document.getElementById('tt-month-label');
+  if (lbl) lbl.textContent = monthLabel;
+
+  // Bar chart — labels above bars, day numbers below baseline
+  const barsEl = document.getElementById('tt-daily-bars');
+  if (barsEl) {
+    const BAR_H = 230; // matches .tt-bar-outer height
+    const maxH = Math.max(...daily.map(d=>d.hours), 0.01);
+    const todayStr = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    barsEl.innerHTML = daily.map(d => {
+      const barPx = d.hours > 0 ? Math.max(Math.round((d.hours / maxH) * BAR_H), 4) : 0;
+      const isToday = d.date === todayStr;
+      const hasHours = d.hours > 0;
+      // Format label: always show hours with 2 decimal places when > 0
+      const valLbl = hasHours ? (Math.round(d.hours*100)/100)+'h' : '';
+      // Day label: show date number + abbreviate day name on today
+      const dayLbl = isToday ? d.day+'*' : d.day;
+      return '<div class="tt-bar-outer" title="'+d.date+': '+(d.hours||0)+'h">'
+        // Value label above bar
+        +(hasHours ? '<div class="tt-bar-val">'+valLbl+'</div>' : '')
+        // The bar itself
+        +'<div class="tt-bar'+(isToday?' today':'')+'" style="height:'+barPx+'px;"></div>'
+        // Day number below baseline
+        +'<div class="tt-bar-day'+(isToday?' today-lbl':'')+'">'+dayLbl+'</div>'
+        +'</div>';
+    }).join('');
+  }
+
+  // Total
+  const tot = document.getElementById('tt-month-total');
+  if (tot) tot.innerHTML = `<span style="font-size:22px;font-weight:800;color:#8B1A1A;">${Math.round(totalMine*100)/100}h</span> <span style="font-size:15px;color:#6b7280;font-weight:400;">this month</span>`;
+
+  // Top clients horizontal bars
+  const tcEl = document.getElementById('tt-top-clients');
+  if (tcEl) {
+    const maxC = Math.max(...topClients.map(c=>c.hours), 0.01);
+    const scopeLabel = document.getElementById('tt-clients-scope-label');
+    if (scopeLabel) {
+      if (!isAdmin) scopeLabel.textContent = 'Top clients (my entries)';
+      else if (!viewUser) scopeLabel.textContent = 'Top clients (all staff)';
+      else scopeLabel.textContent = `Top clients — ${viewUser}`;
+    }
+    const dailyLabel = document.getElementById('tt-daily-hours-label');
+    if (dailyLabel) {
+      if (!isAdmin) dailyLabel.textContent = 'Daily hours (my entries)';
+      else if (!viewUser) dailyLabel.textContent = 'Daily hours (all staff combined)';
+      else dailyLabel.textContent = `Daily hours — ${viewUser}`;
+    }
+    if (topClients.length === 0) {
+      tcEl.innerHTML = '<div style="color:#9ca3af;font-size:13px;padding:10px 0;">No entries this month</div>';
+    } else {
+      tcEl.innerHTML = topClients.map(c => {
+        const pct = Math.round((c.hours / maxC) * 100);
+        return `<div class="tt-hbar-row"><div class="tt-hbar-label" title="${c.client}">${c.client}</div><div class="tt-hbar-track"><div class="tt-hbar-fill" style="width:${pct}%"></div></div><div class="tt-hbar-value">${c.hours}h</div></div>`;
+      }).join('');
+    }
+  }
+}
+
+async function ttLoadStatsByUser() {
+  const sel = document.getElementById('tt-stats-user-select');
+  const targetUser = sel ? sel.value : '';
+  ttRenderMonthStats(targetUser ? { targetUser } : null);
+}
+
+// ── Entries tab ─────────────────────────────────────────────────────────
+function ttRenderEntries() {
+  const isAdmin = _ttUser && _ttUser.role === 'Admin';
+  const userFilter   = (document.getElementById('tt-entries-user-filter') || {}).value || '';
+  const clientFilter = (document.getElementById('tt-entries-client-filter') || {}).value || '';
+  const fromFilter   = (document.getElementById('tt-entries-from') || {}).value || '';
+  const toFilter     = (document.getElementById('tt-entries-to') || {}).value || '';
+  const billFilter   = (document.getElementById('tt-entries-bill-filter') || {}).value || '';
+
+  let rows = _ttEntries;
+  if (userFilter)   rows = rows.filter(e => e.user === userFilter);
+  if (clientFilter) rows = rows.filter(e => e.client === clientFilter);
+  if (fromFilter)   rows = rows.filter(e => e.date >= fromFilter);
+  if (toFilter)     rows = rows.filter(e => e.date <= toFilter);
+  if (billFilter)   rows = rows.filter(e => e.billable === billFilter);
+
+  const tbody = document.getElementById('tt-entries-body');
+  const status = document.getElementById('tt-entries-status');
+  if (!tbody) return;
+
+  if (rows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#9ca3af;padding:20px;">No entries found</td></tr>';
+    if (status) status.textContent = '';
+    return;
+  }
+
+  const today = new Date().toISOString().substring(0,10);
+  tbody.innerHTML = rows.map(e => {
+    const canEdit = isAdmin || (e.user === (_ttUser && _ttUser.name) && e.date === today);
+    return `<tr>
+      <td>${ttEsc(e.date)}</td>
+      <td style="${isAdmin?'':'display:none;'}">${ttEsc(e.user)}</td>
+      <td>${e.client ? ttEsc(e.client) : '<span class="muted">—</span>'}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${ttEsc(e.desc)}">${e.desc ? ttEsc(e.desc) : '<span class="muted">—</span>'}</td>
+      <td>${ttEsc((e.start||'').substring(0,5))}</td>
+      <td>${ttEsc((e.end||'').substring(0,5))}</td>
+      <td>${ttEsc(e.duration||'—')}</td>
+      <td class="right">${e.hours.toFixed(2)}</td>
+      <td>${e.billable === 'Yes' ? '✓ Yes' : 'No'}</td>
+      <td class="no-print">${canEdit ? `<button class="tt-btn" style="font-size:12px;padding:4px 8px;" onclick="ttOpenEdit('${ttEsc(e.id)}')">Edit</button>` : ''}</td>
+    </tr>`;
+  }).join('');
+
+  if (status) status.textContent = `${rows.length} entr${rows.length===1?'y':'ies'}`;
+}
+
+function ttClearEntryFilters() {
+  ['tt-entries-user-filter','tt-entries-client-filter','tt-entries-from','tt-entries-to','tt-entries-bill-filter'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  ttRenderEntries();
+}
+
+// Manual entry save
+async function ttSaveManualEntry() {
+  const client = document.getElementById('tt-me-client-input').value.trim();
+  const desc   = document.getElementById('tt-me-desc').value.trim();
+  const date   = document.getElementById('tt-me-date').value;
+  const start  = document.getElementById('tt-me-start').value;
+  const end    = document.getElementById('tt-me-end').value;
+  const billable = document.getElementById('tt-me-bill-yes').checked ? 'Yes' : 'No';
+  const isAdmin = _ttUser && _ttUser.role === 'Admin';
+  const targetUser = isAdmin ? ((document.getElementById('tt-me-user-select')||{}).value || '') : '';
+  const ownerName = (isAdmin && targetUser) ? targetUser : _ttUser.name;
+  const today = new Date().toISOString().substring(0,10);
+  const status = document.getElementById('tt-me-status');
+
+  if (!client) { if (status) status.textContent = 'Client is required.'; return; }
+  if (!date || !start || !end) { if (status) status.textContent = 'Date, start and end time are required.'; return; }
+  if (!isAdmin && date !== today) { if (status) status.textContent = 'Staff may only add entries for today.'; return; }
+
+  if (status) status.textContent = 'Saving…';
+  try {
+    const startDt = new Date(date + 'T' + (start.length === 5 ? start + ':00' : start) + '+02:00');
+    let endDt = new Date(date + 'T' + (end.length === 5 ? end + ':00' : end) + '+02:00');
+    if (endDt < startDt) endDt = new Date(endDt.getTime() + 86400000);
+    const secs = Math.max(0, Math.floor((endDt - startDt) / 1000));
+    const hours = Math.round((secs / 3600) * 10000) / 10000;
+
+    const siteId = await getSiteId();
+    const eMap = _ttColMaps[L_TT_ENTRIES] || await ttGetColMap(L_TT_ENTRIES);
+    const fields = {};
+    fields['Title'] = ownerName + ' ' + date;
+    fields[ttFieldName(eMap,'UserName')]    = ownerName;
+    fields[ttFieldName(eMap,'ClientKey')]   = client;
+    fields[ttFieldName(eMap,'EntryDate')]   = date;
+    fields[ttFieldName(eMap,'StartTime')]   = startDt.toTimeString().substring(0,8);
+    fields[ttFieldName(eMap,'EndTime')]     = endDt.toTimeString().substring(0,8);
+    fields[ttFieldName(eMap,'Duration')]    = ttFormatDuration(secs);
+    fields[ttFieldName(eMap,'Hours')]       = hours;
+    fields[ttFieldName(eMap,'Description')] = desc;
+    fields[ttFieldName(eMap,'Billable')]    = billable;
+
+    await gPost(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_ENTRIES}/items`, { fields });
+    if (status) status.textContent = 'Saved ✓';
+    setTimeout(() => { if (status) status.textContent = ''; }, 3000);
+    await ttLoadEntries(null, null, eMap, siteId);
+  } catch (e) {
+    if (status) status.textContent = 'Error: ' + e.message;
+  }
+}
+
+// Edit entry
+function ttOpenEdit(id) {
+  const entry = _ttEntries.find(e => e.id === id);
+  if (!entry) return;
+  document.getElementById('tt-edit-id').value = id;
+  document.getElementById('tt-edit-client-input').value = entry.client || '';
+  document.getElementById('tt-edit-date').value = entry.date || '';
+  document.getElementById('tt-edit-desc').value = entry.desc || '';
+  document.getElementById('tt-edit-start').value = (entry.start || '').substring(0,5);
+  document.getElementById('tt-edit-end').value = (entry.end || '').substring(0,5);
+  if (entry.billable === 'Yes') document.getElementById('tt-edit-bill-yes').checked = true;
+  else document.getElementById('tt-edit-bill-no').checked = true;
+  document.getElementById('tt-edit-status').textContent = '';
+  document.getElementById('tt-edit-modal').style.display = 'flex';
+}
+function ttCloseEdit() {
+  document.getElementById('tt-edit-modal').style.display = 'none';
+}
+async function ttSaveEdit() {
+  const id = document.getElementById('tt-edit-id').value;
+  const client = document.getElementById('tt-edit-client-input').value.trim();
+  const date   = document.getElementById('tt-edit-date').value;
+  const desc   = document.getElementById('tt-edit-desc').value.trim();
+  const start  = document.getElementById('tt-edit-start').value;
+  const end    = document.getElementById('tt-edit-end').value;
+  const billable = document.getElementById('tt-edit-bill-yes').checked ? 'Yes' : 'No';
+  const isAdmin = _ttUser && _ttUser.role === 'Admin';
+  const today = new Date().toISOString().substring(0,10);
+  const status = document.getElementById('tt-edit-status');
+  const entry = _ttEntries.find(e => e.id === id);
+
+  if (!isAdmin && (entry && entry.date !== today || date !== today)) {
+    if (status) status.textContent = 'Staff may only edit today\'s entries.'; return;
+  }
+  if (status) status.textContent = 'Saving…';
+  try {
+    const startDt = new Date(date + 'T' + (start.length === 5 ? start + ':00' : start) + '+02:00');
+    let endDt = new Date(date + 'T' + (end.length === 5 ? end + ':00' : end) + '+02:00');
+    if (endDt < startDt) endDt = new Date(endDt.getTime() + 86400000);
+    const secs = Math.max(0, Math.floor((endDt - startDt) / 1000));
+    const hours = Math.round((secs / 3600) * 10000) / 10000;
+
+    const siteId = await getSiteId();
+    const eMap = _ttColMaps[L_TT_ENTRIES] || await ttGetColMap(L_TT_ENTRIES);
+    const fields = {};
+    fields[ttFieldName(eMap,'ClientKey')]   = client;
+    fields[ttFieldName(eMap,'EntryDate')]   = date;
+    fields[ttFieldName(eMap,'StartTime')]   = startDt.toTimeString().substring(0,8);
+    fields[ttFieldName(eMap,'EndTime')]     = endDt.toTimeString().substring(0,8);
+    fields[ttFieldName(eMap,'Duration')]    = ttFormatDuration(secs);
+    fields[ttFieldName(eMap,'Hours')]       = hours;
+    fields[ttFieldName(eMap,'Description')] = desc;
+    fields[ttFieldName(eMap,'Billable')]    = billable;
+
+    await gPatch(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_ENTRIES}/items/${id}`, { fields });
+    ttCloseEdit();
+    await ttLoadEntries(null, null, eMap, siteId);
+  } catch (e) {
+    if (status) status.textContent = 'Error: ' + e.message;
+  }
+}
+async function ttDeleteEntry() {
+  const id = document.getElementById('tt-edit-id').value;
+  const isAdmin = _ttUser && _ttUser.role === 'Admin';
+  const today = new Date().toISOString().substring(0,10);
+  const entry = _ttEntries.find(e => e.id === id);
+  const status = document.getElementById('tt-edit-status');
+
+  if (!isAdmin && entry && entry.date !== today) {
+    if (status) status.textContent = 'Staff may only delete today\'s entries.'; return;
+  }
+  if (!confirm('Delete this entry?')) return;
+  if (status) status.textContent = 'Deleting…';
+  try {
+    const siteId = await getSiteId();
+    await gDelete(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_ENTRIES}/items/${id}`);
+    ttCloseEdit();
+    await ttLoadEntries(null, null, null, siteId);
+  } catch (e) {
+    if (status) status.textContent = 'Error: ' + e.message;
+  }
+}
+
+// ── Reports tab ─────────────────────────────────────────────────────────
+async function ttRunReport() {
+  const isAdmin = _ttUser && _ttUser.role === 'Admin';
+  const userFilter   = isAdmin ? ((document.getElementById('tt-rpt-user')||{}).value||'') : _ttUser.name;
+  const clientFilter = _ttSelectedReportClients.length > 0 ? _ttSelectedReportClients : null;
+  const fromFilter   = (document.getElementById('tt-rpt-from')||{}).value || '';
+  const toFilter     = (document.getElementById('tt-rpt-to')||{}).value || '';
+  const billFilter   = (document.getElementById('tt-rpt-bill')||{}).value || '';
+  const status = document.getElementById('tt-rpt-status');
+  if (status) status.textContent = 'Running…';
+
+  let rows = isAdmin ? _ttEntries : _ttEntries.filter(e => e.user === _ttUser.name);
+  if (userFilter)   rows = rows.filter(e => e.user === userFilter);
+  if (clientFilter) rows = rows.filter(e => clientFilter.includes(e.client));
+  if (fromFilter)   rows = rows.filter(e => e.date >= fromFilter);
+  if (toFilter)     rows = rows.filter(e => e.date <= toFilter);
+  if (billFilter)   rows = rows.filter(e => e.billable === billFilter);
+  rows = [...rows].sort((a,b) => a.date.localeCompare(b.date));
+
+  const totalH     = rows.reduce((s,e) => s + e.hours, 0);
+  const billableH  = rows.filter(e => e.billable === 'Yes').reduce((s,e) => s + e.hours, 0);
+  const nonBillH   = totalH - billableH;
+
+  const kpis = document.getElementById('tt-rpt-kpis');
+  if (kpis) kpis.style.display = 'grid';
+  const tot = document.getElementById('tt-rpt-total');
+  const bil = document.getElementById('tt-rpt-billable');
+  const nb  = document.getElementById('tt-rpt-nonbill');
+  if (tot) tot.textContent = Math.round(totalH*100)/100 + 'h';
+  if (bil) bil.textContent = Math.round(billableH*100)/100 + 'h';
+  if (nb)  nb.textContent  = Math.round(nonBillH*100)/100 + 'h';
+
+  const card = document.getElementById('tt-rpt-table-card');
+  if (card) card.style.display = '';
+  const colUser = document.getElementById('tt-rpt-col-user');
+  if (colUser) colUser.style.display = isAdmin ? '' : 'none';
+
+  const tbody = document.getElementById('tt-rpt-body');
+  if (tbody) {
+    tbody.innerHTML = rows.map(e => `<tr>
+      <td>${ttEsc(e.date)}</td>
+      ${isAdmin ? `<td>${ttEsc(e.user)}</td>` : ''}
+      <td>${ttEsc(e.client||'—')}</td>
+      <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${ttEsc(e.desc||'—')}</td>
+      <td>${ttEsc((e.start||'').substring(0,5))}</td>
+      <td>${ttEsc((e.end||'').substring(0,5))}</td>
+      <td>${ttEsc(e.duration||'—')}</td>
+      <td class="right">${e.hours.toFixed(2)}</td>
+      <td>${e.billable==='Yes'?'✓ Yes':'No'}</td>
+    </tr>`).join('');
+  }
+
+  if (status) status.textContent = `${rows.length} entr${rows.length===1?'y':'ies'}`;
+}
+
+async function ttRunMatrix() {
+  const fromFilter = (document.getElementById('tt-mx-from')||{}).value || '';
+  const toFilter   = (document.getElementById('tt-mx-to')||{}).value || '';
+  const wrap = document.getElementById('tt-matrix-wrap');
+  if (!wrap) return;
+  wrap.innerHTML = '<div class="tt-status">Building…</div>';
+
+  let rows = [..._ttEntries];
+  if (fromFilter) rows = rows.filter(e => e.date >= fromFilter);
+  if (toFilter)   rows = rows.filter(e => e.date <= toFilter);
+
+  const userSet = {}, dateSet = {}, matrix = {};
+  rows.forEach(e => {
+    userSet[e.user] = true;
+    dateSet[e.date] = true;
+    if (!matrix[e.date]) matrix[e.date] = {};
+    matrix[e.date][e.user] = (matrix[e.date][e.user] || 0) + e.hours;
+  });
+  const users = Object.keys(userSet).sort();
+  const dates = Object.keys(dateSet).sort();
+
+  if (dates.length === 0) {
+    wrap.innerHTML = '<div class="tt-status">No data for selected range.</div>';
+    return;
+  }
+
+  const userTotals = {};
+  users.forEach(u => {
+    userTotals[u] = dates.reduce((s,d) => s + (matrix[d] && matrix[d][u] || 0), 0);
+  });
+  const rowTotals = dates.reduce((obj, d) => {
+    obj[d] = users.reduce((s,u) => s + (matrix[d] && matrix[d][u] || 0), 0);
+    return obj;
+  }, {});
+
+  const thead = `<tr><th>Date</th>${users.map(u=>`<th>${u}</th>`).join('')}<th class="total">Total</th></tr>`;
+  const tbody = dates.map(d => {
+    const cells = users.map(u => {
+      const h = Math.round((matrix[d][u] || 0)*100)/100;
+      return `<td class="${h===0?'zero':''}">${h===0?'—':h}</td>`;
+    }).join('');
+    const total = Math.round(rowTotals[d]*100)/100;
+    return `<tr><td>${d}</td>${cells}<td class="total">${total}</td></tr>`;
+  }).join('');
+  const tfoot = `<tr><th>Total</th>${users.map(u=>`<td class="total">${Math.round(userTotals[u]*100)/100}</td>`).join('')}<td class="total">${Math.round(Object.values(rowTotals).reduce((s,v)=>s+v,0)*100)/100}</td></tr>`;
+
+  wrap.innerHTML = `<table class="tt-matrix"><thead>${thead}</thead><tbody>${tbody}</tbody><tfoot>${tfoot}</tfoot></table>`;
+}
+
+// ── Admin / Manage tab ──────────────────────────────────────────────────
+async function ttLoadAdminData() {
+  const siteId = await getSiteId();
+  const statusC = document.getElementById('tt-client-mgmt-status');
+  const statusU = document.getElementById('tt-user-mgmt-status');
+  if (statusC) statusC.textContent = 'Loading…';
+  if (statusU) statusU.textContent = 'Loading…';
+
+  try {
+    // Clients — from existing ProTax list (Tutin_Client_Register)
+    // Use already-loaded DB.clients
+    const clients = DB.clients.map(c => ({
+      name: c.companyName,
+      active: c.status !== 'Inactive'
+    }));
+    const clList = document.getElementById('tt-clients-manage-list');
+    if (clList) {
+      clList.innerHTML = clients.length === 0
+        ? '<div class="tt-status">No clients found.</div>'
+        : clients.sort((a,b) => a.name.localeCompare(b.name)).map(c => `
+          <div class="tt-manage-item">
+            <div class="tt-manage-name">${c.name}</div>
+            <span class="${c.active?'tt-badge-active':'tt-badge-inactive'}">${c.active?'Active':'Inactive'}</span>
+          </div>`).join('');
+    }
+    if (statusC) statusC.textContent = '';
+  } catch (e) {
+    if (statusC) statusC.textContent = 'Error: ' + e.message;
+  }
+
+  try {
+    // Users from TT list
+    const usersRaw = await getAll(L_TT_USERS, '$select=id&$expand=fields');
+    const uMap = _ttColMaps[L_TT_USERS] || await ttGetColMap(L_TT_USERS);
+    const users = usersRaw.map(item => {
+      const f = item.fields || {};
+      return {
+        id: item.id,
+        name:   (ttFBD(f, uMap, 'Title') || ttFBD(f, uMap, 'Name') || '').toString().trim(),
+        role:   (ttFBD(f, uMap, 'Role') || 'Staff').toString().trim(),
+        active: (ttFBD(f, uMap, 'Active') || '').toString().toLowerCase() === 'yes',
+        email:  (ttFBD(f, uMap, 'Email') || '').toString().trim()
+      };
+    }).filter(u => u.name);
+    users.sort((a,b) => a.name.localeCompare(b.name));
+
+    const uList = document.getElementById('tt-users-manage-list');
+    if (uList) {
+      uList.innerHTML = users.length === 0
+        ? '<div class="tt-status">No users found.</div>'
+        : users.map(u => `
+          <div class="tt-manage-item">
+            <div>
+              <div class="tt-manage-name">${ttEsc(u.name)}</div>
+              <div class="tt-manage-meta">${ttEsc(u.email)} · ${ttEsc(u.role)}</div>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <span class="${u.active?'tt-badge-active':'tt-badge-inactive'}">${u.active?'Active':'Inactive'}</span>
+              <button class="tt-btn" style="font-size:11px;padding:3px 8px;" data-uid="${ttEsc(u.id)}" data-active="${u.active}" onclick="ttToggleUser(this.dataset.uid,this.dataset.active==='true')">${u.active?'Deactivate':'Activate'}</button>
+            </div>
+          </div>`).join('');
+    }
+    if (statusU) statusU.textContent = '';
+  } catch (e) {
+    if (statusU) statusU.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function ttAddClient() {
+  // In ProTax we don't add clients via TutinTime — clients come from Tutin_Client_Register
+  alert('Add clients via the main ProTax client register.');
+}
+
+async function ttAddUser() {
+  const name  = document.getElementById('tt-new-user-name').value.trim();
+  const email = document.getElementById('tt-new-user-email').value.trim().toLowerCase();
+  const role  = document.getElementById('tt-new-user-role').value;
+  const status = document.getElementById('tt-user-mgmt-status');
+  if (!name || !email) { if (status) status.textContent = 'Name and email are required.'; return; }
+  if (status) status.textContent = 'Adding…';
+  try {
+    const siteId = await getSiteId();
+    const uMap = _ttColMaps[L_TT_USERS] || await ttGetColMap(L_TT_USERS);
+    const fields = {};
+    fields['Title'] = name;
+    fields[ttFieldName(uMap,'Role')]   = role;
+    fields[ttFieldName(uMap,'Active')] = 'Yes';
+    fields[ttFieldName(uMap,'Email')]  = email;
+    await gPost(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_USERS}/items`, { fields });
+    document.getElementById('tt-new-user-name').value = '';
+    document.getElementById('tt-new-user-email').value = '';
+    if (status) status.textContent = 'User added ✓';
+    setTimeout(() => { if (status) status.textContent = ''; }, 3000);
+    // Reload manage data
+    _ttAllUsers = [];
+    await ttBootstrap();
+    ttLoadAdminData();
+  } catch (e) {
+    if (status) status.textContent = 'Error: ' + e.message;
+  }
+}
+
+async function ttToggleUser(id, currentlyActive) {
+  const status = document.getElementById('tt-user-mgmt-status');
+  if (status) status.textContent = 'Saving…';
+  try {
+    const siteId = await getSiteId();
+    const uMap = _ttColMaps[L_TT_USERS] || await ttGetColMap(L_TT_USERS);
+    const fields = {};
+    fields[ttFieldName(uMap,'Active')] = currentlyActive ? 'No' : 'Yes';
+    await gPatch(`https://graph.microsoft.com/v1.0/sites/${siteId}/lists/${L_TT_USERS}/items/${id}`, { fields });
+    if (status) status.textContent = '';
+    ttLoadAdminData();
+  } catch (e) {
+    if (status) status.textContent = 'Error: ' + e.message;
+  }
+}
+
+// ttBootstrap is called directly from initAuth() after loadAll() completes.
+
+
+// ── Page start ───────────────────────────────────────────────────────────
+function mobDetect(){document.body.classList.toggle('mobile',window.innerWidth<=768||('ontouchstart' in window&&window.innerWidth<=1024));}
+mobDetect();window.addEventListener('resize',mobDetect);
+async function onTutinReady(){
+  DB.clients=await tutinLoadClients();
+  await ttBootstrap();
+  await openTT();
+}
+function closeTT(){}          // the Hub menu is the navigation, nothing to close
+initAuth();
+
+</script>
+</body></html>

@@ -70,7 +70,7 @@ tr.go{cursor:pointer}tr.go:hover{background:#faf5f5}
 <script>
 const MENU=[
  {l:'',items:[['Home','home']]},
- {l:'Daily work',items:[['Clients','ProTax.html','clients'],['Assignments','ProTax.html','assign'],['Time','ProTax.html','time'],['Returns','ProTax.html','clients']]},
+ {l:'Daily work',items:[['Clients','ProTax.html','clients'],['Assignments','ProTax.html','assign'],['Time','Time.html'],['Returns','ProTax.html','clients']]},
  {l:'Compliance',items:[['CIPC Tool',null]]},
  {l:'Accounting',items:[['TutinBooks',null],['Asset Register',null],['Bad Debt Register',null]]},
  {l:'Advisory',items:[['Management Reports',null],['Home Office Apportionment','Home_Office_Apportionment.html']]}
@@ -87,6 +87,7 @@ function open_(name){
   if(it[1]==='home'){f.hidden=true;home.hidden=false;if(Tutin.profile)loadHome().catch(()=>{});return}
   home.hidden=true;f.hidden=false;
   const go=()=>{
+    if(it[1]!=='ProTax.html')return;
     let n=0;
     const run=()=>{
       const w=f.contentWindow;
