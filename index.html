@@ -20,7 +20,7 @@ header{background:#840811;color:#fff;min-height:60px;padding:0 20px;display:flex
 .user button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;height:34px;padding:0 12px;cursor:pointer;font-size:13px}
 .wrap{flex:1;display:flex;min-height:0}
 nav{width:240px;background:#fff;border-right:1px solid #e3e6ec;padding:10px;overflow:auto;flex-shrink:0}
-.nl{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;padding:12px 14px 6px}.nd{height:1px;background:#e3e6ec;margin:8px 4px 4px}
+.nl{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;padding:12px 14px 6px}.sub{margin:2px 0 6px 20px;padding-left:10px;border-left:2px solid #e3e6ec}.sg{font-size:10px;font-weight:600;letter-spacing:.08em;color:#9ca3af;padding:10px 8px 3px}.si{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:13px;color:#374151;padding:6px 8px;border-radius:6px;cursor:pointer}.si:hover{background:#f3e9ea}.si.on{background:#f3dcde;color:#840811;font-weight:600}.si.off{color:#b0b6c0;cursor:default}.si.off:hover{background:none}.nd{height:1px;background:#e3e6ec;margin:8px 4px 4px}
 .ni{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 14px;border-radius:8px;font-size:14px;color:#374151;cursor:pointer;border:0;background:none;width:100%;text-align:left;font-family:inherit}
 .ni:hover{background:#f3e9ea}.ni.on{background:#f3dcde;color:#840811;font-weight:600}
 .ni.off{color:#9ca3af;cursor:default}.ni.off:hover{background:none}
@@ -28,7 +28,7 @@ nav{width:240px;background:#fff;border-right:1px solid #e3e6ec;padding:10px;over
 main{flex:1;min-width:0;position:relative}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 #home{position:absolute;inset:0;overflow:auto}
-@media(max-width:800px){nav{width:70px}.ni span,.ni small,.nl{display:none}.ni{justify-content:center;padding:0}}
+@media(max-width:800px){nav{width:70px}.sub{display:none}.ni span,.ni small,.nl{display:none}.ni{justify-content:center;padding:0}}
 
 #home{padding:28px 32px 40px;display:flex;flex-direction:column;gap:20px}
 #home h1{margin:0;font-size:28px;color:#840811}
@@ -91,10 +91,40 @@ const IC={
 
 const nav=document.getElementById('nav'),f=document.getElementById('f'),home=document.getElementById('home');
 let active='Home';
+function booksMenu(){
+  // sections of the open book, read from the TutinBooks page itself so the two never drift apart
+  try{
+    const d=f.contentDocument,w=f.contentWindow;
+    if(!d||!w)return[];
+    const p=d.getElementById('bk-picker');if(!p||p.style.display!=='none')return[];
+    const out=[];let g='',i=0;
+    [...d.querySelector('.sidebar-nav').children].forEach(el=>{
+      if(el.classList.contains('nav-group-label')){g=el.textContent.trim();return}
+      if(el.tagName!=='BUTTON')return;
+      const dis=el.hasAttribute('disabled');
+      out.push({g,t:(()=>{const c=el.cloneNode(true);c.querySelectorAll('.nav-icon').forEach(x=>x.remove());return c.textContent.replace(/\s+/g,' ').trim()})(),i,on:el.classList.contains('active'),off:dis});i++;
+    });
+    return out;
+  }catch(e){return[]}
+}
+let subSig='';
+function subHtml(){
+  const m=booksMenu();subSig=JSON.stringify(m);
+  let last='',h='';
+  m.forEach(x=>{if(x.g!==last){last=x.g;h+='<div class="sg">'+x.g+'</div>'}
+    h+='<button type="button" class="si'+(x.on?' on':'')+(x.off?' off':'')+'" data-i="'+x.i+'">'+x.t+'</button>'});
+  return h?'<div class="sub">'+h+'</div>':'';
+}
 function drawNav(){
   const adm=Tutin.profile&&String(Tutin.profile.role).toLowerCase()==='admin';
-  nav.innerHTML=MENU.filter(g=>!g.admin||adm).map((g,k)=>(k?'<div class="nd"></div>':'')+'<div class="nl">'+g.l+'</div>'+g.items.map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'" title="'+i[0]+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(IC[i[0]]||'')+'</svg><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>').join('')).join('');
+  nav.innerHTML=MENU.filter(g=>!g.admin||adm).map((g,k)=>(k?'<div class="nd"></div>':'')+'<div class="nl">'+g.l+'</div>'+g.items.map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'" title="'+i[0]+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(IC[i[0]]||'')+'</svg><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>'+(i[0]==='TutinBooks'&&active==='TutinBooks'?subHtml():'')).join('')).join('');
 }
+nav.addEventListener('click',e=>{
+  const b=e.target.closest('.si');if(!b||b.classList.contains('off'))return;
+  try{const btns=f.contentDocument.querySelectorAll('.sidebar-nav button');btns[+b.dataset.i].click()}catch(err){}
+  setTimeout(drawNav,50);
+});
+setInterval(()=>{if(active!=='TutinBooks')return;const m=JSON.stringify(booksMenu());if(m!==subSig)drawNav()},400);
 async function leave(){
   // let the page we are leaving save any unsaved work first
   try{const w=f.contentWindow;if(w&&w.__tutinFlush)await Promise.race([w.__tutinFlush(),new Promise(r=>setTimeout(r,6000))])}catch(e){}
@@ -102,6 +132,7 @@ async function leave(){
 async function open_(name){
   const it=MENU.flatMap(g=>g.items).find(i=>i[0]===name);
   if(!it||!it[1])return;
+  if(name==='TutinBooks'&&active==='TutinBooks'&&!f.hidden){try{if(f.contentWindow.__bookList){await f.contentWindow.__bookList();return}}catch(e){}}
   await leave();
   active=name;drawNav();
   if(it[1]==='home'){f.hidden=true;home.hidden=false;if(Tutin.profile)loadHome().catch(()=>{});return}

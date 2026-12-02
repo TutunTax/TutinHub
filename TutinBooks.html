@@ -382,7 +382,22 @@
   }
   .tax-inv-print{position:fixed;top:0;left:0;width:100%;padding:30px 40px;font-family:'Inter',sans-serif;font-size:13px;background:#fff;z-index:9999;}
   html.print-invoice .tax-inv-print{display:block !important;}
+
+/* ── inside the Hub: the Hub's left menu is the only menu ── */
+html.in-hub .sidebar{display:none !important}
+html.in-hub .main-wrap{margin-left:0 !important}
+html.in-hub .top-bar{left:0 !important}
+html.in-hub .hub-tools{display:flex;align-items:center;gap:8px;margin-left:auto}
+html.in-hub .hub-tools .sidebar-io{display:flex !important;flex-direction:row !important;align-items:center;gap:6px;padding:0;margin:0;border:0}
+html.in-hub .hub-tools .sidebar-io-row{display:flex;gap:6px}
+html.in-hub .hub-tools .btn{height:28px;width:auto;font-size:12px;padding:0 10px;white-space:nowrap}
+html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block !important}
+.hub-more{position:relative}
+.hub-more .hub-menu{display:none;position:absolute;right:0;top:32px;background:#fff;border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:6px;z-index:200;min-width:210px;flex-direction:column;gap:4px}
+.hub-more.open .hub-menu{display:flex}
+.hub-more .hub-menu .btn{width:100%;justify-content:flex-start}
 </style>
+<script>try{if(window.parent!==window)document.documentElement.classList.add('in-hub')}catch(e){}</script>
 </head>
 <body>
 <div class="draft-watermark" id="draft-watermark">DRAFT</div>
@@ -12354,5 +12369,24 @@ window.addEventListener('storage',e=>{if(e.key==='tutin-client')showList()});
   <div class="stmt-body" id="unposted-body-content"></div>
 </div>
 
+<script>
+(function(){
+ if(!document.documentElement.classList.contains('in-hub'))return;
+ function mv(){
+  const bar=document.querySelector('.top-bar'),io=document.querySelector('.sidebar-io'),bot=document.querySelector('.sidebar-bottom');
+  if(!bar||!io||!bot)return;
+  const tools=document.createElement('div');tools.className='hub-tools';
+  tools.appendChild(io);
+  const more=document.createElement('div');more.className='hub-more';
+  more.innerHTML='<button type="button" class="btn btn-ghost">⋯ More</button><div class="hub-menu"></div>';
+  const menu=more.querySelector('.hub-menu');
+  [...bot.querySelectorAll('button')].forEach(b=>menu.appendChild(b));
+  tools.appendChild(more);bar.appendChild(tools);
+  more.firstChild.onclick=e=>{e.stopPropagation();more.classList.toggle('open')};
+  document.addEventListener('click',()=>more.classList.remove('open'));
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mv);else mv();
+})();
+</script>
 </body>
 </html>
