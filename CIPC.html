@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CIPC — Tutin</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1d2433;font-size:14px}
+.wrap{max-width:1250px;margin:0 auto;padding:22px 26px 60px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+h1{font-size:24px;margin:0;color:#840811}
+.sub{color:#5b6475;margin:2px 0 16px}
+button,select,input,textarea{font:inherit}
+button{cursor:pointer;border-radius:7px;border:1px solid #d1d5db;background:#fff;padding:7px 14px}
+button.p{background:#840811;color:#fff;border-color:#840811;font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=text],input[type=number],input[type=date],textarea{padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;width:100%}
+.cards{display:flex;flex-wrap:wrap;gap:14px;margin:6px 0 16px}
+.card{flex:1 1 200px;background:#fff;border:1px solid #e3e6ec;border-radius:12px;padding:14px 16px;cursor:pointer}
+.card:hover{border-color:#d9a3a7}.card.on{border-color:#840811;background:#fff7f7}
+.card .l{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#5b6475;font-weight:600}
+.card .n{font-size:30px;font-weight:700;line-height:1.2;color:#1d2433}
+.card.red .n{color:#b91c1c}.card.amb .n{color:#b45309}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:10px;flex-wrap:wrap}
+.bar input{max-width:260px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e3e6ec;border-radius:10px;overflow:hidden}
+th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;padding:9px 10px;border-bottom:1px solid #e3e6ec;background:#fafafa;white-space:nowrap}
+td{padding:10px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
+tr.r{cursor:pointer}tr.r:hover{background:#faf5f5}
+.pill{display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;white-space:nowrap}
+.pill.red{background:#fee2e2;color:#991b1b}.pill.amb{background:#fef3c7;color:#92400e}
+.pill.grn{background:#dcfce7;color:#166534}.pill.gry{background:#eef0f4;color:#4b5563}.pill.blu{background:#dbeafe;color:#1e40af}
+.mut{color:#6b7280;font-size:12px}.empty{padding:28px;text-align:center;color:#6b7280;background:#fff;border:1px dashed #d1d5db;border-radius:10px}
+#ov{position:fixed;inset:0;background:rgba(15,23,42,.35);display:none;z-index:50}
+#panel{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;background:#fff;box-shadow:-8px 0 30px rgba(0,0,0,.2);z-index:60;display:none;flex-direction:column}
+#panel .hd{padding:16px 18px;border-bottom:1px solid #e3e6ec}
+#panel .hd h2{margin:0;font-size:18px;color:#840811}
+#panel .bd{padding:14px 18px;overflow:auto;flex:1}
+#panel .ft{padding:12px 18px;border-top:1px solid #e3e6ec;display:flex;gap:8px;justify-content:flex-end}
+.f{margin-bottom:11px}.f label{display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:3px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sec{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#840811;font-weight:700;margin:16px 0 8px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:600}.chk input{width:auto}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:200}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>CIPC Annual Returns</h1>
+    <select id="yr" style="width:auto"></select>
+    <button class="p" id="track" style="margin-left:auto">+ Track a company</button>
+  </div>
+  <p class="sub">Returns are due 30 business days after the end of the anniversary month. Click a company to update it.</p>
+  <div class="cards" id="cards"></div>
+  <div class="bar"><input type="text" id="q" placeholder="Search company or registration number"><span class="mut" id="cnt"></span></div>
+  <div id="tbl"></div>
+</div>
+<div id="ov"></div><div id="panel"></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-data.js"></script>
+<script>
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fmtD=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+const money=n=>n==null||n===''?'':'R '+Number(n).toLocaleString('en-ZA',{maximumFractionDigits:0});
+const iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+let YEAR=new Date().getFullYear(),CLIENTS=[],COMP={},RETS={},ASN={},HOL=new Set(),filter='all',cur=null;
+
+/* ---------- due-date rule: 30 business days after the anniversary ---------- */
+function addBusinessDays(d,n){
+  const x=new Date(d.getTime());
+  while(n>0){x.setDate(x.getDate()+1);const w=x.getDay();if(w!==0&&w!==6&&!HOL.has(iso(x)))n--}
+  return x;
+}
+function dueFor(comp,year){
+  if(!comp||!comp.anniversary_month)return null;
+  let anniv;
+  if(comp.registration_date){const r=new Date(comp.registration_date+'T00:00:00');anniv=new Date(year,r.getMonth(),r.getDate())}
+  else anniv=new Date(year,comp.anniversary_month,0); // last day of the anniversary month
+  return addBusinessDays(anniv,30);
+}
+
+/* ---------- load ---------- */
+async function onTutinReady(){
+  const sel=$('yr');const y0=new Date().getFullYear();
+  for(let y=y0+1;y>=2024;y--)sel.insertAdjacentHTML('beforeend','<option value="'+y+'"'+(y===YEAR?' selected':'')+'>'+y+'</option>');
+  sel.onchange=()=>{YEAR=+sel.value;loadYear()};
+  const cl=await sb.from('clients').select('id,name,reg_no,assigned_to,active,status').order('name');
+  if(cl.error)return fail(cl.error);
+  CLIENTS=cl.data||[];
+  const h=await sb.from('public_holidays').select('holiday_date');
+  HOL=new Set((h.data||[]).map(x=>x.holiday_date));
+  const co=await sb.from('cipc_company').select('*');
+  if(co.error)return fail(co.error);
+  COMP={};(co.data||[]).forEach(c=>COMP[c.client_id]=c);
+  await loadYear();
+}
+function fail(e){$('tbl').innerHTML='<div class="empty">Could not load: '+esc(e.message||e)+'</div>'}
+async function loadYear(){
+  const r=await sb.from('cipc_annual_returns').select('*').eq('year',YEAR);
+  if(r.error)return fail(r.error);
+  RETS={};(r.data||[]).forEach(x=>RETS[x.client_id]=x);
+  const ids=(r.data||[]).map(x=>x.assignment_id).filter(Boolean);
+  ASN={};
+  if(ids.length){const a=await sb.from('assignments').select('id,assignment_ref,status,assigned_to').in('id',ids);(a.data||[]).forEach(x=>ASN[x.id]=x)}
+  draw();
+}
+
+/* ---------- rows ---------- */
+function rows(){
+  const today=new Date();today.setHours(0,0,0,0);
+  const out=[];
+  CLIENTS.forEach(c=>{
+    const comp=COMP[c.id];if(!comp)return;
+    const ret=RETS[c.id]||null,due=dueFor(comp,YEAR);
+    let st='upcoming',days=null;
+    if(due)days=Math.round((due-today)/864e5);
+    if(ret&&ret.payment_status==='Do not proceed')st='skip';
+    else if(ret&&ret.filed)st=ret.payment_status==='Awaiting payment'?'waitpay':'filed';
+    else if(due&&days<0)st='overdue';
+    else if(due&&due.getFullYear()===today.getFullYear()&&due.getMonth()===today.getMonth())st='month';
+    else if(due&&days<=60)st='soon';
+    out.push({c,comp,ret,due,days,st});
+  });
+  return out;
+}
+const RANK={overdue:0,month:1,soon:2,upcoming:3,waitpay:4,filed:5,skip:6};
+function draw(){
+  const all=rows();
+  const n=k=>all.filter(r=>r.st===k).length;
+  const cards=[['overdue','Overdue','red',n('overdue')],['month','Due this month','amb',n('month')],['soon','Due in next 60 days','',n('soon')],['waitpay','Filed, payment awaited','',n('waitpay')],['all','All companies','',all.length]];
+  $('cards').innerHTML=cards.map(c=>'<div class="card '+c[2]+(filter===c[0]?' on':'')+'" data-f="'+c[0]+'"><div class="l">'+c[1]+'</div><div class="n">'+c[3]+'</div></div>').join('');
+  const q=$('q').value.trim().toLowerCase();
+  let list=all.filter(r=>filter==='all'||r.st===filter);
+  if(q)list=list.filter(r=>(r.c.name||'').toLowerCase().includes(q)||(r.c.reg_no||'').toLowerCase().includes(q));
+  list.sort((a,b)=>RANK[a.st]-RANK[b.st]||((a.due||0)-(b.due||0)));
+  $('cnt').textContent=list.length+' shown';
+  if(!list.length){$('tbl').innerHTML='<div class="empty">'+(all.length?'Nothing in this view.':'No companies tracked yet. Use “+ Track a company”.')+'</div>';return}
+  $('tbl').innerHTML='<table><thead><tr><th>Company</th><th>Due</th><th>Status</th><th>Fee</th><th>Payment</th><th>Assignment</th></tr></thead><tbody>'+list.map(r=>{
+    const a=r.ret&&r.ret.assignment_id?ASN[r.ret.assignment_id]:null;
+    return '<tr class="r" data-id="'+r.c.id+'"><td><b>'+esc(r.c.name)+'</b><div class="mut">'+esc(r.c.reg_no||'')+'</div></td>'+
+      '<td>'+(r.due?fmtD(iso(r.due)):'<span class="mut">no month</span>')+(r.st==='overdue'?'<div class="mut" style="color:#991b1b">'+(-r.days)+' days late</div>':'')+'</td>'+
+      '<td>'+pill(r)+'</td><td>'+money(r.ret&&r.ret.cipc_fee)+'</td>'+
+      '<td>'+(r.ret&&r.ret.payment_status?esc(r.ret.payment_status):'')+'</td>'+
+      '<td>'+(a?esc(a.assignment_ref)+' <span class="mut">'+esc(a.status||'')+(a.assigned_to?' · '+esc(a.assigned_to):'')+'</span>':'')+'</td></tr>';
+  }).join('')+'</tbody></table>';
+}
+function pill(r){
+  const m={overdue:['red','Overdue'],month:['amb','Due this month'],soon:['blu','Due soon'],upcoming:['gry','Upcoming'],waitpay:['amb','Filed – payment awaited'],filed:['grn','Filed'],skip:['gry','Not filing']}[r.st];
+  return '<span class="pill '+m[0]+'">'+m[1]+'</span>';
+}
+$('cards').onclick=e=>{const c=e.target.closest('.card');if(!c)return;filter=c.dataset.f;draw()};
+$('q').oninput=draw;
+$('tbl').onclick=e=>{const t=e.target.closest('tr.r');if(t)openPanel(t.dataset.id)};
+
+/* ---------- edit panel ---------- */
+function openPanel(cid){
+  const c=CLIENTS.find(x=>x.id===cid),comp=COMP[cid],ret=RETS[cid]||{};cur={cid,ret};
+  const a=ret.assignment_id?ASN[ret.assignment_id]:null;
+  const staff=[...new Set(CLIENTS.map(x=>x.assigned_to).filter(x=>x&&x!=='Vacant'))].sort();
+  const def=c.assigned_to&&c.assigned_to!=='Vacant'?c.assigned_to:'';
+  $('panel').innerHTML='<div class="hd"><h2>'+esc(c.name)+'</h2><div class="mut">'+esc(c.reg_no||'')+' · '+YEAR+' annual return</div></div><div class="bd">'+
+   '<div class="sec" style="margin-top:0">Company</div><div class="g2"><div class="f"><label>Anniversary month</label><select id="p_m"><option value="">–</option>'+MON.map((m,i)=>'<option value="'+(i+1)+'"'+(comp.anniversary_month===i+1?' selected':'')+'>'+m+'</option>').join('')+'</select></div>'+
+   '<div class="f"><label>Registration date (optional)</label><input type="date" id="p_rd" value="'+esc(comp.registration_date||'')+'"></div></div>'+
+   '<div class="sec">Annual return</div><div class="g2"><div class="f"><label>Annual turnover</label><input type="number" id="p_t" value="'+esc(ret.turnover??'')+'"></div><div class="f"><label>CIPC fee</label><input type="number" id="p_fee" value="'+esc(ret.cipc_fee??'')+'"></div>'+
+   '<div class="f"><label>Tutin quote no.</label><input type="text" id="p_q" value="'+esc(ret.quote_no||'')+'"></div><div class="f"><label>Quote emailed</label><input type="date" id="p_qe" value="'+esc(ret.quote_emailed||'')+'"></div>'+
+   '<div class="f"><label>Tutin invoice no.</label><input type="text" id="p_inv" value="'+esc(ret.invoice_no||'')+'"></div>'+
+   '<div class="f"><label>Payment</label><select id="p_pay"><option value="">–</option>'+['Paid','Awaiting payment','Done without payment','Do not proceed'].map(s=>'<option'+(ret.payment_status===s?' selected':'')+'>'+s+'</option>').join('')+'</select></div></div>'+
+   '<div class="g2"><div class="f"><label class="chk"><input type="checkbox" id="p_f"'+(ret.filed?' checked':'')+'> Filed with CIPC</label></div><div class="f"><label>Date filed</label><input type="date" id="p_fd" value="'+esc(ret.filed_date||'')+'"></div></div>'+
+   '<div class="f"><label>Comments</label><textarea id="p_c" rows="4">'+esc(ret.comments||'')+'</textarea></div>'+
+   '<div class="sec">Assignment</div>'+(a?'<div>'+esc(a.assignment_ref)+' · '+esc(a.status||'')+(a.assigned_to?' · '+esc(a.assigned_to):'')+'</div>':
+     '<div class="g2"><div class="f"><label>Assign to</label><select id="p_as"><option value="">–</option>'+staff.map(s=>'<option'+(s===def?' selected':'')+'>'+esc(s)+'</option>').join('')+'</select></div><div class="f" style="align-self:end"><button id="p_mk">Create assignment</button></div></div>')+
+   '</div><div class="ft"><button id="p_x">Close</button><button class="p" id="p_s">Save</button></div>';
+  $('panel').style.display='flex';$('ov').style.display='block';
+  $('p_x').onclick=closePanel;$('p_s').onclick=()=>save(false);
+  const mk=$('p_mk');if(mk)mk.onclick=makeAssignment;
+}
+function closePanel(){$('panel').style.display='none';$('ov').style.display='none';cur=null}
+$('ov').onclick=closePanel;
+const val=id=>{const v=$(id).value.trim();return v===''?null:v};
+const numv=id=>{const v=val(id);return v==null?null:Number(v)};
+async function save(silent){
+  const cid=cur.cid,m=val('p_m');
+  const comp={client_id:cid,anniversary_month:m?+m:null,registration_date:val('p_rd'),updated_at:new Date().toISOString()};
+  let r=await sb.from('cipc_company').upsert(comp);
+  if(r.error){alert(r.error.message);return false}
+  COMP[cid]=Object.assign(COMP[cid]||{},comp);
+  const ret={client_id:cid,year:YEAR,turnover:numv('p_t'),cipc_fee:numv('p_fee'),quote_no:val('p_q'),quote_emailed:val('p_qe'),invoice_no:val('p_inv'),
+    payment_status:val('p_pay'),filed:$('p_f').checked,filed_date:val('p_fd'),comments:val('p_c'),updated_at:new Date().toISOString()};
+  if(ret.filed&&!ret.filed_date)ret.filed_date=iso(new Date());
+  r=await sb.from('cipc_annual_returns').upsert(ret,{onConflict:'client_id,year'}).select().single();
+  if(r.error){alert(r.error.message);return false}
+  RETS[cid]=r.data;cur.ret=r.data;
+  if(!silent){toast('Saved');closePanel();draw()}
+  return true;
+}
+async function makeAssignment(){
+  if(!(await save(true)))return;
+  const cid=cur.cid,c=CLIENTS.find(x=>x.id===cid),due=dueFor(COMP[cid],YEAR);
+  if(!due){alert('Set the anniversary month first.');return}
+  const who=$('p_as')?$('p_as').value:'';
+  const last=await sb.from('assignments').select('assignment_ref').order('assignment_ref',{ascending:false}).limit(1);
+  const n=last.data&&last.data[0]?parseInt(String(last.data[0].assignment_ref).replace(/\D/g,''),10)+1:1;
+  const ref='ASN-'+String(n).padStart(6,'0');
+  const ins=await sb.from('assignments').insert({assignment_ref:ref,title:'CIPC Annual Return '+YEAR+' — '+c.name,client_id:cid,assigned_to:who||null,
+    due_date:due.getDate()+' '+MON[due.getMonth()]+' '+due.getFullYear(),status:'Not Started',category:'CIPC',period:String(YEAR)}).select().single();
+  if(ins.error){alert(ins.error.message);return}
+  const u=await sb.from('cipc_annual_returns').update({assignment_id:ins.data.id}).eq('client_id',cid).eq('year',YEAR).select().single();
+  if(u.error){alert(u.error.message);return}
+  RETS[cid]=u.data;ASN[ins.data.id]=ins.data;
+  toast('Assignment '+ref+' created');closePanel();draw();
+}
+
+/* ---------- track a company ---------- */
+$('track').onclick=()=>{
+  const free=CLIENTS.filter(c=>!COMP[c.id]&&c.active!==false);
+  cur=null;
+  $('panel').innerHTML='<div class="hd"><h2>Track a company</h2><div class="mut">Add a client to the CIPC overview</div></div><div class="bd">'+
+   '<div class="f"><label>Client</label><select id="t_c"><option value="">Choose…</option>'+free.map(c=>'<option value="'+c.id+'">'+esc(c.name)+(c.reg_no?' — '+esc(c.reg_no):'')+'</option>').join('')+'</select></div>'+
+   '<div class="g2"><div class="f"><label>Anniversary month</label><select id="t_m"><option value="">–</option>'+MON.map((m,i)=>'<option value="'+(i+1)+'">'+m+'</option>').join('')+'</select></div>'+
+   '<div class="f"><label>Registration date (optional)</label><input type="date" id="t_rd"></div></div></div>'+
+   '<div class="ft"><button id="t_x">Close</button><button class="p" id="t_s">Add</button></div>';
+  $('panel').style.display='flex';$('ov').style.display='block';
+  $('t_x').onclick=closePanel;
+  $('t_s').onclick=async()=>{
+    const cid=$('t_c').value,m=$('t_m').value,rd=$('t_rd').value;
+    if(!cid)return alert('Choose a client.');
+    if(!m&&!rd)return alert('Enter the anniversary month or the registration date.');
+    const month=m?+m:new Date(rd+'T00:00:00').getMonth()+1;
+    const row={client_id:cid,anniversary_month:month,registration_date:rd||null};
+    const r=await sb.from('cipc_company').upsert(row);
+    if(r.error)return alert(r.error.message);
+    COMP[cid]=row;toast('Added');closePanel();draw();
+  };
+};
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';setTimeout(()=>t.style.display='none',2200)}
+initAuth();
+</script>
+</body></html>
