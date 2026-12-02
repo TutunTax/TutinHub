@@ -72,7 +72,7 @@ const MENU=[
  {l:'',items:[['Home','home']]},
  {l:'Daily work',items:[['Clients','ProTax.html','clients'],['Assignments','ProTax.html','assign'],['Time','Time.html'],['Returns','ProTax.html','clients']]},
  {l:'Compliance',items:[['CIPC Tool',null]]},
- {l:'Accounting',items:[['TutinBooks',null],['Asset Register',null],['Bad Debt Register',null]]},
+ {l:'Accounting',items:[['TutinBooks','TutinBooks.html'],['Import Books','Import_Books.html'],['Asset Register',null],['Bad Debt Register',null]]},
  {l:'Advisory',items:[['Management Reports',null],['Home Office Apportionment','Home_Office_Apportionment.html']]}
 ];
 const nav=document.getElementById('nav'),f=document.getElementById('f'),home=document.getElementById('home');
@@ -80,9 +80,14 @@ let active='Home';
 function drawNav(){
   nav.innerHTML=MENU.map(g=>(g.l?'<div class="nl">'+g.l+'</div>':'')+g.items.map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'"><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>').join('')).join('');
 }
-function open_(name){
+async function leave(){
+  // let the page we are leaving save any unsaved work first
+  try{const w=f.contentWindow;if(w&&w.__tutinFlush)await Promise.race([w.__tutinFlush(),new Promise(r=>setTimeout(r,6000))])}catch(e){}
+}
+async function open_(name){
   const it=MENU.flatMap(g=>g.items).find(i=>i[0]===name);
   if(!it||!it[1])return;
+  await leave();
   active=name;drawNav();
   if(it[1]==='home'){f.hidden=true;home.hidden=false;if(Tutin.profile)loadHome().catch(()=>{});return}
   home.hidden=true;f.hidden=false;
@@ -91,8 +96,14 @@ function open_(name){
     let n=0;
     const run=()=>{
       const w=f.contentWindow;
-      let ok=false;try{ok=!!w.eval('typeof _account!=="undefined"&&_account&&DB.clients.length>0')}catch(e){}
-      if(!ok){if(n++<100)setTimeout(run,200);return}
+      let ok=false;
+      try{
+        const base=!!w.eval('typeof _account!=="undefined"&&_account&&DB.clients.length>0');
+        // ProTax also needs its user/role loaded (that is what shows the admin tabs such as Deploy)
+        const user=!!w.eval('typeof _ttInitDone!=="undefined"&&_ttInitDone');
+        ok=base&&(user||n>=75);
+      }catch(e){}
+      if(!ok){if(n++<150)setTimeout(run,200);return}
       try{
         if(!w.document.getElementById('hub-css')){const st=w.document.createElement('style');st.id='hub-css';st.textContent='.asn-ov-close,.tt-close,#asn-btn,#tt-btn{display:none !important}';w.document.head.appendChild(st)}
         try{w.closeAssignmentsOverlay()}catch(e){}

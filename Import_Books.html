@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import Books — Tutin</title>
+<style>
+*{box-sizing:border-box}body{font-family:'Segoe UI',system-ui,sans-serif;margin:0;background:#f4f6f8;color:#111827;font-size:14px}
+.wrap{max-width:1100px;margin:0 auto;padding:22px}
+h1{font-size:20px;margin:0 0 4px}p.sub{color:#6b7280;margin:0 0 16px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:16px;margin-bottom:14px}
+button{font:inherit;cursor:pointer;border-radius:6px;border:1px solid #d1d5db;background:#fff;padding:7px 14px}
+button.p{background:#840811;color:#fff;border-color:#840811;font-weight:600}button:disabled{opacity:.5;cursor:default}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;padding:6px 8px;border-bottom:1px solid #e5e7eb}
+td{padding:6px 8px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+input[type=text],select{font:inherit;padding:5px 7px;border:1px solid #d1d5db;border-radius:5px;width:100%}
+.ok{color:#166534;font-weight:600}.bad{color:#b91c1c;font-weight:600}.mut{color:#6b7280;font-size:12px}
+</style></head><body>
+<div class="wrap">
+  <h1>Import Books</h1>
+  <p class="sub">Choose one or more TutinBooks JSON files. Each becomes a book under the client you pick. After each import the books are read back and the totals compared with the file.</p>
+  <div class="card">
+    <input type="file" id="files" accept=".json" multiple>
+    <button class="p" id="go" disabled style="margin-left:12px">Import selected</button>
+    <span class="mut" id="msg" style="margin-left:10px"></span>
+  </div>
+  <div class="card" id="tbl" hidden>
+    <table><thead><tr><th></th><th>File</th><th>Client</th><th>Book name</th><th>FY end month</th><th>Journals</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-data.js"></script>
+<script src="books-db.js"></script>
+<script>
+const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let CLIENTS=[],items=[];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const norm=s=>String(s||'').toLowerCase().replace(/\(pty\)|ltd|limited|cc|inc|[^a-z0-9]/g,'');
+
+async function onTutinReady(){
+  CLIENTS=await tutinLoadClients();
+  $('msg').textContent='Signed in. Choose files.';
+}
+initAuth();
+
+function guess(name){
+  const n=norm(name);if(!n)return'';
+  let c=CLIENTS.find(x=>norm(x.companyName)===n);
+  if(!c)c=CLIENTS.find(x=>norm(x.companyName).includes(n)||n.includes(norm(x.companyName)));
+  return c?c._spId:'';
+}
+$('files').onchange=async e=>{
+  items=[];
+  for(const f of e.target.files){
+    try{
+      const state=JSON.parse(await f.text());
+      if(!state||!Array.isArray(state.transactions)||!state.accounts)throw new Error('not a TutinBooks file');
+      const cl=state.client||{};
+      const fy=cl.selectedCY||(cl.reportDate?cl.reportDate.slice(0,4):'');
+      const m=cl.reportDate?parseInt(cl.reportDate.slice(5,7),10):2;
+      items.push({file:f.name,state,clientId:guess(cl.name),name:(cl.name||f.name.replace(/\.json$/i,''))+(fy?' – FY'+fy:''),fyEnd:m||2,on:true,status:''});
+    }catch(err){items.push({file:f.name,error:err.message})}
+  }
+  draw();
+};
+function draw(){
+  $('tbl').hidden=!items.length;
+  $('rows').innerHTML=items.map((it,i)=>it.error?
+    `<tr><td></td><td>${esc(it.file)}</td><td colspan="5" class="bad">${esc(it.error)}</td></tr>`:
+    `<tr><td><input type="checkbox" data-i="${i}" data-k="on" ${it.on?'checked':''}></td>
+     <td>${esc(it.file)}<div class="mut">${esc(it.state.client&&it.state.client.name||'')}</div></td>
+     <td><select data-i="${i}" data-k="clientId"><option value="">— choose client —</option>${CLIENTS.map(c=>`<option value="${c._spId}" ${c._spId===it.clientId?'selected':''}>${esc(c.companyName)}</option>`).join('')}</select></td>
+     <td><input type="text" data-i="${i}" data-k="name" value="${esc(it.name)}"></td>
+     <td><select data-i="${i}" data-k="fyEnd">${MON.map((m,k)=>`<option value="${k+1}" ${k+1===it.fyEnd?'selected':''}>${m}</option>`).join('')}</select></td>
+     <td>${it.state.transactions.length}</td>
+     <td id="res${i}" class="${it.cls||''}">${esc(it.status)}</td></tr>`).join('');
+  $('go').disabled=!items.some(i=>!i.error);
+}
+$('rows').addEventListener('input',e=>{
+  const t=e.target,i=t.dataset.i,k=t.dataset.k;if(i==null)return;
+  items[i][k]=k==='on'?t.checked:(k==='fyEnd'?parseInt(t.value,10):t.value);
+});
+$('go').onclick=async()=>{
+  $('go').disabled=true;
+  const who=_account&&_account.username;
+  for(let i=0;i<items.length;i++){
+    const it=items[i];if(it.error||!it.on||it.done)continue;
+    const set=(m,c)=>{it.status=m;it.cls=c||'';const el=$('res'+i);if(el){el.textContent=m;el.className=c||''}};
+    if(!it.clientId){set('Choose a client','bad');continue}
+    try{
+      const before=BooksDB.totals(BooksDB.normalise(JSON.parse(JSON.stringify(it.state)),it.fyEnd));
+      const r=await BooksDB.importState(it.clientId,it.name.trim()||it.file,JSON.parse(JSON.stringify(it.state)),it.fyEnd,who,m=>set(m));
+      set('Checking…');
+      const back=await BooksDB.load(r.bookId),after=BooksDB.totals(back.state);
+      const same=before.txns===after.txns&&before.lines===after.lines&&before.dr===after.dr&&before.cr===after.cr
+        &&before.notes===after.notes&&before.contacts===after.contacts&&before.cashbooks===after.cashbooks
+        &&Object.keys(before.per).every(a=>after.per[a]&&Math.abs(after.per[a].d-before.per[a].d)<0.005&&Math.abs(after.per[a].c-before.per[a].c)<0.005);
+      if(same){
+        it.done=true;
+        set('OK — '+after.txns+' journals, debits '+after.dr.toLocaleString('en-ZA',{minimumFractionDigits:2})+(r.addedAccounts.length?' · '+r.addedAccounts.length+' account(s) only in journals were added to the chart':''),'ok');
+      }else{
+        set('MISMATCH — file: '+before.txns+' journals / '+before.dr+' debits; database: '+after.txns+' / '+after.dr+'. Book kept so you can look; tell Claude.','bad');
+      }
+    }catch(err){set('Failed: '+err.message,'bad')}
+  }
+  $('go').disabled=false;
+};
+</script></body></html>
