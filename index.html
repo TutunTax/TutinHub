@@ -105,7 +105,6 @@ function open_(name){
   };
   if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]}else go();
 }
-window.addEventListener('message',e=>{if(e.data&&e.data.tutinNav)open_(e.data.tutinNav)});
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)open_(b.dataset.n)});
 async function label(id){
   const lab=document.getElementById('clabel'),clr=document.getElementById('cclr');
