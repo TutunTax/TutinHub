@@ -93,17 +93,16 @@ function open_(name){
       let ok=false;try{ok=!!w.eval('typeof _account!=="undefined"&&_account&&DB.clients.length>0')}catch(e){}
       if(!ok){if(n++<100)setTimeout(run,200);return}
       try{
-        w.eval('window.__hubQuiet=true');
+        if(!w.document.getElementById('hub-css')){const st=w.document.createElement('style');st.id='hub-css';st.textContent='.asn-ov-close,.tt-close,#asn-btn,#tt-btn{display:none !important}';w.document.head.appendChild(st)}
         try{w.closeAssignmentsOverlay()}catch(e){}
         try{w.closeTT()}catch(e){}
-        w.eval('window.__hubQuiet=false');
         if(it[2]==='assign')w.openAssignmentsOverlay();
         else if(it[2]==='time')w.openTT();
       }catch(e){}
     };
     run();
   };
-  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]}else go();
+  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v=20261202c'}else go();
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)open_(b.dataset.n)});
 async function label(id){
