@@ -93,18 +93,19 @@ function open_(name){
       let ok=false;try{ok=!!w.eval('typeof _account!=="undefined"&&_account&&DB.clients.length>0')}catch(e){}
       if(!ok){if(n++<100)setTimeout(run,200);return}
       try{
+        w.eval('window.__hubQuiet=true');
+        try{w.closeAssignmentsOverlay()}catch(e){}
+        try{w.closeTT()}catch(e){}
+        w.eval('window.__hubQuiet=false');
         if(it[2]==='assign')w.openAssignmentsOverlay();
         else if(it[2]==='time')w.openTT();
-        else{ // Clients / Returns: close any open overlay so the client screen shows
-          try{w.closeAssignmentsOverlay()}catch(e){}
-          try{w.closeTT()}catch(e){}
-        }
       }catch(e){}
     };
     run();
   };
   if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]}else go();
 }
+window.addEventListener('message',e=>{if(e.data&&e.data.tutinNav)open_(e.data.tutinNav)});
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)open_(b.dataset.n)});
 async function label(id){
   const lab=document.getElementById('clabel'),clr=document.getElementById('cclr');

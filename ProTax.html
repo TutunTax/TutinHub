@@ -7631,6 +7631,19 @@ window.closeAssignmentsOverlay = function() {
 
 initAuth();
 
+
+// When ProTax runs inside the hub, tell the hub to highlight Clients when an overlay is closed with its Back button
+(function(){
+  if(window.self===window.top)return;
+  ['closeAssignmentsOverlay','closeTT'].forEach(function(n){
+    const o=window[n];if(typeof o!=='function')return;
+    window[n]=function(){
+      const r=o.apply(this,arguments);
+      if(!window.__hubQuiet){try{parent.postMessage({tutinNav:'Clients'},'*');}catch(e){}}
+      return r;
+    };
+  });
+})();
 </script>
 
 <!-- ═══════════════════════════════════════════════════════
