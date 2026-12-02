@@ -210,6 +210,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="tutin-core.js"></script>
+<script src="assets-store.js"></script>
 </head>
 <body>
 
@@ -1243,7 +1244,7 @@ function showToast(msg, type = '') {
 // ═══════════════════════════════════════════════════════
 // LOAD / SAVE
 // ═══════════════════════════════════════════════════════
-let curClientId = null, _lastSaved = null, _saving = false;
+let curClientId = null, _lastSaved = null, _saving = false, _rows = null;
 
 
 
@@ -3855,10 +3856,16 @@ async function openCurrent() {
       id = c.id; Tutin.setCurrentClient(id); clients = await Tutin.clients();
     }
     const cl = clients.find(x => x.id === id) || {};
-    const d = await Tutin.docLoad('asset-register', id);
+    const R = await AssetStore.load(Tutin.sb, id);
     curClientId = id;
-    if (d) { _processLoadedData(d, cl); }
-    else { _processLoadedData(blankRegister(cl.name, cl), cl); showTab('settings'); }
+    if (R.asset_settings.length) {
+      const d = AssetStore.fromRows(R);
+      _rows = AssetStore.toRows(id, d);      // baseline: what is already stored
+      _processLoadedData(d, cl);
+    } else {
+      _rows = null;                          // nothing stored yet: first save writes everything
+      _processLoadedData(blankRegister(cl.name, cl), cl); showTab('settings');
+    }
   } catch (e) { alert('Could not open: ' + e.message); }
 }
 async function saveClient() {
@@ -3867,7 +3874,7 @@ async function saveClient() {
   if (json === _lastSaved) return;
   _saving = true; _setSaveState('Saving…');
   try {
-    await Tutin.docSave('asset-register', curClientId, db);
+    _rows = await AssetStore.save(Tutin.sb, curClientId, db, _rows);
     _lastSaved = json; _markClean(); _setSaveState('Saved');
   } catch (e) { _setSaveState('Not saved — will retry'); console.error(e); }
   _saving = false;

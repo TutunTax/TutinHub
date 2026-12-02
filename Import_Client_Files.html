@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>Import client files to Tutin</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="tutin-core.js"></script>
+<script src="tutin-core.js"></script><script src="assets-store.js"></script>
 <style>body{font-family:system-ui,Segoe UI,sans-serif;margin:24px;color:#1d2433;max-width:1000px}h1{font-size:22px;color:#840811}table{border-collapse:collapse;width:100%;margin-top:14px;font-size:14px}th,td{border-bottom:1px solid #e3e6ec;padding:8px;text-align:left}th{font-size:12px;text-transform:uppercase;color:#6b7280}select,button{font-size:14px;padding:8px}button{background:#840811;color:#fff;border:0;border-radius:6px;font-weight:600;cursor:pointer}.ok{color:#15803d;font-weight:600}.bad{color:#b91c1c;font-weight:600}</style></head>
 <body>
 <h1>Import client files</h1>
@@ -41,7 +41,7 @@ document.getElementById('go').onclick=async()=>{
     const it=items[i],r=document.getElementById('r'+i);
     if(it.err)continue;
     if(!it.cid){r.textContent='Skipped (no client)';r.className='bad';continue}
-    try{await Tutin.docSave(app,it.cid,it.data);r.textContent='Imported';r.className='ok'}catch(x){r.textContent='Failed: '+x.message;r.className='bad'}
+    try{if(app==='asset-register'){const prev=await AssetStore.load(Tutin.sb,it.cid);await AssetStore.save(Tutin.sb,it.cid,it.data,prev.asset_settings.length?AssetStore.toRows(it.cid,AssetStore.fromRows(prev)):null)}else await Tutin.docSave(app,it.cid,it.data);r.textContent='Imported';r.className='ok'}catch(x){r.textContent='Failed: '+x.message;r.className='bad'}
   }
 };
 Tutin.ready();
