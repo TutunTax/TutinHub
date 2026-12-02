@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clients — Tutin</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1d2433;font-size:14px;display:flex}
+button,select,input,textarea{font:inherit}
+button{cursor:pointer;border-radius:7px;border:1px solid #d1d5db;background:#fff;padding:7px 14px;color:#1d2433}
+button.p{background:#840811;color:#fff;border-color:#840811;font-weight:600}
+button.d{color:#991b1b;border-color:#f3b4b4}
+button.s{padding:4px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=text],input[type=number],input[type=date],input[type=email],textarea{padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;width:100%;color:#1d2433}
+textarea{resize:vertical;min-height:70px}
+#side{width:320px;flex-shrink:0;background:#fff;border-right:1px solid #e3e6ec;display:flex;flex-direction:column;min-height:0}
+#side .top{padding:12px;border-bottom:1px solid #eef0f4;display:flex;flex-direction:column;gap:8px}
+#side .row{display:flex;gap:6px}
+#list{flex:1;overflow:auto}
+.ci{padding:10px 14px;border-bottom:1px solid #f0f2f5;cursor:pointer;border-left:3px solid transparent}
+.ci:hover{background:#faf5f5}.ci.on{background:#fff0f1;border-left-color:#840811}
+.ci.off .nm{color:#9ca3af}
+.ci .nm{font-weight:600}.ci .rg{font-size:12px;color:#6b7280;display:flex;gap:8px;align-items:center;margin-top:2px}
+.tc{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;color:#fff;font-size:9px;font-weight:800}
+#side .ft{padding:10px 12px;border-top:1px solid #eef0f4;display:flex;justify-content:space-between;align-items:center;color:#6b7280;font-size:13px}
+#fp{display:none;padding:10px 12px;border-bottom:1px solid #eef0f4;background:#fafafa}
+#fp label{display:block;font-size:12px;font-weight:600;color:#374151;margin:6px 0 2px}
+#main{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+#empty{margin:auto;color:#6b7280;text-align:center}
+#view{display:none;flex-direction:column;min-height:0;flex:1}
+#hd{background:#fff;border-bottom:1px solid #e3e6ec;padding:14px 24px 0}
+#hd h1{margin:0;font-size:22px;color:#1d2433;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.meta{color:#5b6475;font-size:13px;margin-top:3px;display:flex;gap:14px;flex-wrap:wrap}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.chip{padding:6px 12px;border-radius:8px;border:1px solid #e5e7eb;background:#f3f4f6}
+.chip small{display:block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.7}
+.chip b{font-size:12px}
+.chip.y{background:#dcfce7;border-color:#bbf7d0;color:#166534}.chip.w{background:#fef9c3;border-color:#fef08a;color:#854d0e}
+.tabs{display:flex;gap:4px;margin-top:4px;overflow-x:auto}
+.tab{padding:10px 16px;cursor:pointer;color:#5b6475;border-bottom:3px solid transparent;font-weight:600;white-space:nowrap}
+.tab.on{color:#840811;border-bottom-color:#840811}
+#pane{flex:1;overflow:auto;padding:20px 24px 60px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.g{background:#dcfce7;color:#166534}.badge.r{background:#fee2e2;color:#991b1b}.badge.b{background:#dbeafe;color:#1e40af}.badge.a{background:#fef3c7;color:#92400e}.badge.n{background:#eef0f4;color:#4b5563}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:16px}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:10px;overflow:hidden;margin-bottom:16px}
+.grid .card{margin-bottom:0}
+.card>h3{margin:0;padding:11px 16px;background:#fafafa;border-bottom:1px solid #e3e6ec;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#840811;display:flex;justify-content:space-between;align-items:center}
+.card>h3 button{text-transform:none;letter-spacing:0}
+.card .bd{padding:4px 16px 12px}
+.fr{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid #f0f2f5}
+.fr:last-child{border-bottom:0}
+.fr .l{font-size:12px;color:#6b7280;min-width:140px;flex-shrink:0;padding-top:1px}.fr .v{font-weight:600;flex:1;white-space:pre-line;word-break:break-word}
+.cp{background:none;border:0;padding:0 4px;color:#9ca3af;cursor:pointer}.cp:hover{color:#840811}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;padding:8px 10px;border-bottom:1px solid #e3e6ec;background:#fafafa;white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
+td.r,th.r{text-align:right}
+tr.k{cursor:pointer}tr.k:hover{background:#faf5f5}
+.mut{color:#6b7280;font-size:12px}
+.empty{padding:22px;text-align:center;color:#6b7280}
+.note{background:#eff6ff;border:1px solid #bfdbfe;border-radius:6px;padding:10px 14px;margin:8px 0;font-size:13px;color:#1e40af}
+.warn{background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:9px 14px;margin:0 0 10px;font-size:13px;color:#92400e}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+#ov{position:fixed;inset:0;background:rgba(15,23,42,.4);display:none;z-index:50;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+#md{background:#fff;border-radius:12px;width:720px;max-width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#md .h{padding:16px 20px;border-bottom:1px solid #e3e6ec;font-size:18px;font-weight:700;color:#840811}
+#md .b{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#md .b .full{grid-column:1/-1}
+#md .b .sec{grid-column:1/-1;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#840811;font-weight:700;margin-top:6px}
+#md label{display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:3px}
+#md .chk{display:flex;gap:8px;align-items:center;margin-top:20px}#md .chk input{width:auto}
+#md .f{padding:12px 20px;border-top:1px solid #e3e6ec;display:flex;gap:8px;justify-content:flex-end}
+#md .err{color:#b91c1c;font-size:13px;padding:0 20px 8px}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:200}
+@media(max-width:800px){#side{width:220px}.grid{grid-template-columns:1fr}#md .b{grid-template-columns:1fr}}
+</style></head><body>
+<div id="side">
+  <div class="top">
+    <div class="row"><input type="text" id="q" placeholder="Search clients"><button id="fb" title="Filters">Filters</button></div>
+  </div>
+  <div id="fp">
+    <label>Entity type</label><select id="f-ent"><option value="">All</option><option value="Company">Company (Pty) Ltd</option><option value="CC">CC</option><option value="SoleProp">Sole Proprietor</option><option value="Individual">Individual</option><option value="Trust">Trust</option></select>
+    <label>Assigned to</label><select id="f-asg"><option value="">All</option></select>
+    <label>Tax clearance</label><select id="f-tc"><option value="">All</option><option>Yes</option><option>No</option></select>
+    <label>Provisional tax payer</label><select id="f-prov"><option value="">All</option><option>Yes</option><option>No</option></select>
+    <label>VAT vendor</label><select id="f-vat"><option value="">All</option><option value="_reg">Any VAT vendor</option><option>Not Registered</option><option>Category A</option><option>Category B</option><option>Category C</option></select>
+    <label>Employer</label><select id="f-emp"><option value="">All</option><option>Yes</option><option>No</option><option>Zero Return</option></select>
+    <label style="display:flex;gap:7px;align-items:center;margin-top:10px"><input type="checkbox" id="f-inact" style="width:auto"> Show inactive clients</label>
+    <div style="margin-top:8px"><button class="s" id="f-clr">Clear all</button></div>
+  </div>
+  <div id="list"></div>
+  <div class="ft"><span id="cnt"></span><button class="p s" id="newc">+ New client</button></div>
+</div>
+<div id="main">
+  <div id="empty"><div style="font-size:34px">📋</div><h3 style="margin:6px 0">Select a client</h3><div>Choose a client on the left, or use the client picker at the top.</div></div>
+  <div id="view">
+    <div id="hd">
+      <div style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start">
+        <div><h1 id="h-name"></h1><div class="meta" id="h-meta"></div></div>
+        <button class="p" id="h-edit">Edit</button>
+      </div>
+      <div class="chips" id="h-chips"></div>
+      <div class="tabs" id="tabs"></div>
+    </div>
+    <div id="pane"></div>
+  </div>
+</div>
+<div id="ov"><div id="md"></div></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<script>
+const sb=Tutin.sb;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ENT={Company:'Company (Pty) Ltd',CC:'CC',SoleProp:'Sole Proprietor',Individual:'Individual',Trust:'Trust'};
+const AVATAR={Company:'🏢',CC:'🏢',SoleProp:'👤',Individual:'👤',Trust:'🤝'};
+const TABS=[['details','Client Details'],['directors','Directors'],['shares','Shareholders'],['bo','Beneficial ownership'],['notes','Notes'],['asn','Assignments'],['returns','Returns']];
+const PTYPES=['Natural person','Company','Trust','Nominee','Other legal entity'];
+const TXTYPES=['Issue','Transfer','Cancel Certificate','Reissue Certificate','Share Cancellation','Split / adjustment'];
+let CL=[],USERS=[],cur=null,tab='details',D={};
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2600)}
+const fail=(e,m)=>{console.error(e);toast((m||'Something went wrong')+': '+(e.message||e))};
+const num=x=>{const n=Number(x);return isFinite(n)?n:0};
+const pct=x=>(Math.round(num(x)*100)/100)+'%';
+const fdate=d=>d?String(d).slice(0,10):'';
+
+// ---------- generic form dialog ----------
+// fields: {k,l,t:text|email|date|number|area|select|check|sec, o:[[value,label]|string], full}
+function dialog(title,fields,vals,opt){
+  opt=opt||{};vals=vals||{};
+  return new Promise(res=>{
+    const ctl=f=>{
+      const v=vals[f.k]==null?'':vals[f.k];
+      if(f.t==='sec')return '<div class="sec">'+esc(f.l)+'</div>';
+      let c;
+      if(f.t==='area')c='<textarea id="d_'+f.k+'">'+esc(v)+'</textarea>';
+      else if(f.t==='select'){c='<select id="d_'+f.k+'">'+(f.o||[]).map(o=>{const a=Array.isArray(o)?o:[o,o];return '<option value="'+esc(a[0])+'"'+(String(a[0])===String(v)?' selected':'')+'>'+esc(a[1])+'</option>'}).join('')+'</select>'}
+      else if(f.t==='check')return '<div class="chk"><input type="checkbox" id="d_'+f.k+'"'+(v===true?' checked':'')+'><label style="margin:0">'+esc(f.l)+'</label></div>';
+      else c='<input type="'+(f.t||'text')+'" id="d_'+f.k+'" value="'+esc(v)+'"'+(f.t==='number'?' step="any"':'')+'>';
+      return '<div'+(f.full||f.t==='area'?' class="full"':'')+'><label>'+esc(f.l)+'</label>'+c+'</div>';
+    };
+    $('md').innerHTML='<div class="h">'+esc(title)+'</div><div class="b">'+fields.map(ctl).join('')+'</div><div class="err" id="d_err"></div><div class="f">'+(opt.del?'<button class="d" id="d_del" style="margin-right:auto">Delete</button>':'')+'<button id="d_x">Cancel</button><button class="p" id="d_ok">'+(opt.ok||'Save')+'</button></div>';
+    $('ov').style.display='flex';
+    const close=r=>{$('ov').style.display='none';res(r)};
+    const read=()=>{const o={};fields.forEach(f=>{if(f.t==='sec')return;const e=$('d_'+f.k);o[f.k]=f.t==='check'?e.checked:(f.t==='number'?(e.value===''?null:Number(e.value)):e.value.trim())});return o};
+    $('d_x').onclick=()=>close(null);
+    $('d_ok').onclick=()=>{const v=read();const m=opt.check?opt.check(v):'';if(m){$('d_err').textContent=m;return}close({v})};
+    if(opt.del)$('d_del').onclick=()=>{if(confirm('Delete this record? This cannot be undone.'))close({del:true})};
+    if(opt.onchange)fields.forEach(f=>{const e=$('d_'+f.k);if(e)e.addEventListener('change',()=>opt.onchange(f.k,e))});
+    const first=$('md').querySelector('input,select,textarea');if(first)first.focus();
+  });
+}
+
+// ---------- clients list ----------
+async function loadClients(){
+  let rows=[],from=0;
+  for(;;){const r=await sb.from('clients').select('*').order('name').range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000}
+  CL=rows;
+}
+function filtered(){
+  const q=$('q').value.trim().toLowerCase(),fe=$('f-ent').value,fa=$('f-asg').value,ft=$('f-tc').value,fp=$('f-prov').value,fv=$('f-vat').value,fm=$('f-emp').value,inact=$('f-inact').checked;
+  return CL.filter(c=>{
+    const off=(c.status||'Active')==='Inactive'||c.active===false;
+    if(off&&!inact)return false;
+    if(q&&!((c.name||'').toLowerCase().includes(q)||(c.reg_no||'').toLowerCase().includes(q)||(c.tax_ref||'').toLowerCase().includes(q)))return false;
+    if(fe&&c.entity_type!==fe)return false;
+    if(fa&&(c.assigned_to||'').trim()!==fa)return false;
+    if(ft&&c.tax_clearance!==ft)return false;
+    if(fp&&c.provisional_taxpayer!==fp)return false;
+    if(fv==='_reg'){if(!c.vat_vendor||c.vat_vendor==='Not Registered')return false}else if(fv&&c.vat_vendor!==fv)return false;
+    if(fm&&c.employer!==fm)return false;
+    return true;
+  });
+}
+const isOff=c=>(c.status||'Active')==='Inactive'||c.active===false;
+function drawList(){
+  const rows=filtered();
+  const act=rows.filter(c=>!isOff(c)),off=rows.filter(isOff);
+  $('cnt').textContent=act.length+' client'+(act.length===1?'':'s')+(off.length?' · '+off.length+' inactive':'');
+  $('list').innerHTML=rows.length?act.concat(off).map(c=>{
+    const tc=c.tax_clearance==='Yes'?'<span class="tc" style="background:#166534" title="Tax clearance: Yes">TC</span>':c.tax_clearance==='No'?'<span class="tc" style="background:#dc2626" title="No tax clearance">TC</span>':'';
+    return '<div class="ci'+(isOff(c)?' off':'')+(cur&&cur.id===c.id?' on':'')+'" data-id="'+c.id+'"><div class="nm">'+esc(c.name)+'</div><div class="rg">'+(c.reg_no?'<span>'+esc(c.reg_no)+'</span>':'')+(c.assigned_to?'<span>'+esc(c.assigned_to)+'</span>':'')+tc+'</div></div>';
+  }).join(''):'<div class="empty">No clients match.</div>';
+}
+$('list').onclick=e=>{const d=e.target.closest('[data-id]');if(d)select(d.dataset.id,true)};
+['q','f-ent','f-asg','f-tc','f-prov','f-vat','f-emp','f-inact'].forEach(i=>$(i).addEventListener('input',drawList));
+$('fb').onclick=()=>{const p=$('fp');p.style.display=p.style.display==='block'?'none':'block'};
+$('f-clr').onclick=()=>{['f-ent','f-asg','f-tc','f-prov','f-vat','f-emp'].forEach(i=>$(i).value='');$('f-inact').checked=false;$('q').value='';drawList()};
+
+// ---------- selection and header ----------
+async function select(id,announce){
+  const c=CL.find(x=>x.id===id);if(!c)return;
+  cur=c;D={};
+  if(announce)Tutin.setCurrentClient(id);
+  drawList();drawHead();showTab(tab);
+}
+function drawHead(){
+  const c=cur;
+  if(!c){$('empty').style.display='block';$('view').style.display='none';return}
+  $('empty').style.display='none';$('view').style.display='flex';
+  const on=!isOff(c);
+  $('h-name').innerHTML='<span>'+(AVATAR[c.entity_type]||'🏢')+'</span> '+esc(c.name)+' <span class="badge '+(on?'g':'r')+'">'+(on?'Active':'Inactive')+'</span>';
+  const m=[];
+  if(c.entity_type)m.push(esc(ENT[c.entity_type]||c.entity_type));
+  if(c.assigned_to)m.push('Assigned to <b>'+esc(c.assigned_to)+'</b>');
+  if(c.reg_no)m.push('Reg: '+esc(c.reg_no));
+  if(c.fy_end)m.push('YE '+esc(c.fy_end));
+  $('h-meta').innerHTML=m.join('<span style="color:#d1d5db">|</span>');
+  const chip=(l,y,t)=>'<div class="chip '+(y?'y':(t==='No'||t==='Not registered'?'':'w'))+'"><small>'+l+'</small><b>'+esc(t)+'</b></div>';
+  const vat=c.vat_vendor&&c.vat_vendor!=='Not Registered'?c.vat_vendor:'Not registered';
+  $('h-chips').innerHTML=chip('Provisional tax',c.provisional_taxpayer==='Yes',c.provisional_taxpayer||'No')+chip('VAT',vat!=='Not registered',vat)+chip('Employer',c.employer==='Yes',c.employer||'No')+chip('Tax clearance',c.tax_clearance==='Yes',c.tax_clearance||'No');
+  $('tabs').innerHTML=TABS.map(t=>'<div class="tab'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</div>').join('');
+}
+$('tabs').onclick=e=>{const t=e.target.closest('[data-t]');if(t)showTab(t.dataset.t)};
+async function showTab(t){
+  tab=t;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
+  const p=$('pane');p.innerHTML='<div class="empty">Loading…</div>';
+  const id=cur.id;
+  try{
+    const html=await RENDER[t]();
+    if(cur&&cur.id===id&&tab===t)p.innerHTML=html;
+  }catch(e){p.innerHTML='<div class="empty">Could not load this tab. '+esc(e.message||e)+'</div>';console.error(e)}
+}
+const refresh=()=>showTab(tab);
+
+// ---------- details ----------
+const fr=(l,v,cp)=>v?'<div class="fr"><div class="l">'+l+'</div><div class="v">'+esc(v)+(cp?'<button class="cp" data-cp="'+esc(v)+'" title="Copy">⧉</button>':'')+'</div></div>':'';
+const card=(t,body)=>'<div class="card"><h3>'+t+'</h3><div class="bd">'+body+'</div></div>';
+document.addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(b){navigator.clipboard.writeText(b.dataset.cp);toast('Copied')}});
+async function detailsHtml(){
+  const c=cur;
+  const co=fr('Registration no',c.reg_no,1)+fr('Entity type',ENT[c.entity_type]||c.entity_type)+fr('Financial year end',c.fy_end)+fr('CIPC renewal month',c.cipc_renewal_month)+fr('Nature of business',c.nature_of_business)+fr('Business address',c.business_address)+fr('Business tel',c.business_tel,1)+fr('Contact person',c.contact_person)+fr('Assigned to',c.assigned_to);
+  const sars=fr('Tax number',c.tax_ref,1)+fr('VAT number',c.vat_no,1)+fr('VAT vendor',c.vat_vendor)+fr('Tax clearance',c.tax_clearance)+fr('Provisional tax payer',c.provisional_taxpayer)+fr('SIC code',c.sic_code)+fr('Profit code',c.profit_code);
+  const hasReg=c.paye_no||c.uif_no||c.coida_no||c.coida_class||c.customs_code;
+  const reg=hasReg?fr('PAYE number',c.paye_no,1)+fr('UIF number',c.uif_no,1)+fr('COIDA number',c.coida_no,1)+fr('COIDA class',c.coida_class)+fr('Customs code',c.customs_code):'<div class="note">Not registered for PAYE, UIF or COIDA.</div>';
+  const bank=c.bank_details?fr('Bank details',c.bank_details):'<div class="note">No bank details captured.</div>';
+  const int=c.notes?fr('Internal notes',c.notes):'<div class="mut" style="padding:12px 0">No internal notes.</div>';
+  return '<div class="grid">'+card('Company',co||'<div class="mut" style="padding:12px 0">Nothing captured yet.</div>')+card('SARS',sars||'<div class="mut" style="padding:12px 0">Nothing captured yet.</div>')+card('Employer registrations',reg)+card('Banking details',bank)+card('Internal',int)+'</div>';
+}
+
+const CLIENT_FIELDS=[
+  {t:'sec',l:'Company'},
+  {k:'name',l:'Name'},{k:'status',l:'Status',t:'select',o:['Active','Inactive']},
+  {k:'entity_type',l:'Entity type',t:'select',o:[['','— Select —'],...Object.entries(ENT)]},{k:'assigned_to',l:'Assigned to',t:'select',o:[]},
+  {k:'reg_no',l:'Registration number'},{k:'fy_end',l:'Financial year end'},
+  {k:'cipc_renewal_month',l:'CIPC renewal month'},{k:'business_tel',l:'Business tel'},
+  {k:'contact_person',l:'Contact person'},{k:'nature_of_business',l:'Nature of business'},
+  {k:'business_address',l:'Business address',t:'area'},
+  {t:'sec',l:'SARS'},
+  {k:'tax_ref',l:'Tax number'},{k:'vat_no',l:'VAT number'},
+  {k:'vat_vendor',l:'VAT vendor',t:'select',o:['','Not Registered','Category A','Category B','Category C']},{k:'tax_clearance',l:'Tax clearance',t:'select',o:['','Yes','No']},
+  {k:'provisional_taxpayer',l:'Provisional tax payer',t:'select',o:['','Yes','No']},{k:'employer',l:'Employer',t:'select',o:['','Yes','No','Zero Return']},
+  {k:'sic_code',l:'SIC code'},{k:'profit_code',l:'Profit code'},
+  {t:'sec',l:'Employer registrations'},
+  {k:'paye_no',l:'PAYE number'},{k:'uif_no',l:'UIF number'},
+  {k:'coida_no',l:'COIDA number'},{k:'coida_class',l:'COIDA class'},
+  {k:'customs_code',l:'Customs code'},
+  {t:'sec',l:'Banking and internal'},
+  {k:'bank_details',l:'Bank details',t:'area'},{k:'notes',l:'Internal notes',t:'area'}
+];
+function clientFields(){
+  const f=CLIENT_FIELDS.map(x=>Object.assign({},x));
+  f.find(x=>x.k==='assigned_to').o=[['','— Unassigned —']].concat(USERS.map(u=>[u,u]));
+  return f;
+}
+const CK=CLIENT_FIELDS.filter(f=>f.k).map(f=>f.k);
+async function editClient(){
+  const c=cur;
+  const vals=Object.assign({},c);vals.status=(c.status||'Active');
+  const r=await dialog('Edit client',clientFields(),vals,{check:v=>v.name?'':'Name is required',onchange:(k,el)=>{if(k==='entity_type'&&['Company','CC','Trust'].includes(el.value))$('d_provisional_taxpayer').value='Yes'}});
+  if(!r)return;
+  const row={};CK.forEach(k=>row[k]=r.v[k]===''?null:r.v[k]);
+  row.name=r.v.name;row.status=r.v.status||'Active';row.active=row.status!=='Inactive';
+  const u=await sb.from('clients').update(row).eq('id',c.id).select().single();
+  if(u.error)return fail(u.error,'Could not save');
+  Object.assign(c,u.data);toast('Saved');drawList();drawHead();refresh();
+}
+$('h-edit').onclick=editClient;
+$('newc').onclick=async()=>{
+  const r=await dialog('New client',clientFields(),{status:'Active'},{ok:'Create client',check:v=>v.name?'':'Name is required',onchange:(k,el)=>{if(k==='entity_type'&&['Company','CC','Trust'].includes(el.value))$('d_provisional_taxpayer').value='Yes'}});
+  if(!r)return;
+  const row={};CK.forEach(k=>row[k]=r.v[k]===''?null:r.v[k]);
+  row.name=r.v.name;row.status=r.v.status||'Active';row.active=row.status!=='Inactive';
+  row.client_key='_sp_'+Math.random().toString(36).slice(2,10);
+  const i=await sb.from('clients').insert(row).select().single();
+  if(i.error)return fail(i.error,'Could not create client');
+  CL.push(i.data);CL.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+  toast('Client created');select(i.data.id,true);
+};
+
+// ---------- directors ----------
+const DIR_FIELDS=[
+  {k:'name',l:'Full name'},{k:'role',l:'Role / title',t:'select',o:['Director','Member','Trustee','Owner','Public Officer','Other']},
+  {k:'id_number',l:'ID number'},{k:'personal_tax_no',l:'Personal tax number'},
+  {k:'phone',l:'Cell / phone'},{k:'email',l:'Email',t:'email'},
+  {k:'occupation',l:'Occupation'},{k:'interest',l:'Interest %',t:'number'},
+  {k:'appointed',l:'Date appointed',t:'date'},{k:'resigned',l:'Date resigned',t:'date'},
+  {k:'status',l:'Status',t:'select',o:['Active','Resigned']},{k:'signatory',l:'Authorised signatory',t:'check'},
+  {k:'address',l:'Residential address',t:'area'},{k:'notes',l:'Notes',t:'area'}
+];
+async function directorsHtml(){
+  const r=await sb.from('directors').select('*').eq('client_id',cur.id).order('name');
+  if(r.error)throw r.error;D.dirs=r.data;
+  const rows=r.data.map(d=>'<tr class="k" data-dir="'+d.id+'"><td><b>'+esc(d.name)+'</b>'+(d.signatory?' <span class="badge b">Signatory</span>':'')+'<div class="mut">'+esc(d.occupation||'')+'</div></td><td>'+esc(d.role||'')+'</td><td>'+esc(d.id_number||'')+'</td><td>'+esc(d.personal_tax_no||'')+'</td><td>'+esc(d.phone||'')+'<div class="mut">'+esc(d.email||'')+'</div></td><td>'+fdate(d.appointed)+'</td><td><span class="badge '+((d.status||'Active')==='Active'?'g':'n')+'">'+esc(d.status||'Active')+'</span></td></tr>').join('');
+  return '<div class="bar"><button class="p" id="add-dir">+ Add director</button><span class="mut">Directors, members and other office-bearers of this client. The CIPC Tool reads these when it prints documents.</span></div>'+
+    (rows?'<table><thead><tr><th>Name</th><th>Role</th><th>ID number</th><th>Tax number</th><th>Contact</th><th>Appointed</th><th>Status</th></tr></thead><tbody>'+rows+'</tbody></table>':'<div class="empty">No directors captured.</div>');
+}
+async function editDirector(id){
+  const d=id?D.dirs.find(x=>x.id===id):{role:'Director',status:'Active'};
+  const r=await dialog(id?'Edit director':'Add director',DIR_FIELDS,d,{del:!!id,check:v=>v.name?'':'Name is required'});
+  if(!r)return;
+  if(r.del){const x=await sb.from('directors').delete().eq('id',id);if(x.error)return fail(x.error);toast('Deleted');return refresh()}
+  const row={};DIR_FIELDS.forEach(f=>{if(f.k)row[f.k]=(r.v[f.k]===''?null:r.v[f.k])});
+  row.signatory=!!r.v.signatory;row.status=r.v.status||'Active';row.name=r.v.name;
+  let x;
+  if(id)x=await sb.from('directors').update(row).eq('id',id);
+  else{row.client_id=cur.id;row.client_key=cur.client_key;row.client_name=cur.name;row.director_key='_d_'+Math.random().toString(36).slice(2,10);x=await sb.from('directors').insert(row)}
+  if(x.error)return fail(x.error,'Could not save');
+  toast('Saved');refresh();
+}
+
+// ---------- shares ----------
+async function loadShares(){
+  const id=cur.id;
+  const [p,t,s]=await Promise.all([
+    sb.from('client_parties').select('*').eq('client_id',id).order('name'),
+    sb.from('client_share_transactions').select('*').eq('client_id',id).order('tx_date').order('created_at'),
+    sb.from('client_cipc_settings').select('*').eq('client_id',id).maybeSingle()]);
+  [p,t,s].forEach(x=>{if(x.error)throw x.error});
+  D.parties=p.data;D.tx=t.data;D.set=s.data||{};
+}
+const pname=id=>{const p=(D.parties||[]).find(x=>x.id===id);return p?p.name:''};
+const dclass=()=>D.set.default_class||'Ordinary shares';
+function holdings(){
+  const h={};D.parties.forEach(p=>h[p.id]={});
+  D.tx.forEach(t=>{
+    const cls=t.share_class||dclass(),n=num(t.shares);
+    const add=(pid,v)=>{if(!pid)return;h[pid]=h[pid]||{};h[pid][cls]=(h[pid][cls]||0)+v};
+    if(t.tx_type==='Issue')add(t.to_party_id,n);
+    else if(t.tx_type==='Transfer'){add(t.from_party_id,-n);add(t.to_party_id,n)}
+    else if(t.tx_type==='Share Cancellation'||t.tx_type==='Cancellation')add(t.from_party_id,-n);
+    else if(t.tx_type==='Split / adjustment')add(t.to_party_id,n);
+  });
+  return h;
+}
+function holderRows(){
+  const h=holdings();const rows=[];let total=0;
+  D.parties.forEach(p=>Object.entries(h[p.id]||{}).forEach(([cls,sh])=>{if(Math.abs(sh)>1e-9){rows.push({party:p,cls,shares:sh});total+=sh}}));
+  rows.forEach(r=>r.pct=total?r.shares/total*100:0);
+  rows.sort((a,b)=>b.shares-a.shares);
+  return {rows,total};
+}
+function nextCert(){
+  const n=D.tx.map(t=>parseInt(String(t.certificate_no||'').replace(/\D/g,''),10)).filter(x=>isFinite(x));
+  return String((n.length?Math.max(...n):0)+1).padStart(3,'0');
+}
+async function sharesHtml(){
+  await loadShares();
+  const {rows,total}=holderRows(),s=D.set;
+  const warn=[];
+  if(s.authorised_shares&&total>s.authorised_shares)warn.push('Issued shares ('+total+') exceed the authorised shares ('+s.authorised_shares+').');
+  Object.entries(holdings()).forEach(([pid,cl])=>Object.entries(cl).forEach(([c,v])=>{if(v<0)warn.push(pname(pid)+' has a negative '+c+' balance. Check the register.')}));
+  const set=fr('Authorised shares',s.authorised_shares!=null?String(s.authorised_shares):'')+fr('Default share class',s.default_class)+fr('Registered office',s.registered_office||'')+fr('Mandate principal',s.mandate_principal)+fr('Mandate expiry',fdate(s.mandate_expiry));
+  const hold=rows.length?'<table><thead><tr><th>Shareholder</th><th>Class</th><th class="r">Shares</th><th class="r">%</th></tr></thead><tbody>'+rows.map(r=>'<tr><td><b>'+esc(r.party.name)+'</b><div class="mut">'+esc(r.party.party_type)+(r.party.id_no?' · '+esc(r.party.id_no):'')+'</div></td><td>'+esc(r.cls)+'</td><td class="r">'+r.shares+'</td><td class="r">'+pct(r.pct)+'</td></tr>').join('')+'<tr><td colspan="2"><b>Issued shares</b></td><td class="r"><b>'+total+'</b></td><td></td></tr></tbody></table>':'<div class="empty">No shares issued yet.</div>';
+  const parties=D.parties.length?'<table><thead><tr><th>Name</th><th>Type</th><th>ID / reg no</th><th>Contact</th></tr></thead><tbody>'+D.parties.map(p=>'<tr class="k" data-party="'+p.id+'"><td><b>'+esc(p.name)+'</b></td><td>'+esc(p.party_type)+'</td><td>'+esc(p.id_no||'')+'</td><td>'+esc(p.email||p.cell||'')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No shareholders or other parties captured.</div>';
+  const tx=D.tx.length?'<table><thead><tr><th>Date</th><th>Type</th><th>From</th><th>To</th><th class="r">Shares</th><th>Class</th><th>Cert</th><th>Price</th></tr></thead><tbody>'+D.tx.map(t=>'<tr class="k" data-tx="'+t.id+'"><td>'+fdate(t.tx_date)+'</td><td>'+esc(t.tx_type)+'</td><td>'+esc(pname(t.from_party_id))+'</td><td>'+esc(pname(t.to_party_id))+'</td><td class="r">'+num(t.shares)+'</td><td>'+esc(t.share_class||'')+'</td><td>'+esc(t.certificate_no||'')+'</td><td>'+esc(t.price||'')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No share transactions.</div>';
+  return (warn.length?'<div class="warn">'+warn.map(esc).join('<br>')+'</div>':'')+
+    '<div class="grid">'+
+    '<div class="card"><h3>Current shareholding</h3><div class="bd" style="padding:0">'+hold+'</div></div>'+
+    '<div class="card"><h3>Share settings <button class="s" id="sh-set">Edit</button></h3><div class="bd">'+(set||'<div class="mut" style="padding:12px 0">Not captured yet.</div>')+'</div></div></div>'+
+    '<div class="card" style="margin-top:16px"><h3>Shareholders and other parties <button class="s p" id="add-party">+ Add</button></h3><div class="bd" style="padding:0">'+parties+'</div></div>'+
+    '<div class="card"><h3>Share register <button class="s p" id="add-tx">+ Add transaction</button></h3><div class="bd" style="padding:0">'+tx+'</div></div>';
+}
+async function editSettings(){
+  const s=D.set;
+  const r=await dialog('Share settings',[
+    {k:'authorised_shares',l:'Authorised shares',t:'number'},{k:'default_class',l:'Default share class'},
+    {k:'mandate_principal',l:'Mandate principal'},{k:'mandate_expiry',l:'Mandate expiry',t:'date'},
+    {k:'registered_office',l:'Registered office',t:'area'}],s);
+  if(!r)return;
+  const row={client_id:cur.id,updated_at:new Date().toISOString()};
+  ['authorised_shares','default_class','mandate_principal','mandate_expiry','registered_office'].forEach(k=>row[k]=r.v[k]===''?null:r.v[k]);
+  const x=await sb.from('client_cipc_settings').upsert(row,{onConflict:'client_id'});
+  if(x.error)return fail(x.error,'Could not save');
+  toast('Saved');refresh();
+}
+const PARTY_FIELDS=[
+  {k:'name',l:'Name'},{k:'party_type',l:'Type',t:'select',o:PTYPES},
+  {k:'id_no',l:'ID / registration number'},{k:'tax_no',l:'Tax number'},
+  {k:'cell',l:'Cell'},{k:'email',l:'Email',t:'email'},{k:'address',l:'Address',t:'area'}];
+async function editParty(id){
+  const p=id?D.parties.find(x=>x.id===id):{party_type:'Natural person'};
+  const r=await dialog(id?'Edit party':'Add shareholder / party',PARTY_FIELDS,p,{del:!!id,check:v=>v.name?'':'Name is required'});
+  if(!r)return;
+  if(r.del){
+    const used=D.tx.some(t=>t.from_party_id===id||t.to_party_id===id);
+    if(used){toast('This party is used in the share register. Remove those transactions first.');return}
+    const x=await sb.from('client_parties').delete().eq('id',id);if(x.error)return fail(x.error);toast('Deleted');return refresh();
+  }
+  const row={};PARTY_FIELDS.forEach(f=>row[f.k]=r.v[f.k]===''?null:r.v[f.k]);row.name=r.v.name;
+  let x;
+  if(id)x=await sb.from('client_parties').update(row).eq('id',id);
+  else{row.client_id=cur.id;x=await sb.from('client_parties').insert(row)}
+  if(x.error)return fail(x.error,'Could not save');
+  toast('Saved');refresh();
+}
+async function editTx(id){
+  const po=[['','—']].concat(D.parties.map(p=>[p.id,p.name]));
+  if(!D.parties.length){toast('Add the shareholder first (Shareholders and other parties)');return}
+  const t=id?D.tx.find(x=>x.id===id):{tx_date:new Date().toISOString().slice(0,10),tx_type:'Issue',share_class:dclass(),certificate_no:nextCert()};
+  const r=await dialog(id?'Edit share transaction':'Add share transaction',[
+    {k:'tx_date',l:'Date',t:'date'},{k:'tx_type',l:'Type',t:'select',o:TXTYPES},
+    {k:'from_party_id',l:'From',t:'select',o:po},{k:'to_party_id',l:'To',t:'select',o:po},
+    {k:'shares',l:'Number of shares',t:'number'},{k:'share_class',l:'Share class'},
+    {k:'certificate_no',l:'Certificate no'},{k:'price',l:'Price per share'},
+    {k:'notes',l:'Notes',t:'area'}],t,{del:!!id,check:v=>{
+      if(!v.tx_date)return 'Date is required';
+      if(['Issue','Split / adjustment'].includes(v.tx_type)&&!v.to_party_id)return 'Choose who the shares go to';
+      if(['Transfer','Share Cancellation'].includes(v.tx_type)&&!v.from_party_id)return 'Choose who the shares come from';
+      if(v.tx_type==='Transfer'&&!v.to_party_id)return 'Choose who the shares go to';
+      return '';}});
+  if(!r)return;
+  if(r.del){const x=await sb.from('client_share_transactions').delete().eq('id',id);if(x.error)return fail(x.error);toast('Deleted');return refresh()}
+  const row={tx_date:r.v.tx_date,tx_type:r.v.tx_type,from_party_id:r.v.from_party_id||null,to_party_id:r.v.to_party_id||null,shares:num(r.v.shares),share_class:r.v.share_class||null,certificate_no:r.v.certificate_no||null,price:r.v.price||null,notes:r.v.notes||null};
+  let x;
+  if(id)x=await sb.from('client_share_transactions').update(row).eq('id',id);
+  else{row.client_id=cur.id;x=await sb.from('client_share_transactions').insert(row)}
+  if(x.error)return fail(x.error,'Could not save');
+  toast('Saved');refresh();
+}
+
+// ---------- beneficial ownership ----------
+async function loadBO(){
+  await loadShares();
+  const r=await sb.from('client_bo_links').select('*').eq('client_id',cur.id);
+  if(r.error)throw r.error;D.bo=r.data;
+}
+function boAnalysis(){
+  const {rows}=holderRows();const map={},pending=[];
+  const party=id=>D.parties.find(p=>p.id===id)||{};
+  const add=(o,eff,d)=>{map[o.id]=map[o.id]||{owner:o,pct:0,details:[]};map[o.id].pct+=eff;map[o.id].details.push(d)};
+  const trace=(eid,base,route,seen)=>{
+    const e=party(eid);if(!e.id)return;
+    if(e.party_type==='Natural person'){add(e,base,{basis:'Direct shareholding',through:route.join(' → '),pct:base});return}
+    const links=D.bo.filter(l=>l.entity_party_id===eid);
+    if(!links.length){pending.push({entity:e,pct:base,route:route.join(' → '),reason:'Underlying ownership/control not captured'});return}
+    if(seen.includes(eid)){pending.push({entity:e,pct:base,route:route.join(' → '),reason:'Circular ownership link detected'});return}
+    links.forEach(l=>{
+      const o=party(l.owner_party_id),next=base*num(l.pct)/100,rt=route.concat([o.name||'Unknown']);
+      if(!o.id){pending.push({entity:e,pct:base,route:route.join(' → '),reason:'Link points to a missing party'});return}
+      if(o.party_type==='Natural person')add(o,next,{basis:l.basis,through:rt.join(' → '),pct:next});
+      else trace(o.id,next,rt,seen.concat([eid]));
+    });
+  };
+  rows.forEach(r=>trace(r.party.id,r.pct,[r.party.name],[]));
+  return {bos:Object.values(map).sort((a,b)=>b.pct-a.pct),pending};
+}
+async function boHtml(){
+  await loadBO();
+  const {bos,pending}=boAnalysis();
+  const eff=bos.length?'<table><thead><tr><th>Beneficial owner</th><th class="r">Effective %</th><th>How</th></tr></thead><tbody>'+bos.map(b=>'<tr><td><b>'+esc(b.owner.name)+'</b><div class="mut">'+esc(b.owner.id_no||'ID missing')+'</div></td><td class="r">'+pct(b.pct)+'</td><td>'+b.details.map(d=>esc(d.basis||'')+' — '+esc(d.through)+' ('+pct(d.pct)+')').join('<br>')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No beneficial owners worked out yet. Add shareholders first.</div>';
+  const pend=pending.length?'<div class="warn">'+pending.map(p=>'<b>'+esc(p.entity.name)+'</b> ('+pct(p.pct)+'): '+esc(p.reason)).join('<br>')+'</div>':'';
+  const links=D.bo.length?'<table><thead><tr><th>Entity</th><th>Owned by</th><th class="r">%</th><th>Basis</th></tr></thead><tbody>'+D.bo.map(l=>'<tr class="k" data-bo="'+l.id+'"><td>'+esc(pname(l.entity_party_id))+'</td><td>'+esc(pname(l.owner_party_id))+'</td><td class="r">'+pct(l.pct)+'</td><td>'+esc(l.basis||'')+'</td></tr>').join('')+'</tbody></table>':'<div class="empty">No ownership links. Only needed where a shareholder is a company or trust.</div>';
+  return pend+'<div class="card"><h3>Effective beneficial owners</h3><div class="bd" style="padding:0">'+eff+'</div></div>'+
+    '<div class="card"><h3>Ownership links <button class="s p" id="add-bo">+ Add link</button></h3><div class="bd" style="padding:0">'+links+'</div></div>';
+}
+async function editBO(id){
+  if(D.parties.length<2){toast('Add the shareholder and the owner behind it in the Shareholders tab first');return}
+  const po=D.parties.map(p=>[p.id,p.name]);
+  const l=id?D.bo.find(x=>x.id===id):{basis:'Shareholding'};
+  const r=await dialog(id?'Edit ownership link':'Add ownership link',[
+    {k:'entity_party_id',l:'Entity (company / trust)',t:'select',o:po},{k:'owner_party_id',l:'Owned by',t:'select',o:po},
+    {k:'pct',l:'Ownership %',t:'number'},{k:'basis',l:'Basis'}],l,{del:!!id,check:v=>v.entity_party_id===v.owner_party_id?'An entity cannot own itself':(v.pct==null?'Enter the percentage':'')});
+  if(!r)return;
+  if(r.del){const x=await sb.from('client_bo_links').delete().eq('id',id);if(x.error)return fail(x.error);toast('Deleted');return refresh()}
+  const row={entity_party_id:r.v.entity_party_id,owner_party_id:r.v.owner_party_id,pct:r.v.pct,basis:r.v.basis||'Shareholding'};
+  let x;
+  if(id)x=await sb.from('client_bo_links').update(row).eq('id',id);
+  else{row.client_id=cur.id;x=await sb.from('client_bo_links').insert(row)}
+  if(x.error)return fail(x.error,'Could not save');
+  toast('Saved');refresh();
+}
+
+// ---------- notes ----------
+async function notesHtml(){
+  const r=await sb.from('client_notes').select('*').eq('client_id',cur.id).order('updated_at',{ascending:false}).limit(1);
+  if(r.error)throw r.error;
+  D.note=r.data[0]||null;
+  return '<div class="card"><h3>Notes <span class="mut" id="n-at">'+(D.note&&D.note.updated_at?'Last saved: '+new Date(D.note.updated_at).toLocaleDateString('en-ZA'):'')+'</span></h3><div class="bd"><textarea id="n-t" style="min-height:300px;margin-top:10px" placeholder="Notes about this client">'+esc(D.note?D.note.notes:'')+'</textarea><div style="margin-top:10px"><button class="p" id="n-save" disabled>Save note</button></div></div></div>';
+}
+async function saveNote(){
+  const txt=$('n-t').value;
+  let x;
+  if(D.note)x=await sb.from('client_notes').update({notes:txt,updated_at:new Date().toISOString()}).eq('id',D.note.id).select().single();
+  else x=await sb.from('client_notes').insert({client_id:cur.id,notes:txt}).select().single();
+  if(x.error)return fail(x.error,'Could not save note');
+  D.note=x.data;$('n-save').disabled=true;$('n-at').textContent='Last saved: '+new Date().toLocaleDateString('en-ZA');toast('Note saved');
+}
+
+// ---------- assignments and returns (read here, worked on in their own pages) ----------
+const MN=['january','february','march','april','may','june','july','august','september','october','november','december'];
+function pdate(s){
+  if(!s)return null;s=String(s).trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{2})-(\d{2})/))return new Date(+m[1],+m[2]-1,+m[3]);
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return new Date(+m[3],+m[2]-1,+m[1]);
+  if(m=s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/)){const i=MN.indexOf(m[2].toLowerCase());if(i>=0)return new Date(+m[3],i,+m[1])}
+  return null;
+}
+const ST={'Not Started':'n','In Progress':'b','Waiting':'a','Complete':'g'};
+async function asnHtml(){
+  const r=await sb.from('assignments').select('id,assignment_ref,title,assigned_to,due_date,status,category,period').eq('client_id',cur.id).limit(2000);
+  if(r.error)throw r.error;
+  const t0=new Date();t0.setHours(0,0,0,0);
+  const open=r.data.filter(a=>a.status!=='Complete').sort((a,b)=>((pdate(a.due_date)||1e15)-(pdate(b.due_date)||1e15)));
+  const done=r.data.filter(a=>a.status==='Complete').slice(-10).reverse();
+  const row=a=>{const d=pdate(a.due_date),late=a.status!=='Complete'&&d&&d<t0;return '<tr class="k" data-asn="'+a.id+'"><td><b>'+esc(a.title)+'</b><div class="mut">'+esc(a.assignment_ref||'')+(a.category?' · '+esc(a.category):'')+(a.period?' · '+esc(a.period):'')+'</div></td><td>'+esc(a.assigned_to||'')+'</td><td'+(late?' style="color:#b91c1c;font-weight:600"':'')+'>'+esc(a.due_date||'')+'</td><td><span class="badge '+(ST[a.status]||'n')+'">'+esc(a.status||'')+'</span></td></tr>'};
+  const tb=l=>'<table><thead><tr><th>Assignment</th><th>Assigned to</th><th>Due</th><th>Status</th></tr></thead><tbody>'+l.map(row).join('')+'</tbody></table>';
+  return '<div class="bar"><button class="p" id="asn-new">+ New assignment</button><button id="asn-go">Open Assignments</button></div>'+
+    '<div class="card"><h3>Open</h3><div class="bd" style="padding:0">'+(open.length?tb(open):'<div class="empty">No open assignments.</div>')+'</div></div>'+
+    (done.length?'<div class="card"><h3>Recently completed</h3><div class="bd" style="padding:0">'+tb(done)+'</div></div>':'');
+}
+async function returnsHtml(){
+  const r=await sb.from('client_returns').select('id,return_type,return_period,status,due_date').eq('client_id',cur.id).order('return_period',{ascending:false}).limit(2000);
+  if(r.error)throw r.error;
+  const SL={todo:'To do',inprogress:'In progress',awaiting:'Awaiting info',submitted:'Submitted'},SC={todo:'n',inprogress:'b',awaiting:'a',submitted:'g'};
+  return '<div class="bar"><button class="p" id="ret-go">Open Returns</button><span class="mut">Returns, workpapers and the return wizards are worked on in the Returns screen.</span></div>'+
+    (r.data.length?'<table><thead><tr><th>Return</th><th>Period</th><th>Due</th><th>Status</th></tr></thead><tbody>'+r.data.map(x=>'<tr><td><b>'+esc((x.return_type||'').toUpperCase())+'</b></td><td>'+esc(x.return_period||'')+'</td><td>'+esc(x.due_date||'')+'</td><td><span class="badge '+(SC[x.status]||'n')+'">'+esc(SL[x.status]||x.status||'')+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">No returns for this client.</div>');
+}
+const hub=n=>{try{parent.open_(n)}catch(e){toast('Open '+n+' from the menu')}};
+
+const RENDER={details:detailsHtml,directors:directorsHtml,shares:sharesHtml,bo:boHtml,notes:notesHtml,asn:asnHtml,returns:returnsHtml};
+
+$('pane').addEventListener('click',e=>{
+  const t=e.target;
+  const q=s=>t.closest(s);
+  let x;
+  if(q('#add-dir'))return editDirector(null);
+  if(x=q('[data-dir]'))return editDirector(x.dataset.dir);
+  if(q('#sh-set'))return editSettings();
+  if(q('#add-party'))return editParty(null);
+  if(x=q('[data-party]'))return editParty(x.dataset.party);
+  if(q('#add-tx'))return editTx(null);
+  if(x=q('[data-tx]'))return editTx(x.dataset.tx);
+  if(q('#add-bo'))return editBO(null);
+  if(x=q('[data-bo]'))return editBO(x.dataset.bo);
+  if(q('#n-save'))return saveNote();
+  if(q('#asn-go'))return hub('Assignments');
+  if(q('#asn-new')){try{localStorage.setItem('tutin-new-assignment',cur.id)}catch(e){}return hub('Assignments')}
+  if(x=q('[data-asn]')){try{localStorage.setItem('tutin-open-assignment',x.dataset.asn)}catch(e){}return hub('Assignments')}
+  if(q('#ret-go'))return hub('Returns');
+});
+$('pane').addEventListener('input',e=>{if(e.target.id==='n-t')$('n-save').disabled=false});
+
+// ---------- start ----------
+async function start(){
+  const p=await Tutin.ready();
+  const u=await sb.from('profiles').select('full_name').eq('active',true).order('full_name');
+  USERS=(u.data||[]).map(x=>x.full_name).filter(Boolean);
+  $('f-asg').innerHTML='<option value="">All</option>'+USERS.map(n=>'<option>'+esc(n)+'</option>').join('');
+  await loadClients();
+  drawList();
+  const id=Tutin.currentClientId();
+  if(id&&CL.some(c=>c.id===id))select(id,false);else drawHead();
+}
+Tutin.onClientChange(async id=>{
+  if(!id||(cur&&cur.id===id))return;
+  if(!CL.some(c=>c.id===id)){try{await loadClients()}catch(e){return}}
+  select(id,false);
+});
+start().catch(e=>{console.error(e);toast('Could not load clients: '+(e.message||e))});
+</script>
+</body></html>

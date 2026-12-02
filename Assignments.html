@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assignments — Tutin</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1d2433;font-size:14px}
+.wrap{max-width:1300px;margin:0 auto;padding:22px 26px 60px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+h1{font-size:24px;margin:0;color:#840811}
+button,select,input,textarea{font:inherit}
+button{cursor:pointer;border-radius:7px;border:1px solid #d1d5db;background:#fff;padding:7px 14px;color:#1d2433}
+button.p{background:#840811;color:#fff;border-color:#840811;font-weight:600}
+button.d{color:#991b1b;border-color:#f3b4b4}
+button.s{padding:4px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=text],input[type=number],input[type=date],textarea{padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;width:100%;color:#1d2433}
+textarea{resize:vertical;min-height:70px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid #e3e6ec;margin:10px 0 18px;overflow-x:auto}
+.tab{padding:10px 16px;cursor:pointer;color:#5b6475;border-bottom:3px solid transparent;font-weight:600;white-space:nowrap}
+.tab.on{color:#840811;border-bottom-color:#840811}
+.cards{display:flex;flex-wrap:wrap;gap:14px;margin:0 0 18px}
+.sc{flex:1 1 180px;background:#fff;border:1px solid #e3e6ec;border-radius:12px;padding:14px 16px}
+.sc .l{font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:#5b6475;font-weight:600}
+.sc .n{font-size:30px;font-weight:700;line-height:1.2}
+.sc.red .n{color:#b91c1c}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:10px;overflow:hidden;margin-bottom:16px}
+.card>h3{margin:0;padding:11px 16px;background:#fafafa;border-bottom:1px solid #e3e6ec;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#840811;display:flex;justify-content:space-between;align-items:center}
+.card .bd{padding:0}
+.row{padding:11px 16px;border-bottom:1px solid #f0f2f5;cursor:pointer;display:flex;gap:12px;justify-content:space-between;align-items:flex-start}
+.row:last-child{border-bottom:0}.row:hover{background:#faf5f5}
+.row .cl{font-size:12px;color:#6b7280;font-weight:600}
+.row .tt{font-weight:600}
+.row .mt{font-size:12px;color:#6b7280;margin-top:3px;display:flex;gap:12px;flex-wrap:wrap}
+.row .nt{font-size:13px;color:#4b5563;margin-top:5px;background:#f8f9fb;border-radius:6px;padding:5px 8px}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.badge.g{background:#dcfce7;color:#166534}.badge.r{background:#fee2e2;color:#991b1b}.badge.b{background:#dbeafe;color:#1e40af}.badge.a{background:#fef3c7;color:#92400e}.badge.n{background:#eef0f4;color:#4b5563}
+.late{color:#b91c1c;font-weight:600}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.bar select,.bar input[type=text]{width:auto;min-width:150px}
+.bar label{display:flex;gap:6px;align-items:center}
+.empty{padding:22px;text-align:center;color:#6b7280}
+.mut{color:#6b7280;font-size:12px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;padding:8px 10px;border-bottom:1px solid #e3e6ec;background:#fafafa;white-space:nowrap}
+td{padding:9px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
+tr.k{cursor:pointer}tr.k:hover{background:#faf5f5}
+.pb{height:8px;background:#eef0f4;border-radius:4px;overflow:hidden;margin:6px 0 10px}.pb div{height:100%;background:#840811}
+.step{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #f0f2f5}
+.step input{width:auto;margin-top:3px}
+.step .dn{text-decoration:line-through;color:#9ca3af}
+.stp{display:inline-block;background:#eef0f4;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:600;color:#4b5563}
+#ov{position:fixed;inset:0;background:rgba(15,23,42,.4);display:none;z-index:50;align-items:flex-start;justify-content:center;padding:40px 16px;overflow:auto}
+#md{background:#fff;border-radius:12px;width:760px;max-width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#md .h{padding:16px 20px;border-bottom:1px solid #e3e6ec;font-size:18px;font-weight:700;color:#840811}
+#md .b{padding:16px 20px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#md .b .full{grid-column:1/-1}
+#md label,.fl label{display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:3px}
+#md .f{padding:12px 20px;border-top:1px solid #e3e6ec;display:flex;gap:8px;justify-content:flex-end}
+#md .err{color:#b91c1c;font-size:13px;padding:0 20px 8px}
+.fg2{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px}
+.fg2 .full{grid-column:1/-1}
+.cl-list{max-height:380px;overflow:auto;border:1px solid #e3e6ec;border-radius:8px;background:#fff}
+.cl-list label{display:flex;gap:8px;align-items:center;padding:7px 12px;border-bottom:1px solid #f0f2f5;cursor:pointer}
+.cl-list input{width:auto}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:200}
+@media(max-width:800px){.two{grid-template-columns:1fr}#md .b,.fg2{grid-template-columns:1fr}}
+</style></head><body>
+<div class="wrap">
+  <div class="top"><h1>Assignments</h1><button class="p" id="new" style="margin-left:auto">+ New assignment</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="pane"><div class="empty">Loading…</div></div>
+</div>
+<div id="ov"><div id="md"></div></div><div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<script>
+const sb=Tutin.sb;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const CATS=['IRP6','ITR14','ITR12','EMP201','EMP501','VAT201','COIDA','CIPC','Audit','Bookkeeping','Payroll','Secretarial','Compliance','Internal','Other'];
+const STATUSES=['Not Started','In Progress','Waiting','Complete'];
+const WAITS=['','Client','SARS','CIPC','UIF','Compensation Fund','Third Party','Internal','Other'];
+const FREQ=['Monthly','Bi-Monthly','Quarterly','Bi-Annual','Annual','Ad Hoc'];
+const ENT={Company:'Company (Pty) Ltd',CC:'CC',SoleProp:'Sole Proprietor',Individual:'Individual',Trust:'Trust'};
+const ST={'Not Started':'n','In Progress':'b','Waiting':'a','Complete':'g'};
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+let ASN=[],STEPS={},CLI=[],USERS=[],TPL=[],TSTEPS={},me={name:'',role:''},tab='overview',admin=false;
+const cmap=()=>{const m={};CLI.forEach(c=>m[c.id]=c);return m};
+let CM={};
+const cname=id=>id&&CM[id]?CM[id].name:'—';
+
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2800)}
+const fail=(e,m)=>{console.error(e);toast((m||'Something went wrong')+': '+(e.message||e))};
+function pdate(s){
+  if(!s)return null;s=String(s).trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{2})-(\d{2})/))return new Date(+m[1],+m[2]-1,+m[3]);
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return new Date(+m[3],+m[2]-1,+m[1]);
+  if(m=s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/)){const i=MN.findIndex(x=>x.toLowerCase()===m[2].toLowerCase());if(i>=0)return new Date(+m[3],i,+m[1])}
+  return null;
+}
+const disp=d=>d?d.getDate()+' '+MN[d.getMonth()]+' '+d.getFullYear():'';
+const iso=d=>d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):'';
+const dispFromIso=v=>{const d=pdate(v);return d?disp(d):''};
+const isoFromDisp=v=>iso(pdate(v));
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const late=a=>{if(a.status==='Complete')return false;const d=pdate(a.due_date);return !!d&&d<today0()};
+const dnum=a=>{const d=pdate(a.due_date);return d?d.getTime():Infinity};
+const todayDisp=()=>disp(new Date());
+
+// ---------- loading ----------
+async function paged(table,cols,order){
+  let rows=[],from=0;
+  for(;;){const r=await sb.from(table).select(cols).order(order||'id').range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000}
+  return rows;
+}
+async function loadAll(){
+  const [a,s,c,u,t,ts]=await Promise.all([
+    paged('assignments','*','created_at'),paged('assignment_steps','*','sequence'),
+    paged('clients','id,client_key,name,active,status,entity_type,assigned_to','name'),
+    sb.from('profiles').select('full_name,role').eq('active',true).order('full_name'),
+    paged('assignment_templates','*','template_name'),paged('template_steps','*','sequence')]);
+  ASN=a;CLI=c;CM=cmap();
+  STEPS={};s.forEach(x=>{(STEPS[x.assignment_id]=STEPS[x.assignment_id]||[]).push(x)});
+  Object.values(STEPS).forEach(l=>l.sort((x,y)=>(x.sequence||0)-(y.sequence||0)));
+  USERS=(u.data||[]).map(x=>x.full_name).filter(Boolean);
+  TPL=t;TSTEPS={};ts.forEach(x=>{(TSTEPS[x.template_id]=TSTEPS[x.template_id]||[]).push(x)});
+  Object.values(TSTEPS).forEach(l=>l.sort((x,y)=>(x.sequence||0)-(y.sequence||0)));
+}
+async function nextRef(){
+  const r=await sb.from('assignments').select('assignment_ref').like('assignment_ref','ASN-%').order('assignment_ref',{ascending:false}).limit(1);
+  const m=r.data&&r.data[0]?String(r.data[0].assignment_ref).match(/ASN-(\d+)/):null;
+  return 'ASN-'+String((m?parseInt(m[1],10):0)+1).padStart(6,'0');
+}
+
+// ---------- rows ----------
+function stepsPill(a){const s=STEPS[a.id]||[];if(!s.length)return '';return '<span class="stp">'+s.filter(x=>x.completed).length+'/'+s.length+' steps</span>'}
+function rowHtml(a,showNote){
+  return '<div class="row" data-a="'+a.id+'"><div style="flex:1;min-width:0"><div class="cl">'+esc(cname(a.client_id))+'</div><div class="tt">'+esc(a.title)+'</div><div class="mt">'+(a.assignment_ref?'<span>'+esc(a.assignment_ref)+'</span>':'')+'<span>'+esc(a.category||'—')+'</span><span class="'+(late(a)?'late':'')+'">'+esc(a.due_date||'No date')+'</span><span>'+esc(a.assigned_to||'Unassigned')+'</span>'+(a.waiting_on?'<span>Waiting on '+esc(a.waiting_on)+'</span>':'')+'</div>'+(showNote&&a.current_note?'<div class="nt">'+esc(a.current_note)+'</div>':'')+'</div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="badge '+(late(a)?'r':ST[a.status]||'n')+'">'+(late(a)?'Overdue':esc(a.status))+'</span>'+stepsPill(a)+'</div></div>';
+}
+const sortOpen=l=>l.sort((a,b)=>(late(b)-late(a))||(dnum(a)-dnum(b)));
+const list=(l,showNote,empty)=>l.length?l.map(a=>rowHtml(a,showNote)).join(''):'<div class="empty">'+empty+'</div>';
+
+// ---------- tabs ----------
+function drawTabs(){
+  const t=[['overview','Overview'],['all','All assignments'],['mine','My work'],['tpl','Templates']];
+  if(admin)t.push(['dep','Deploy']);
+  $('tabs').innerHTML=t.map(x=>'<div class="tab'+(x[0]===tab?' on':'')+'" data-t="'+x[0]+'">'+x[1]+'</div>').join('');
+}
+$('tabs').onclick=e=>{const t=e.target.closest('[data-t]');if(t){tab=t.dataset.t;drawTabs();draw()}};
+function draw(){
+  tplView=null;
+  ({overview:drawOverview,all:drawAll,mine:drawMine,tpl:drawTpl,dep:drawDep})[tab]();
+}
+function drawOverview(){
+  const open=ASN.filter(a=>a.status!=='Complete'),od=open.filter(late),wt=open.filter(a=>a.status==='Waiting');
+  const done=ASN.filter(a=>a.status==='Complete');
+  const wk=new Date(today0());wk.setDate(wk.getDate()+7);
+  const week=open.filter(a=>{const d=pdate(a.due_date);return d&&!late(a)&&d<=wk}).sort((a,b)=>dnum(a)-dnum(b));
+  $('pane').innerHTML='<div class="cards">'+[['Open',open.length],['Overdue',od.length,1],['Waiting on',wt.length],['Completed',done.length]].map(c=>'<div class="sc'+(c[2]?' red':'')+'"><div class="l">'+c[0]+'</div><div class="n">'+c[1]+'</div></div>').join('')+'</div>'+
+    '<div class="two"><div class="card"><h3>Overdue</h3><div class="bd">'+list(sortOpen(od),false,'None overdue')+'</div></div><div class="card"><h3>Due in the next 7 days</h3><div class="bd">'+list(week,false,'Nothing due this week')+'</div></div></div>';
+}
+const filt=(pre)=>`<div class="bar">
+<select id="${pre}-st"><option value="">All statuses</option>${STATUSES.filter(s=>s!=='Complete').map(s=>'<option>'+s+'</option>').join('')}</select>
+${pre==='all'?'<select id="all-as"><option value="">All team members</option>'+USERS.map(u=>'<option>'+esc(u)+'</option>').join('')+'</select>':''}
+<select id="${pre}-ct"><option value="">All categories</option>${CATS.map(s=>'<option>'+s+'</option>').join('')}</select>
+<input type="text" id="${pre}-q" placeholder="Search" style="min-width:200px">
+<label><input type="checkbox" id="${pre}-od" style="width:auto"> Overdue only</label></div>`;
+function filterList(pre,base){
+  const st=$(pre+'-st').value,ct=$(pre+'-ct').value,q=$(pre+'-q').value.trim().toLowerCase(),od=$(pre+'-od').checked,as=pre==='all'?$('all-as').value:'';
+  const hit=a=>{
+    if(ct&&a.category!==ct)return false;
+    if(as&&a.assigned_to!==as)return false;
+    if(q&&!((a.title||'').toLowerCase().includes(q)||cname(a.client_id).toLowerCase().includes(q)||(a.current_note||'').toLowerCase().includes(q)||(a.assignment_ref||'').toLowerCase().includes(q)))return false;
+    return true;
+  };
+  const open=sortOpen(base.filter(a=>a.status!=='Complete'&&hit(a)&&(!st||a.status===st)&&(!od||late(a))));
+  const done=base.filter(a=>a.status==='Complete'&&hit(a)).sort((a,b)=>(pdate(b.completed_date)||0)-(pdate(a.completed_date)||0));
+  $(pre+'-open').innerHTML=list(open,true,'No open assignments match these filters.');
+  $(pre+'-done').innerHTML=list(done.slice(0,100),true,'No completed assignments.');
+}
+function drawSplit(pre,base){
+  $('pane').innerHTML=filt(pre)+'<div class="two"><div class="card"><h3>Open</h3><div class="bd" id="'+pre+'-open"></div></div><div class="card"><h3>Completed</h3><div class="bd" id="'+pre+'-done"></div></div></div>';
+  const f=()=>filterList(pre,base());
+  $('pane').querySelectorAll('select,input').forEach(e=>e.addEventListener('input',f));f();
+}
+function drawAll(){drawSplit('all',()=>ASN)}
+function drawMine(){drawSplit('mw',()=>ASN.filter(a=>a.assigned_to===me.name))}
+$('pane').addEventListener('click',e=>{const r=e.target.closest('[data-a]');if(r)openDetail(r.dataset.a)});
+
+// ---------- detail ----------
+function opts(l,sel){return l.map(o=>{const a=Array.isArray(o)?o:[o,o];return '<option value="'+esc(a[0])+'"'+(String(a[0])===String(sel)?' selected':'')+'>'+esc(a[1])+'</option>'}).join('')}
+function openDetail(id){
+  const a=ASN.find(x=>x.id===id);if(!a)return;
+  const st=STEPS[id]||[],done=st.filter(s=>s.completed).length;
+  const users=USERS.includes(a.assigned_to)||!a.assigned_to?USERS:USERS.concat([a.assigned_to]);
+  const stepsHtml=st.length?'<div style="display:flex;justify-content:space-between;align-items:center"><b>'+done+' of '+st.length+' steps complete</b><button class="s" id="st-add">+ Add step</button></div><div class="pb"><div style="width:'+Math.round(done/st.length*100)+'%"></div></div>'+st.map(s=>'<div class="step"><input type="checkbox" data-st="'+s.id+'"'+(s.completed?' checked':'')+'><div><div class="'+(s.completed?'dn':'')+'">'+esc(s.step)+'</div>'+(s.instruction?'<div class="mut">'+esc(s.instruction)+'</div>':'')+(s.completed?'<div class="mut">✓ '+esc(s.completed_by||'')+' · '+esc(s.completed_date||'')+'</div>':'')+'</div></div>').join(''):'<div style="display:flex;justify-content:space-between;align-items:center"><span class="mut">No steps for this assignment.</span><button class="s" id="st-add">+ Add step</button></div>';
+  $('md').innerHTML='<div class="h">'+esc((a.assignment_ref?a.assignment_ref+' — ':'')+a.title)+'<div class="mut" style="font-weight:400">'+esc(cname(a.client_id))+'</div></div><div class="b">'+
+    '<div><label>Status</label><select id="a-status">'+opts(STATUSES,a.status)+'</select></div>'+
+    '<div><label>Assigned to</label><select id="a-asg">'+opts([['','— Unassigned —']].concat(users),a.assigned_to||'')+'</select></div>'+
+    '<div><label>Category</label><select id="a-cat">'+opts([['','—']].concat(CATS),a.category||'')+'</select></div>'+
+    '<div><label>Due date</label><input type="date" id="a-due" value="'+esc(isoFromDisp(a.due_date))+'"></div>'+
+    '<div><label>Period</label><input type="text" id="a-per" value="'+esc(a.period||'')+'"></div>'+
+    '<div><label>Waiting on</label><select id="a-wait">'+opts(WAITS.map(w=>[w,w||'— None —']),a.waiting_on||'')+'</select></div>'+
+    '<div class="full"><label>Current note</label><textarea id="a-note">'+esc(a.current_note||'')+'</textarea></div>'+
+    (a.status==='Complete'?'<div class="full" style="color:#166534">✅ Completed '+esc(a.completed_date||'')+' by '+esc(a.completed_by||'')+'</div>':'')+
+    '<div class="full" style="border-top:1px solid #e3e6ec;padding-top:12px" id="steps">'+stepsHtml+'</div>'+
+    '<div class="full" id="st-form" style="display:none;background:#f8f9fb;border-radius:8px;padding:10px"><label>Step name</label><input type="text" id="st-name"><label style="margin-top:8px">Instruction (optional)</label><input type="text" id="st-ins"><div style="margin-top:8px"><button class="p s" id="st-save">Add step</button> <button class="s" id="st-x">Cancel</button></div></div>'+
+    '</div><div class="err" id="m-err"></div><div class="f">'+(admin?'<button class="d" id="a-del" style="margin-right:auto">Delete</button>':'')+'<button id="a-x">Close</button><button class="p" id="a-save">Save</button></div>';
+  $('ov').style.display='flex';
+  $('a-x').onclick=closeM;
+  $('a-save').onclick=()=>saveDetail(id);
+  if(admin)$('a-del').onclick=()=>delAsn(id);
+  $('md').onclick=e=>{
+    const t=e.target;
+    if(t.id==='st-add'){$('st-form').style.display='block';$('st-name').focus()}
+    if(t.id==='st-x')$('st-form').style.display='none';
+    if(t.id==='st-save')addStep(id);
+  };
+  $('md').onchange=e=>{if(e.target.dataset&&e.target.dataset.st)toggleStep(id,e.target.dataset.st,e.target.checked)};
+}
+function closeM(){$('ov').style.display='none';$('md').onclick=null;$('md').onchange=null;draw()}
+async function saveDetail(id){
+  const a=ASN.find(x=>x.id===id);
+  const status=$('a-status').value,was=a.status==='Complete',now=status==='Complete';
+  const row={status,assigned_to:$('a-asg').value||null,category:$('a-cat').value||null,due_date:dispFromIso($('a-due').value)||null,period:$('a-per').value.trim()||null,waiting_on:$('a-wait').value||null,current_note:$('a-note').value.trim()||null,updated_at:new Date().toISOString()};
+  if(now&&!was){row.completed_date=todayDisp();row.completed_by=me.name}
+  if(!now&&was){row.completed_date=null;row.completed_by=null}
+  const x=await sb.from('assignments').update(row).eq('id',id).select().single();
+  if(x.error)return fail(x.error,'Could not save');
+  Object.assign(a,x.data);toast('Saved');closeM();
+}
+async function toggleStep(aid,sid,on){
+  const s=(STEPS[aid]||[]).find(x=>x.id===sid);if(!s)return;
+  const row=on?{completed:true,completed_date:todayDisp(),completed_by:me.name}:{completed:false,completed_date:null,completed_by:null};
+  const x=await sb.from('assignment_steps').update(row).eq('id',sid).select().single();
+  if(x.error){fail(x.error,'Could not save step');return openDetail(aid)}
+  Object.assign(s,x.data);
+  const a=ASN.find(y=>y.id===aid);
+  if(on&&a.status==='Not Started'){
+    const u=await sb.from('assignments').update({status:'In Progress',updated_at:new Date().toISOString()}).eq('id',aid).select().single();
+    if(!u.error)Object.assign(a,u.data);
+  }
+  openDetail(aid);
+}
+async function addStep(aid){
+  const name=$('st-name').value.trim();if(!name){toast('Step name is required');return}
+  const l=STEPS[aid]||[],seq=(l.length?Math.max(...l.map(s=>s.sequence||0)):0)+1;
+  const x=await sb.from('assignment_steps').insert({assignment_id:aid,step:name,instruction:$('st-ins').value.trim()||null,sequence:seq,completed:false}).select().single();
+  if(x.error)return fail(x.error,'Could not add step');
+  (STEPS[aid]=STEPS[aid]||[]).push(x.data);toast('Step added');openDetail(aid);
+}
+async function delAsn(id){
+  const a=ASN.find(x=>x.id===id),n=(STEPS[id]||[]).length;
+  if(!confirm('Delete "'+(a.assignment_ref?a.assignment_ref+' — ':'')+a.title+'"'+(n?' and its '+n+' step'+(n===1?'':'s'):'')+'?\n\nThis cannot be undone.'))return;
+  const s=await sb.from('assignment_steps').delete().eq('assignment_id',id);
+  if(s.error)return fail(s.error,'Delete failed');
+  const x=await sb.from('assignments').delete().eq('id',id);
+  if(x.error)return fail(x.error,'Delete failed');
+  ASN=ASN.filter(y=>y.id!==id);delete STEPS[id];toast('Assignment deleted');closeM();
+}
+
+// ---------- new assignment ----------
+function clientOpts(sel,blank){return '<option value="">'+blank+'</option>'+CLI.filter(c=>c.active!==false&&c.status!=='Inactive').map(c=>'<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.name)+'</option>').join('')}
+function newAsn(clientId,tpl){
+  $('md').innerHTML='<div class="h">New assignment</div><div class="b">'+
+    '<div class="full"><label>Client</label><select id="n-cl">'+clientOpts(clientId,'— No client (internal) —')+'</select></div>'+
+    '<div class="full"><label>Title</label><input type="text" id="n-title"></div>'+
+    '<div><label>Category</label><select id="n-cat">'+opts([['','— Select —']].concat(CATS),'')+'</select></div>'+
+    '<div><label>Assigned to</label><select id="n-asg">'+opts([['','— Select —']].concat(USERS),(clientId&&CM[clientId]&&USERS.includes(CM[clientId].assigned_to))?CM[clientId].assigned_to:'')+'</select></div>'+
+    '<div><label>Due date</label><input type="date" id="n-due"></div>'+
+    '<div><label>Period</label><input type="text" id="n-per"></div>'+
+    '<div><label>Waiting on</label><select id="n-wait">'+opts(WAITS.map(w=>[w,w||'— None —']),'')+'</select></div>'+
+    '<div class="full"><label>Note</label><textarea id="n-note"></textarea></div></div><div class="err" id="m-err"></div><div class="f"><button id="n-x">Cancel</button><button class="p" id="n-ok">Create assignment</button></div>';
+  $('ov').style.display='flex';
+  $('n-x').onclick=()=>{$('ov').style.display='none'};
+  $('n-ok').onclick=async()=>{
+    const title=$('n-title').value.trim(),cat=$('n-cat').value,asg=$('n-asg').value,due=$('n-due').value;
+    const err=!title?'Title is required':!cat?'Category is required':!asg?'Assigned to is required':!due?'Due date is required':'';
+    if(err){$('m-err').textContent=err;return}
+    $('n-ok').disabled=true;
+    try{
+      const row={assignment_ref:await nextRef(),title,client_id:$('n-cl').value||null,assigned_to:asg,due_date:dispFromIso(due),status:'Not Started',category:cat,period:$('n-per').value.trim()||null,current_note:$('n-note').value.trim()||null,waiting_on:$('n-wait').value||null};
+      const x=await sb.from('assignments').insert(row).select().single();
+      if(x.error)throw x.error;
+      ASN.push(x.data);toast('Created '+x.data.assignment_ref);$('ov').style.display='none';draw();
+    }catch(e){fail(e,'Could not create');$('n-ok').disabled=false}
+  };
+  $('n-title').focus();
+}
+$('new').onclick=()=>newAsn('');
+
+// ---------- templates ----------
+let tplView=null;
+function drawTpl(){
+  const q=($('t-q')||{}).value||'',inactive=($('t-in')||{}).checked||false,cat=($('t-ct')||{}).value||'';
+  const rows=TPL.filter(t=>(inactive||t.active!==false)&&(!cat||t.category===cat)&&(!q||(t.template_name||'').toLowerCase().includes(q.toLowerCase())));
+  $('pane').innerHTML='<div class="bar"><select id="t-ct"><option value="">All categories</option>'+CATS.map(c=>'<option'+(c===cat?' selected':'')+'>'+c+'</option>').join('')+'</select><input type="text" id="t-q" placeholder="Search templates" value="'+esc(q)+'" style="min-width:200px"><label><input type="checkbox" id="t-in" style="width:auto"'+(inactive?' checked':'')+'> Show inactive</label><button class="p" id="t-new" style="margin-left:auto">+ New template</button></div>'+
+    '<div class="card"><div class="bd">'+(rows.length?'<table><thead><tr><th>Template</th><th>Category</th><th>Client</th><th>Repeats</th><th>Default assignee</th><th>Steps</th><th>Status</th></tr></thead><tbody>'+rows.map(t=>'<tr class="k" data-tpl="'+t.id+'"><td><b>'+esc(t.template_name)+'</b></td><td>'+esc(t.category||'')+'</td><td>'+(t.client_id?esc(cname(t.client_id)):'<span class="mut">General</span>')+'</td><td>'+(t.recurring?esc(t.frequency||'Yes'):'—')+'</td><td>'+esc(t.default_assignee||'')+'</td><td>'+(TSTEPS[t.id]||[]).filter(s=>s.active!==false).length+'</td><td><span class="badge '+(t.active===false?'n':'g')+'">'+(t.active===false?'Inactive':'Active')+'</span></td></tr>').join('')+'</tbody></table>':'<div class="empty">No templates.</div>')+'</div></div>';
+  ['t-ct','t-q','t-in'].forEach(i=>$(i).addEventListener('input',()=>{const p=$(i).selectionStart;drawTpl();const e=$(i);e.focus();try{e.setSelectionRange(p,p)}catch(x){}}));
+  $('t-new').onclick=()=>editTpl(null);
+  $('pane').querySelectorAll('[data-tpl]').forEach(r=>r.onclick=()=>editTpl(r.dataset.tpl));
+}
+let tpl=null,tsteps=[];
+function editTpl(id){
+  tpl=id?JSON.parse(JSON.stringify(TPL.find(t=>t.id===id))):{template_name:'',category:'',client_id:null,description:'',recurring:false,frequency:'Monthly',default_assignee:'',default_due_rule:'',active:true};
+  tsteps=id?JSON.parse(JSON.stringify(TSTEPS[id]||[])):[];
+  drawTplEditor(id);
+}
+function drawTplEditor(id){
+  const t=tpl;
+  $('pane').innerHTML='<div class="bar"><button id="te-back">← Templates</button><h2 style="margin:0;font-size:18px;color:#840811">'+esc(id?t.template_name:'New template')+'</h2><span style="margin-left:auto;display:flex;gap:8px">'+(id?'<button id="te-act">'+(t.active===false?'Activate':'Deactivate')+'</button><button id="te-dep">Deploy…</button>':'')+'<button class="p" id="te-save">Save template</button></span></div>'+
+    '<div class="card"><div class="fg2">'+
+    '<div><label>Template name</label><input type="text" id="te-name" value="'+esc(t.template_name)+'"></div>'+
+    '<div><label>Category</label><select id="te-cat">'+opts([['','— Select —']].concat(CATS),t.category||'')+'</select></div>'+
+    '<div><label>Client (optional)</label><select id="te-cl">'+clientOpts(t.client_id,'— General (no client) —')+'</select></div>'+
+    '<div><label>Default assignee</label><select id="te-asg">'+opts([['','— None —']].concat(USERS),t.default_assignee||'')+'</select></div>'+
+    '<div><label>Recurring</label><select id="te-rec">'+opts([['No','No'],['Yes','Yes']],t.recurring?'Yes':'No')+'</select></div>'+
+    '<div id="te-frw" style="'+(t.recurring?'':'display:none')+'"><label>Frequency</label><select id="te-fr">'+opts(FREQ,t.frequency||'Monthly')+'</select></div>'+
+    '<div><label>Default due rule (optional)</label><input type="text" id="te-rule" value="'+esc(t.default_due_rule||'')+'" placeholder="e.g. Last day of month"></div>'+
+    '<div class="full"><label>Description (optional)</label><textarea id="te-desc">'+esc(t.description||'')+'</textarea></div></div></div>'+
+    '<div class="card"><h3>Steps <button class="s" id="te-addst">+ Add step</button></h3><div class="bd" id="te-steps"></div></div>';
+  drawTSteps();
+  $('te-back').onclick=()=>{drawTpl()};
+  $('te-rec').onchange=()=>{$('te-frw').style.display=$('te-rec').value==='Yes'?'':'none'};
+  $('te-addst').onclick=()=>{syncT();tsteps.push({step:'',instruction:'',active:true});drawTSteps()};
+  $('te-save').onclick=saveTpl;
+  if(id){$('te-act').onclick=async()=>{const v=tpl.active===false;const x=await sb.from('assignment_templates').update({active:v}).eq('id',id).select().single();if(x.error)return fail(x.error);Object.assign(TPL.find(y=>y.id===id),x.data);toast(v?'Activated':'Deactivated');drawTpl()};
+    $('te-dep').onclick=()=>deployOne(id)}
+}
+function drawTSteps(){
+  $('te-steps').innerHTML=tsteps.length?tsteps.map((s,i)=>'<div class="step" style="padding:10px 16px"><div style="flex:1;display:grid;gap:6px"><input type="text" data-sn="'+i+'" value="'+esc(s.step||'')+'" placeholder="Step name"><input type="text" data-si="'+i+'" value="'+esc(s.instruction||'')+'" placeholder="Instruction (optional)"></div><div style="display:flex;gap:4px;align-items:flex-start"><button class="s" data-up="'+i+'"'+(i?'':' disabled')+'>↑</button><button class="s" data-dn="'+i+'"'+(i<tsteps.length-1?'':' disabled')+'>↓</button><button class="s d" data-rm="'+i+'">✕</button></div></div>').join(''):'<div class="empty">No steps. Add the checklist this work should follow.</div>';
+  $('te-steps').querySelectorAll('[data-up]').forEach(b=>b.onclick=()=>{syncT();const i=+b.dataset.up;[tsteps[i-1],tsteps[i]]=[tsteps[i],tsteps[i-1]];drawTSteps()});
+  $('te-steps').querySelectorAll('[data-dn]').forEach(b=>b.onclick=()=>{syncT();const i=+b.dataset.dn;[tsteps[i+1],tsteps[i]]=[tsteps[i],tsteps[i+1]];drawTSteps()});
+  $('te-steps').querySelectorAll('[data-rm]').forEach(b=>b.onclick=()=>{syncT();tsteps.splice(+b.dataset.rm,1);drawTSteps()});
+}
+function syncT(){document.querySelectorAll('[data-sn]').forEach(e=>tsteps[+e.dataset.sn].step=e.value);document.querySelectorAll('[data-si]').forEach(e=>tsteps[+e.dataset.si].instruction=e.value)}
+async function saveTpl(){
+  syncT();
+  const name=$('te-name').value.trim(),cat=$('te-cat').value;
+  if(!name)return toast('Template name is required');
+  if(!cat)return toast('Category is required');
+  const bad=tsteps.findIndex(s=>!(s.step||'').trim());if(bad>=0)return toast('Step '+(bad+1)+' needs a name');
+  const rec=$('te-rec').value==='Yes';
+  const row={template_name:name,category:cat,client_id:$('te-cl').value||null,default_assignee:$('te-asg').value||null,recurring:rec,frequency:rec?$('te-fr').value:null,default_due_rule:$('te-rule').value.trim()||null,description:$('te-desc').value.trim()||null};
+  $('te-save').disabled=true;
+  try{
+    let t;
+    if(tpl.id){const x=await sb.from('assignment_templates').update(row).eq('id',tpl.id).select().single();if(x.error)throw x.error;t=x.data;Object.assign(TPL.find(y=>y.id===t.id),t)}
+    else{row.active=true;const x=await sb.from('assignment_templates').insert(row).select().single();if(x.error)throw x.error;t=x.data;TPL.push(t)}
+    const old=(TSTEPS[t.id]||[]),keep=new Set(tsteps.filter(s=>s.id).map(s=>s.id));
+    const gone=old.filter(s=>!keep.has(s.id)).map(s=>s.id);
+    if(gone.length){const d=await sb.from('template_steps').delete().in('id',gone);if(d.error)throw d.error}
+    const out=[];
+    for(let i=0;i<tsteps.length;i++){
+      const s=tsteps[i],r={step:s.step.trim(),instruction:(s.instruction||'').trim()||null,sequence:i+1,active:s.active!==false};
+      if(s.id){const x=await sb.from('template_steps').update(r).eq('id',s.id).select().single();if(x.error)throw x.error;out.push(x.data)}
+      else{r.template_id=t.id;const x=await sb.from('template_steps').insert(r).select().single();if(x.error)throw x.error;out.push(x.data)}
+    }
+    TSTEPS[t.id]=out;toast('Template saved');tpl=t;tsteps=JSON.parse(JSON.stringify(out));drawTplEditor(t.id);
+  }catch(e){fail(e,'Could not save template');$('te-save').disabled=false}
+}
+
+// ---------- deploy ----------
+async function deployTo(t,clientIds,assignee,due,period,note,onProgress){
+  let ok=0,skip=0,bad=0;
+  const dueD=dispFromIso(due);
+  const steps=(TSTEPS[t.id]||[]).filter(s=>s.active!==false);
+  for(const cid of clientIds){
+    const key=t.id+'|'+(cid||'NONE')+'|'+(period||'ADHOC');
+    if(ASN.some(a=>a.deployment_key===key)){skip++;onProgress&&onProgress(ok,skip,bad);continue}
+    try{
+      const row={assignment_ref:await nextRef(),title:t.template_name+(period?' — '+period:''),client_id:cid||null,assigned_to:assignee,due_date:dueD,status:'Not Started',category:t.category,period:period||null,current_note:note||null,source_template:t.id,deployment_key:key};
+      const x=await sb.from('assignments').insert(row).select().single();if(x.error)throw x.error;
+      ASN.push(x.data);
+      if(steps.length){
+        const s=await sb.from('assignment_steps').insert(steps.map(z=>({assignment_id:x.data.id,step:z.step,sequence:z.sequence,instruction:z.instruction,completed:false}))).select();
+        if(s.error)throw s.error;STEPS[x.data.id]=s.data.sort((a,b)=>a.sequence-b.sequence);
+      }
+      ok++;
+    }catch(e){console.error(e);bad++}
+    onProgress&&onProgress(ok,skip,bad);
+  }
+  return {ok,skip,bad};
+}
+function deployOne(tid){
+  const t=TPL.find(x=>x.id===tid);
+  $('md').innerHTML='<div class="h">Deploy: '+esc(t.template_name)+'</div><div class="b">'+
+    '<div class="full"><label>Client</label><select id="d-cl">'+clientOpts(t.client_id,'— No client —')+'</select></div>'+
+    '<div><label>Assigned to</label><select id="d-asg">'+opts([['','— Select —']].concat(USERS),t.default_assignee||'')+'</select></div>'+
+    '<div><label>Due date</label><input type="date" id="d-due"></div>'+
+    '<div><label>Period</label><input type="text" id="d-per"></div>'+
+    '<div class="full"><label>Note</label><input type="text" id="d-note"></div></div><div class="err" id="m-err"></div><div class="f"><button id="d-x">Cancel</button><button class="p" id="d-ok">Create assignment</button></div>';
+  $('ov').style.display='flex';
+  $('d-x').onclick=()=>{$('ov').style.display='none'};
+  $('d-ok').onclick=async()=>{
+    if(!$('d-asg').value)return $('m-err').textContent='Assigned to is required';
+    if(!$('d-due').value)return $('m-err').textContent='Due date is required';
+    $('d-ok').disabled=true;
+    const r=await deployTo(t,[$('d-cl').value],$('d-asg').value,$('d-due').value,$('d-per').value.trim(),$('d-note').value.trim());
+    if(r.skip){$('m-err').textContent='An assignment already exists for this template, client and period. Nothing was created.';$('d-ok').disabled=false;return}
+    if(r.bad){$('m-err').textContent='Could not create the assignment.';$('d-ok').disabled=false;return}
+    toast('Assignment created');$('ov').style.display='none';tab='all';drawTabs();draw();
+  };
+}
+let depSel=new Set();
+function drawDep(){
+  if(!admin){$('pane').innerHTML='<div class="empty">Deploy is for administrators.</div>';return}
+  const act=TPL.filter(t=>t.active!==false).sort((a,b)=>(b.recurring-a.recurring)||(a.template_name||'').localeCompare(b.template_name||''));
+  $('pane').innerHTML='<div class="card"><div class="fg2">'+
+    '<div class="full"><label>Template</label><select id="dp-t"><option value="">— Select a template —</option>'+act.map(t=>'<option value="'+t.id+'">'+esc(t.template_name)+(t.recurring?' 🔄':'')+(t.client_id?' (client-specific)':'')+'</option>').join('')+'</select><div class="mut" id="dp-info" style="margin-top:4px"></div></div>'+
+    '<div><label>Assign to</label><select id="dp-a">'+opts([['','— Select —']].concat(USERS),'')+'</select></div>'+
+    '<div><label>Due date</label><input type="date" id="dp-d"></div>'+
+    '<div><label>Period (used to stop duplicates)</label><input type="text" id="dp-p" placeholder="e.g. March 2027"></div></div></div>'+
+    '<div class="bar"><input type="text" id="dp-q" placeholder="Search clients" style="min-width:220px"><select id="dp-e"><option value="">All entity types</option>'+Object.entries(ENT).map(e=>'<option value="'+e[0]+'">'+e[1]+'</option>').join('')+'</select><label><input type="checkbox" id="dp-in" style="width:auto"> Include inactive</label><button class="s" id="dp-all">Select all shown</button><button class="s" id="dp-none">Clear selection</button><span class="mut" id="dp-n" style="margin-left:auto"></span></div>'+
+    '<div class="cl-list" id="dp-l"></div><div style="margin-top:14px;display:flex;gap:12px;align-items:center"><button class="p" id="dp-go">Deploy to selected clients</button><span class="mut" id="dp-prog"></span></div>';
+  depSel=new Set();
+  const shown=()=>{
+    const t=TPL.find(x=>x.id===$('dp-t').value),q=$('dp-q').value.trim().toLowerCase(),e=$('dp-e').value,inc=$('dp-in').checked;
+    return CLI.filter(c=>(inc||(c.active!==false&&c.status!=='Inactive'))&&(!e||c.entity_type===e)&&(!q||(c.name||'').toLowerCase().includes(q))&&(!t||!t.client_id||c.id===t.client_id));
+  };
+  const redraw=()=>{
+    const l=shown();
+    $('dp-l').innerHTML=l.length?l.map(c=>'<label><input type="checkbox" data-c="'+c.id+'"'+(depSel.has(c.id)?' checked':'')+'> '+esc(c.name)+' <span class="mut">'+esc(ENT[c.entity_type]||'')+'</span></label>').join(''):'<div class="empty">No clients match.</div>';
+    $('dp-n').textContent=depSel.size+' selected';
+  };
+  $('dp-t').onchange=()=>{const t=TPL.find(x=>x.id===$('dp-t').value);depSel=new Set();$('dp-info').textContent=t?(t.category||'')+' · '+(TSTEPS[t.id]||[]).filter(s=>s.active!==false).length+' steps'+(t.default_due_rule?' · '+t.default_due_rule:''):'';if(t&&t.default_assignee)$('dp-a').value=t.default_assignee;redraw()};
+  ['dp-q','dp-e','dp-in'].forEach(i=>$(i).addEventListener('input',redraw));
+  $('dp-l').onchange=e=>{const c=e.target.dataset.c;if(!c)return;e.target.checked?depSel.add(c):depSel.delete(c);$('dp-n').textContent=depSel.size+' selected'};
+  $('dp-all').onclick=()=>{shown().forEach(c=>depSel.add(c.id));redraw()};
+  $('dp-none').onclick=()=>{depSel=new Set();redraw()};
+  $('dp-go').onclick=async()=>{
+    const t=TPL.find(x=>x.id===$('dp-t').value);
+    if(!t)return toast('Select a template first');
+    if(!$('dp-a').value)return toast('Assign to is required');
+    if(!$('dp-d').value)return toast('Due date is required');
+    if(!depSel.size)return toast('No clients selected');
+    if(!confirm('Create '+depSel.size+' assignment'+(depSel.size===1?'':'s')+' from "'+t.template_name+'"?'))return;
+    $('dp-go').disabled=true;
+    const r=await deployTo(t,[...depSel],$('dp-a').value,$('dp-d').value,$('dp-p').value.trim(),'',(o,s,b)=>$('dp-prog').textContent=o+' created · '+s+' already existed · '+b+' failed');
+    $('dp-prog').textContent='Done: '+r.ok+' created'+(r.skip?' · '+r.skip+' already existed':'')+(r.bad?' · '+r.bad+' failed':'');
+    toast($('dp-prog').textContent);depSel=new Set();$('dp-go').disabled=false;redraw();
+  };
+  redraw();
+}
+
+// ---------- hand-offs from other pages, then start ----------
+function consumeHandoff(){
+  try{
+    const oid=localStorage.getItem('tutin-open-assignment');
+    if(oid){localStorage.removeItem('tutin-open-assignment');if(ASN.some(a=>a.id===oid))return openDetail(oid)}
+    const nid=localStorage.getItem('tutin-new-assignment');
+    if(nid){localStorage.removeItem('tutin-new-assignment');return newAsn(nid)}
+  }catch(e){}
+}
+async function start(){
+  const p=await Tutin.ready();
+  me={name:p.name,role:p.role};admin=String(p.role).toLowerCase()==='admin';
+  await loadAll();
+  drawTabs();draw();consumeHandoff();
+}
+start().catch(e=>{console.error(e);$('pane').innerHTML='<div class="empty">Could not load assignments. '+esc(e.message||e)+'</div>'});
+</script>
+</body></html>

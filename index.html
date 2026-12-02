@@ -69,8 +69,8 @@ tr.go{cursor:pointer}tr.go:hover{background:#faf5f5}
 </div>
 <script>
 const MENU=[
- {l:'Workspace',items:[['Home','home'],['Clients','ProTax.html','clients'],['Assignments','ProTax.html','assign'],['Time','Time.html']]},
- {l:'Tax & Compliance',items:[['CIPC Tool','CIPC.html']]},
+ {l:'Workspace',items:[['Home','home'],['Clients','Clients.html'],['Assignments','Assignments.html'],['Time','Time.html']]},
+ {l:'Tax & Compliance',items:[['Returns','ProTax.html'],['CIPC Tool','CIPC.html']]},
  {l:'Accounting',items:[['TutinBooks','TutinBooks.html'],['Asset Register',null],['Bad Debt Register',null]]},
  {l:'Advisory',items:[['Management Reports',null],['Home Office Apportionment','Home_Office_Apportionment.html']]},
  {l:'Admin',admin:true,items:[['Import Books','Import_Books.html']]}
@@ -80,6 +80,7 @@ const IC={
  'Clients':'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/>',
  'Assignments':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
  'Time':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ 'Returns':'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 14l2 2 4-4"/>',
  'CIPC Tool':'<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6"/>',
  'TutinBooks':'<path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>',
  'Import Books':'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
@@ -160,7 +161,7 @@ async function open_(name){
     };
     run();
   };
-  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v=20261202c'}else go();
+  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v=20261202d'}else go();
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)open_(b.dataset.n)});
 async function label(id){
@@ -243,6 +244,6 @@ document.getElementById('home').addEventListener('click',e=>{
 });
 drawNav();
 Tutin.ready().then(p=>{drawNav();document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
-// warm up ProTax in the background so Clients opens straight away
-Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='ProTax.html';f.src='ProTax.html?v=20261202c'}},1000));
+// warm up Clients in the background so it opens straight away
+Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='Clients.html';f.src='Clients.html?v=20261202d'}},1000));
 </script></body></html>
