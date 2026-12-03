@@ -55,6 +55,15 @@ tr.go{cursor:pointer}tr.go:hover{background:#faf5f5}
 .tm{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
 .btn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;background:#840811;color:#fff;font-weight:600;font-size:14px;border:0;cursor:pointer;font-family:inherit}
 .empty{color:#6b7280;font-size:14px;padding:6px 0}
+.bdg{margin-left:auto;background:#840811;color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:1px 7px;min-width:18px;text-align:center}
+#nq{position:fixed;inset:0;background:rgba(17,24,39,.55);display:none;align-items:center;justify-content:center;z-index:9999}
+#nq .bx{background:#fff;border-radius:12px;width:min(560px,92vw);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#nq .hd{padding:18px 22px 6px;font-size:18px;font-weight:700;color:#840811}#nq .sb{padding:0 22px 10px;color:#6b7280;font-size:13px}
+#nq .ls{overflow:auto;padding:4px 22px}#nq label.it{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid #eceef2;cursor:pointer}
+#nq input[type=checkbox]{width:19px;height:19px;margin-top:2px;accent-color:#840811;flex-shrink:0}
+#nq .cl{font-weight:600;font-size:14px}#nq .tt{font-size:13px;color:#374151}#nq .mt{font-size:12px;color:#6b7280;margin-top:2px}#nq .kd{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;background:#f3dcde;color:#840811}
+#nq .ft{padding:14px 22px;border-top:1px solid #eceef2;display:flex;align-items:center;gap:12px}#nq .ft label{font-size:13px;color:#374151;display:flex;gap:8px;align-items:center;cursor:pointer}
+#nq .ft button{margin-left:auto;background:#840811;color:#fff;border:0;border-radius:8px;padding:10px 20px;font-weight:600;font-size:14px;cursor:pointer}#nq .ft button:disabled{opacity:.4;cursor:default}
 </style></head>
 <body>
 <header>
@@ -65,6 +74,7 @@ tr.go{cursor:pointer}tr.go:hover{background:#faf5f5}
 </header>
 <div class="wrap">
 <nav id="nav"></nav>
+<div id="nq"><div class="bx"><div class="hd">New assignment notifications</div><div class="sb">Tick each one to confirm you have taken note of it.</div><div class="ls" id="nqList"></div><div class="ft"><label><input type="checkbox" id="nqAll"> Tick all</label><button id="nqOk" disabled>Got it</button></div></div></div>
 <main><div id="home"><div><h1 id="hi">Good day</h1><p class="sub">Your work for today.</p></div><div class="stats" id="stats"></div><div class="cols"><section class="card" style="flex:999 1 520px"><div class="ch"><h2>My assignments</h2><button class="ch-a" type="button" data-go="Assignments" style="font-size:13px;color:#840811;background:none;border:0;cursor:pointer;font-family:inherit">View all</button></div><div style="overflow-x:auto" id="asn"></div></section><div style="flex:1 1 320px;display:flex;flex-direction:column;gap:20px;min-width:0"><section class="card"><div class="ch"><h2>Timer</h2><button type="button" data-go="Time" style="font-size:13px;color:#840811;background:none;border:0;cursor:pointer;font-family:inherit">Open Time</button></div><div id="tmr"></div></section><section class="card"><div class="ch"><h2>Returns due soon</h2><button type="button" data-go="Returns" style="font-size:13px;color:#840811;background:none;border:0;cursor:pointer;font-family:inherit">View all</button></div><div id="rets"></div></section><section class="card"><div class="ch"><h2>Recent clients</h2></div><div id="recent"></div></section></div></div></div><iframe id="f" hidden title="App"></iframe></main>
 </div>
 <script>
@@ -162,7 +172,7 @@ async function open_(name){
     };
     run();
   };
-  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v=20261202g'}else go();
+  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v=20261202h'}else go();
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)open_(b.dataset.n)});
 async function label(id){
@@ -246,5 +256,40 @@ document.getElementById('home').addEventListener('click',e=>{
 drawNav();
 Tutin.ready().then(p=>{drawNav();document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
 // warm up Clients in the background so it opens straight away
-Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='Clients.html';f.src='Clients.html?v=20261202g'}},1000));
+Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='Clients.html';f.src='Clients.html?v=20261202h'}},1000));
+
+/* ---- assignment notifications: shown on opening the Hub until each one is ticked ---- */
+let NQ=[],NQC={};
+const _dn=drawNav;drawNav=function(){_dn();nqBadge()};
+function nqBadge(){const b=document.querySelector('#nav [data-n="Assignments"]');if(!b)return;const o=b.querySelector('.bdg');if(o)o.remove();if(NQ.length)b.insertAdjacentHTML('beforeend','<span class="bdg">'+NQ.length+'</span>')}
+function nqText(n){return n.kind==='reassigned'?'Reassigned to you':n.kind==='due_changed'?'Due date changed: '+(n.detail||''):'New assignment'+(n.detail?' (due date changed: '+n.detail+')':'')}
+function nqDraw(){
+  const box=document.getElementById('nqList');
+  box.innerHTML=NQ.map(n=>{const a=n.assignments||{};return '<label class="it"><input type="checkbox" value="'+n.id+'"><div><div class="cl">'+esc(NQC[a.client_id]||'')+'</div><div class="tt">'+esc((a.assignment_ref?a.assignment_ref+' — ':'')+(a.title||''))+'</div><div class="mt"><span class="kd">'+(n.kind==='new'?'NEW':n.kind==='reassigned'?'REASSIGNED':'DUE DATE')+'</span>'+esc(nqText(n))+(a.due_date&&n.kind!=='due_changed'?' · Due '+esc(a.due_date):'')+'</div></div></label>'}).join('');
+  document.getElementById('nqAll').checked=false;nqSync();
+}
+function nqSync(){document.getElementById('nqOk').disabled=!document.querySelector('#nqList input:checked')}
+async function nqLoad(){
+  if(!Tutin.profile)return;
+  const r=await Tutin.sb.from('assignment_notifications').select('id,kind,detail,assignment_id,assignments(assignment_ref,title,due_date,client_id)').eq('recipient',Tutin.profile.name).is('acknowledged_at',null).order('created_at');
+  if(r.error)return;
+  const had=NQ.map(n=>n.id).join(),now=(r.data||[]).map(n=>n.id).join();
+  NQ=r.data||[];
+  if(NQ.length&&!Object.keys(NQC).length){try{(await Tutin.clients()).forEach(c=>NQC[c.id]=c.name)}catch(e){}}
+  nqBadge();
+  const ov=document.getElementById('nq');
+  if(!NQ.length){ov.style.display='none';return}
+  if(ov.style.display!=='flex'||had!==now){const ticked=new Set([...document.querySelectorAll('#nqList input:checked')].map(x=>x.value));ov.style.display='flex';nqDraw();document.querySelectorAll('#nqList input').forEach(x=>{if(ticked.has(x.value))x.checked=true});nqSync()}
+}
+document.getElementById('nqList').addEventListener('change',nqSync);
+document.getElementById('nqAll').addEventListener('change',e=>{document.querySelectorAll('#nqList input').forEach(x=>x.checked=e.target.checked);nqSync()});
+document.getElementById('nqOk').addEventListener('click',async()=>{
+  const ids=[...document.querySelectorAll('#nqList input:checked')].map(x=>x.value);if(!ids.length)return;
+  const b=document.getElementById('nqOk');b.disabled=true;
+  const r=await Tutin.sb.from('assignment_notifications').update({acknowledged_at:new Date().toISOString(),acknowledged_by:Tutin.profile.name}).in('id',ids);
+  if(r.error){alert('Could not save: '+r.error.message);b.disabled=false;return}
+  await nqLoad();
+  try{const w=f.contentWindow;if(active==='Assignments'&&w&&w.loadAll)w.loadAll().then(()=>w.draw&&w.draw())}catch(e){}
+});
+Tutin.ready().then(()=>{nqLoad();setInterval(nqLoad,60000)});
 </script></body></html>

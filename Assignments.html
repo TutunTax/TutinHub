@@ -210,6 +210,7 @@ function openDetail(id){
     '<div class="full" id="st-form" style="display:none;background:#f8f9fb;border-radius:8px;padding:10px"><label>Step name</label><input type="text" id="st-name"><label style="margin-top:8px">Instruction (optional)</label><input type="text" id="st-ins"><div style="margin-top:8px"><button class="p s" id="st-save">Add step</button> <button class="s" id="st-x">Cancel</button></div></div>'+
     '</div><div class="err" id="m-err"></div><div class="f">'+(admin?'<button class="d" id="a-del" style="margin-right:auto">Delete</button>':'')+'<button id="a-x">Close</button><button class="p" id="a-save">Save</button></div>';
   $('ov').style.display='flex';
+  showNotified(id);
   $('a-x').onclick=closeM;
   $('a-save').onclick=()=>saveDetail(id);
   if(admin)$('a-del').onclick=()=>delAsn(id);
@@ -220,6 +221,12 @@ function openDetail(id){
     if(t.id==='st-save')addStep(id);
   };
   $('md').onchange=e=>{if(e.target.dataset&&e.target.dataset.st)toggleStep(id,e.target.dataset.st,e.target.checked)};
+}
+async function showNotified(id){
+  const r=await sb.from('assignment_notifications').select('recipient,kind,created_at,acknowledged_at,acknowledged_by').eq('assignment_id',id).order('created_at',{ascending:false}).limit(3);
+  const b=$('md').querySelector('.b');if(!b||!r.data||!r.data.length)return;
+  const f=d=>new Date(d).toLocaleString('en-ZA',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  b.insertAdjacentHTML('beforeend','<div class="full mut" style="font-size:12px">'+r.data.map(n=>'Notified '+esc(n.recipient)+' ('+f(n.created_at)+') — '+(n.acknowledged_at?'acknowledged '+f(n.acknowledged_at):'<b>not yet acknowledged</b>')).join('<br>')+'</div>');
 }
 function closeM(){$('ov').style.display='none';$('md').onclick=null;$('md').onchange=null;draw()}
 async function saveDetail(id){
