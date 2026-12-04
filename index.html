@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tutin Practice Hub</title>
 <meta name="theme-color" content="#840811">
-<meta name="build" content="20261204b">
+<meta name="build" content="20261204c">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -219,7 +219,7 @@ async function openApp(file,title,cid){
   active='App';drawNav();
   home.hidden=true;f.hidden=false;
   f.onload=null;f.dataset.src=file;
-  f.src=file+'?v='+BUILD+(cid?'&client='+encodeURIComponent(cid):'');
+  f.src=file+'?v='+BUILD+'&t='+Date.now()+(cid?'&client='+encodeURIComponent(cid):'');
 }
 
 function drawNav(){
