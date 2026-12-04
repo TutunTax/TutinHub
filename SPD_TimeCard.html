@@ -1,0 +1,798 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#000000">
+<title>SPD-TimeCardApp</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+:root{
+  --accent:#000000; --accent-dim:#e5e7eb;
+  --ink:#111827; --ink-mid:#374151; --ink-light:#6b7280;
+  --rule:#e5e7eb; --surface:#f7f7f5; --white:#fff;
+  --green:#166534; --green-dim:#dcfce7; --green-border:#86efac;
+  --amber:#92400e; --amber-dim:#fef3c7; --amber-border:#fcd34d;
+  --blue:#1e40af; --blue-dim:#dbeafe;
+  --red-dim:#fee2e2; --red-border:#fca5a5;
+  --radius:6px; --shadow:0 1px 3px rgba(0,0,0,.1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--surface);color:var(--ink);font-size:15px;line-height:1.5}
+#topbar{background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 20px;height:52px;gap:16px;position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-size:17px;font-weight:700}
+.logo-box{background:#fff;color:var(--accent);font-size:11px;font-weight:900;padding:3px 6px;border-radius:4px;letter-spacing:.05em}
+.auth-pill{padding:5px 14px;border-radius:20px;font-size:13px;font-weight:600;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.1);color:#fff;cursor:pointer}
+.auth-pill.connected{background:rgba(255,255,255,.2);cursor:default}
+#status{font-size:12px;color:rgba(255,255,255,.8);margin-right:10px}
+#tabs{background:#fff;border-bottom:1px solid var(--rule);display:flex;gap:2px;padding:0 14px;overflow-x:auto;position:sticky;top:52px;z-index:19}
+.tab{padding:12px 16px;font-size:14px;font-weight:600;color:var(--ink-light);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tab:hover{color:var(--ink)} .tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 60px}
+.card{background:#fff;border:1px solid var(--rule);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:16px}
+.card h2{font-size:16px;margin-bottom:4px} .card .sub{color:var(--ink-light);font-size:13px;margin-bottom:12px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.spacer{flex:1}
+label.l{font-size:13px;font-weight:600;color:var(--ink-mid)}
+select,input[type=text],input[type=date]{font:inherit;padding:7px 9px;border:1px solid #d1d5db;border-radius:var(--radius);background:#fff;color:var(--ink);min-width:0}
+select:focus,input:focus{outline:2px solid var(--accent-dim);border-color:var(--accent)}
+.btn{font:inherit;font-weight:600;font-size:14px;padding:7px 14px;border-radius:var(--radius);border:1px solid #d1d5db;background:#fff;color:var(--ink);cursor:pointer}
+.btn:hover{background:#f3f4f6} .btn:disabled{opacity:.5;cursor:default}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff} .btn.primary:hover{background:#333333}
+.btn.small{padding:3px 10px;font-size:13px}
+.btn.danger{color:#991b1b}
+#periodbar{display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+#periodLabel{font-weight:700;font-size:16px;min-width:260px;text-align:center}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-light);text-align:left;padding:6px 8px;border-bottom:2px solid var(--rule);white-space:nowrap}
+td{padding:5px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+#capTable input.t{width:78px;text-align:center} #capTable input.g{width:110px;text-align:right}
+#capTable tr.sun td{background:#fff7ed} #capTable tr.ph td{background:#eeeeee} #capTable tr.sat td{background:#fafafa}
+input.bad{border-color:#dc2626;background:var(--red-dim)}
+.badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:10px;margin-left:6px;vertical-align:middle}
+.badge.ph{background:var(--accent);color:#fff} .badge.x2{background:#ea580c;color:#fff}
+.strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.stat{flex:1;min-width:130px;border:1px solid var(--rule);border-radius:var(--radius);padding:8px 12px;background:#fafafa}
+.stat .k{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--ink-light);font-weight:600}
+.stat .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat.hi{background:#f3f4f6;border-color:#9ca3af}
+.note{font-size:13px;margin-top:10px;padding:8px 12px;border-radius:var(--radius);background:var(--amber-dim);border:1px solid var(--amber-border);color:var(--amber)}
+.note.ok{background:var(--green-dim);border-color:var(--green-border);color:var(--green)}
+.note.err{background:var(--red-dim);border-color:var(--red-border);color:#991b1b}
+#sumTable td.num{font-size:16px;font-weight:600} #sumTable tr.warn td{background:var(--amber-dim)}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:1px 9px;border-radius:10px}
+.pill.on{background:var(--green-dim);color:var(--green)} .pill.off{background:#e5e7eb;color:var(--ink-light)}
+.chk{margin-top:10px;font-size:14px} .chk .ln{padding:2px 0} .chk .good{color:var(--green)} .chk .badx{color:#b91c1c;font-weight:600} .chk .warnx{color:var(--amber);font-weight:600}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(80px);background:#111827;color:#fff;padding:10px 18px;border-radius:8px;font-size:14px;opacity:0;transition:all .25s;z-index:50;max-width:90vw}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0)} #toast.err{background:#991b1b} #toast.ok{background:var(--green)}
+#signin{text-align:center;padding:50px 20px}
+#signin h1{font-size:22px;margin-bottom:8px} #signin p{color:var(--ink-light);margin-bottom:18px}
+.hidden{display:none!important}
+.dirtytag,#dirtyTag{font-size:13px;font-weight:600;color:var(--amber)}
+@media(max-width:700px){#periodLabel{min-width:0;flex:1 0 100%;order:-1}.stat .v{font-size:18px}}
+.rmode.active{background:var(--accent);border-color:var(--accent);color:#fff}
+.rblock{margin-bottom:16px}.rblock h2{font-size:16px}
+.rblock tr.tot td{font-weight:700;border-top:2px solid var(--ink);background:#f3f4f6}
+.rblock td.dim{color:var(--ink-light)}
+.rblock tr.sun td{background:#fff7ed}.rblock tr.ph td{background:#eeeeee}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff}
+  #topbar,#tabs,#periodbar,#rControls,#banner,#toast,#signin,.tab{display:none!important}
+  main{max-width:none;padding:0}
+  .card{box-shadow:none;border:none;padding:0 0 6px;margin-bottom:8px}
+  .rblock{break-inside:avoid;page-break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<div id="topbar">
+  <div class="brand"><img src="icon-192.png" alt="" width="30" height="30" style="border-radius:6px" onerror="this.style.display='none'"> SPD-TimeCardApp <span id="appVer" style="font-size:12px;font-weight:600;opacity:.75;margin-left:4px"></span></div>
+  <div class="row"><span id="status"></span><span id="authPill" class="auth-pill">⚪ Sign in</span></div>
+</div>
+<div id="tabs" class="hidden">
+  <div class="tab active" data-tab="capture">Capture</div>
+  <div class="tab" data-tab="glass">Glass</div>
+  <div class="tab" data-tab="summary">Summary for SimplePay</div>
+  <div class="tab" data-tab="reports">Reports</div>
+  <div class="tab" data-tab="employees">Employees</div>
+  <div class="tab" data-tab="settings">Settings</div>
+</div>
+
+<main>
+  <div id="signin" class="card">
+    <h1>SPD-TimeCardApp</h1>
+    <p>Sign in with your Microsoft account to capture clock cards and get the SimplePay numbers.</p>
+    <button class="btn primary" id="signinBtn">Sign in with Microsoft</button>
+  </div>
+
+  <div id="banner" class="note err hidden" style="margin-bottom:14px"></div>
+
+  <div id="periodbar" class="hidden">
+    <button class="btn" id="pPrev">◀</button>
+    <div id="periodLabel"></div>
+    <button class="btn" id="pNext">▶</button>
+    <button class="btn small" id="pLatest">Latest finished period</button>
+  </div>
+
+  <!-- CAPTURE -->
+  <section id="view-capture" class="hidden">
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <label class="l" for="empSel">Employee</label>
+        <select id="empSel"></select>
+        <button class="btn small" id="ePrev">◀ Previous</button>
+        <button class="btn small" id="eNext">Next ▶</button>
+        <span class="spacer"></span>
+        <span id="dirtyTag"></span>
+        <button class="btn primary" id="saveBtn">Save</button>
+      </div>
+      <div class="tablewrap">
+        <table id="capTable">
+          <thead><tr><th>Day</th><th>Type</th><th>Start</th><th>End</th><th class="num">Lunch</th><th class="num">Hours</th></tr></thead>
+          <tbody id="capBody"></tbody>
+        </table>
+      </div>
+      <div class="strip" id="capStrip"></div>
+      <div id="capNotes"></div>
+    </div>
+  </section>
+
+  <!-- GLASS -->
+  <section id="view-glass" class="hidden">
+    <div class="card">
+      <h2>Add a glass slip</h2>
+      <div class="sub">One entry for each slip: who, the date on the slip, and the kg. Each slip is saved as soon as you press Add, and the app totals them for the pay period.</div>
+      <div class="row">
+        <label class="l" for="gEmpSel">Employee</label><select id="gEmpSel"></select>
+        <label class="l" for="gDate">Date</label><input type="date" id="gDate">
+        <label class="l" for="gKg">Kg</label><input type="text" id="gKg" inputmode="decimal" placeholder="e.g. 12.86" style="width:110px;text-align:right">
+        <button class="btn primary" id="gAdd">Add slip</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Totals for the period</h2>
+      <div class="tablewrap"><table><thead><tr><th>Employee</th><th class="num">Slips</th><th class="num">Total kg</th></tr></thead><tbody id="gTotBody"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:8px"><h2>Slips captured</h2><span class="spacer"></span><label class="l" for="gFilter">Show</label><select id="gFilter"></select></div>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Employee</th><th class="num">Kg</th><th></th></tr></thead><tbody id="gBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section id="view-summary" class="hidden">
+    <div class="card">
+      <div class="row"><div><h2>Numbers for SimplePay</h2><div class="sub" id="sumSub"></div></div><span class="spacer"></span><button class="btn small" id="sumRefresh">Refresh</button></div>
+      <div class="tablewrap">
+        <table id="sumTable">
+          <thead><tr><th>Employee</th><th class="num">Normal hours</th><th class="num">Overtime hours (× 1.5)</th><th class="num">Sunday / Public Holiday hours (× 2)</th><th class="num">Glass quantity</th><th class="num">Overtime starts at</th><th>Check</th></tr></thead>
+          <tbody id="sumBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- EMPLOYEES -->
+  <section id="view-employees" class="hidden">
+    <div class="card">
+      <h2>Employees</h2><div class="sub">Deactivate people who have left; their old records stay. Names cannot be changed, so add a new name for a new person.</div>
+      <div class="row" style="margin-bottom:12px"><input type="text" id="newEmp" placeholder="New employee name" style="width:260px"><button class="btn primary" id="addEmp">Add employee</button></div>
+      <div class="tablewrap"><table><thead><tr><th>Name</th><th>Status</th><th></th></tr></thead><tbody id="empBody"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- REPORTS -->
+  <section id="view-reports" class="hidden">
+    <div class="card" id="rControls">
+      <div class="row">
+        <button class="btn small rmode active" data-mode="fortnight">Fortnight – all employees</button>
+        <button class="btn small rmode" data-mode="person">One employee – several fortnights</button>
+        <span class="spacer"></span>
+        <button class="btn primary" id="rPdf">Save as PDF</button>
+      </div>
+      <div class="row hidden" id="rPersonBar" style="margin-top:12px">
+        <label class="l" for="rEmp">Employee</label><select id="rEmp"></select>
+        <label class="l" for="rFrom">From fortnight</label><select id="rFrom"></select>
+        <label class="l" for="rTo">To fortnight</label><select id="rTo"></select>
+        <button class="btn primary" id="rRun">Run report</button>
+      </div>
+    </div>
+    <div id="rOut"></div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" class="hidden">
+    <div class="card">
+      <h2>Public holidays</h2><div class="sub">Add every public holiday so the app can apply the × 2 rate and lower the overtime start point.</div>
+      <div class="row" style="margin-bottom:12px"><input type="date" id="holDate"><input type="text" id="holName" placeholder="Holiday name" style="width:240px"><button class="btn primary" id="addHol">Add holiday</button></div>
+      <div class="tablewrap"><table><thead><tr><th>Date</th><th>Name</th><th></th></tr></thead><tbody id="holBody"></tbody></table></div>
+    </div>
+    
+  </section>
+</main>
+<div id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<script>
+/* ===== Time Calculator engine: pure calculation rules, no screen or SharePoint code ===== */
+const Engine = (function () {
+  'use strict';
+
+  // ---- The fixed numbers. If a rule changes, change it here. ----
+  const RULES = Object.freeze({
+    PERIOD_END_ANCHOR: '2026-09-15',      // a known pay-period end date (a Tuesday)
+    PERIOD_DAYS: 14,
+    STANDARD_HOURS: 90,                    // hours that must be filled before overtime starts
+    WEEKDAY_OFF_HOURS: { 1: 9, 2: 9, 3: 9, 4: 9, 5: 7.5 }, // hours removed from the 90 per absent/public-holiday weekday (1=Mon ... 5=Fri)
+    LUNCH_MINUTES: 30,
+    LUNCH_ONLY_IF_SHIFT_OVER_HOURS: 5,
+    OVERTIME_MULTIPLIER: 1.5,
+    DOUBLE_MULTIPLIER: 2
+  });
+  const DAY_TYPES = ['Worked', 'Sick Leave', 'Paid Leave', 'Unpaid Leave', 'Family Responsibility', 'Maternity Leave', 'Absent'];
+
+  const p2 = n => String(n).padStart(2, '0');
+  const toUTC = iso => { const [y, m, d] = iso.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const fromUTC = ms => { const d = new Date(ms); return d.getUTCFullYear() + '-' + p2(d.getUTCMonth() + 1) + '-' + p2(d.getUTCDate()); };
+  const addDays = (iso, n) => fromUTC(toUTC(iso) + n * 86400000);
+  const weekday = iso => new Date(toUTC(iso)).getUTCDay();          // 0 = Sunday
+  const diffDays = (a, b) => Math.round((toUTC(a) - toUTC(b)) / 86400000);
+
+  // The pay period (ending on a Tuesday) that contains the given date
+  function periodEndFor(iso) {
+    const k = Math.ceil(diffDays(iso, RULES.PERIOD_END_ANCHOR) / RULES.PERIOD_DAYS);
+    return addDays(RULES.PERIOD_END_ANCHOR, k * RULES.PERIOD_DAYS);
+  }
+  const periodStartFor = end => addDays(end, -(RULES.PERIOD_DAYS - 1));
+  function periodDays(end) {
+    const start = periodStartFor(end), out = [];
+    for (let i = 0; i < RULES.PERIOD_DAYS; i++) out.push(addDays(start, i));
+    return out;
+  }
+
+  // "07:00", "7:00", "0700", "7.30" -> minutes after midnight, or null
+  function parseTime(s) {
+    if (s == null) return null;
+    const m = /^(\d{1,2})\s*[:.hH]?\s*(\d{2})$/.exec(String(s).trim());
+    if (!m) return null;
+    const h = +m[1], mi = +m[2];
+    if (h > 23 || mi > 59) return null;
+    return h * 60 + mi;
+  }
+  const fmtTime = min => p2(Math.floor(min / 60)) + ':' + p2(min % 60);
+
+  // Hours for one worked day. Lunch is only taken off when the shift is longer than 5 hours.
+  function shift(startStr, endStr) {
+    const s = parseTime(startStr), e = parseTime(endStr);
+    if (s == null || e == null || e <= s) return { valid: false, shiftMin: 0, lunchMin: 0, workedMin: 0 };
+    const shiftMin = e - s;
+    const lunchMin = shiftMin > RULES.LUNCH_ONLY_IF_SHIFT_OVER_HOURS * 60 ? RULES.LUNCH_MINUTES : 0;
+    return { valid: true, shiftMin, lunchMin, workedMin: shiftMin - lunchMin };
+  }
+
+  // Glass box: "12.86" or "12.86+12.86" -> total. Blank is allowed (means none).
+  function parseQty(str) {
+    if (str == null || String(str).trim() === '') return { ok: true, blank: true, value: 0 };
+    const c = String(str).replace(/^\s*=/, '').replace(/,/g, '.').replace(/\s/g, '');
+    if (!/^\d+(\.\d+)?(\+\d+(\.\d+)?)*$/.test(c)) return { ok: false, blank: false, value: 0 };
+    const total = c.split('+').reduce((a, b) => a + parseFloat(b), 0);
+    return { ok: true, blank: false, value: Math.round(total * 100) / 100 };
+  }
+
+  const toHours2 = min => Math.round((min / 60) * 100) / 100;
+
+  /*
+    One employee, one pay period.
+    input.periodEnd : 'YYYY-MM-DD' (the Tuesday)
+    input.holidays  : Set of 'YYYY-MM-DD'
+    input.cards     : { 'YYYY-MM-DD': { dayType, start, end } }
+    input.glass     : { 'YYYY-MM-DD': number }
+  */
+  function calcEmployee(input) {
+    const holidays = input.holidays || new Set();
+    const cards = input.cards || {};
+    const glass = input.glass || {};
+    let poolMin = 0, doubleMin = 0, takeOffMin = 0, glassTotal = 0;
+    const missing = [], invalid = [], takeOffs = [];
+
+    for (const date of periodDays(input.periodEnd)) {
+      const wd = weekday(date);
+      const isHoliday = holidays.has(date);
+      const card = cards[date];
+      const isWeekday = wd >= 1 && wd <= 5;
+
+      if (card && card.dayType === 'Worked') {
+        const sh = shift(card.start, card.end);
+        if (!sh.valid) invalid.push(date);
+        else if (wd === 0 || isHoliday) doubleMin += sh.workedMin;   // Sunday or public holiday -> x2
+        else poolMin += sh.workedMin;                                 // normal pool
+      }
+      if (isWeekday) {
+        const isAbsence = card && card.dayType !== 'Worked';
+        if (isHoliday || isAbsence) {
+          const h = RULES.WEEKDAY_OFF_HOURS[wd];
+          takeOffMin += h * 60;
+          takeOffs.push({ date, hours: h, reason: isHoliday ? 'Public Holiday' : card.dayType });
+        } else if (!card) {
+          missing.push(date);
+        }
+      }
+      if (glass[date]) glassTotal += glass[date];
+    }
+
+    const startPointMin = Math.max(0, RULES.STANDARD_HOURS * 60 - takeOffMin);
+    const normalMin = Math.min(poolMin, startPointMin);
+    const overtimeMin = Math.max(0, poolMin - startPointMin);
+    return {
+      normal: toHours2(normalMin),
+      overtime: toHours2(overtimeMin),
+      double: toHours2(doubleMin),
+      glass: Math.round(glassTotal * 100) / 100,
+      startPoint: toHours2(startPointMin),
+      pool: toHours2(poolMin),
+      takeOffs, missing, invalid
+    };
+  }
+
+  const api = { RULES, DAY_TYPES, addDays, weekday, diffDays, periodEndFor, periodStartFor, periodDays,
+                parseTime, fmtTime, shift, parseQty, calcEmployee };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  return api;
+})();
+
+</script><script>
+'use strict';
+const APP_VERSION='7';   // change this number each time a new version is released
+const DAY_TYPES=Engine.DAY_TYPES;
+const $=id=>document.getElementById(id);
+$('appVer').textContent='v'+APP_VERSION;
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dShort=iso=>{const [y,m,d]=iso.split('-').map(Number);return DOW[Engine.weekday(iso)]+' '+String(d).padStart(2,'0')+' '+MON[m-1];};
+const dLong=iso=>{const [y,m,d]=iso.split('-').map(Number);return DOW[Engine.weekday(iso)]+' '+d+' '+MON[m-1]+' '+y;};
+const f2=n=>(Math.round(n*100)/100).toFixed(2);
+function todayISO(){const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
+function latestFinishedPeriodEnd(){let e=Engine.periodEndFor(todayISO());if(e>=todayISO())e=Engine.addDays(e,-14);return e;}
+
+const S={account:null,siteId:null,employees:[],holidays:[],holSet:new Set(),periodEnd:latestFinishedPeriodEnd(),days:[],
+  pd:null,tab:'capture',selEmp:null,draft:{},snapshot:'',dirty:false,gEmp:null,gDate:null,gFilter:'',rMode:'fortnight',busy:false};
+let sb=null;
+
+/* ---------- messages ---------- */
+function toast(msg,type='',ms=3500){const t=$('toast');t.textContent=msg;t.className='show '+type;clearTimeout(t._t);t._t=setTimeout(()=>t.className='',ms);}
+function setStatus(m){$('status').textContent=m||'';}
+function banner(msg){const b=$('banner');if(msg){b.textContent=msg;b.classList.remove('hidden');}else b.classList.add('hidden');}
+
+/* ---------- sign in: the Hub signs you in ---------- */
+async function initAuth(){
+  try{
+    if(typeof Tutin.ready==='function')await Tutin.ready();
+    sb=Tutin.sb;S.account=Tutin.profile||{name:'Signed in'};
+  }catch(e){banner('Sign-in problem: '+e.message);}
+  if(sb)await startApp(); else showSignedOut();
+}
+function showSignedOut(){banner('You are not signed in. Open this app from the Tutin Hub.');}
+async function signIn(){}
+
+/* ---------- database helpers (Supabase) ---------- */
+function dbOk(r){if(r.error)throw new Error(r.error.message);return r.data;}
+async function fetchRange(table,lo,hi){
+  const out=[];let from=0;
+  for(;;){
+    const r=await sb.from(table).select('*').gte('work_date',lo).lte('work_date',hi).order('work_date').range(from,from+999);
+    const d=dbOk(r);out.push(...d);if(d.length<1000)break;from+=1000;
+  }
+  return out;
+}
+
+/* ---------- loading ---------- */
+async function startApp(){
+  $('signin').classList.add('hidden');$('tabs').classList.remove('hidden');
+  $('authPill').className='auth-pill connected';$('authPill').textContent='● '+((S.account&&S.account.name||'Signed in').split(' ')[0]);$('authPill').onclick=null;
+  try{
+    setStatus('Loading…');banner('');
+    await loadBase();
+    await loadPeriod();
+    if(!S.selEmp||!activeEmps().includes(S.selEmp)) S.selEmp=(activeEmps()[0]||null);
+    if(!S.gEmp||!activeEmps().includes(S.gEmp)) S.gEmp=S.selEmp;
+    setStatus('');
+    showTab(S.tab);
+  }catch(e){
+    setStatus('');
+    banner('Could not load ('+e.message+').');
+    showTab('settings');
+  }
+}
+async function loadBase(){
+  const [emps,hols]=await Promise.all([sb.from('time_employees').select('id,name,active'),sb.from('public_holidays').select('id,title,holiday_date')]);
+  S.employees=dbOk(emps).map(i=>({id:i.id,name:(i.name||'').trim(),active:!!i.active})).filter(e=>e.name).sort((a,b)=>a.name.localeCompare(b.name));
+  S.holidays=dbOk(hols).map(i=>({id:i.id,name:i.title||'',date:i.holiday_date})).filter(h=>h.date).sort((a,b)=>b.date.localeCompare(a.date));
+  S.holSet=new Set(S.holidays.map(h=>h.date));
+}
+const activeEmps=()=>S.employees.filter(e=>e.active).map(e=>e.name);
+
+async function loadPeriod(){
+  const end=S.periodEnd, start=Engine.periodStartFor(end);
+  S.days=Engine.periodDays(end);
+  const [cards,glass]=await Promise.all([fetchRange('time_cards',start,end),fetchRange('time_glass',start,end)]);
+  const pd={end,cards:{},glass:{}};
+  for(const f of cards){const d=f.work_date,n=f.employee_name;if(!d||!n||d<start||d>end)continue;
+    (pd.cards[n]=pd.cards[n]||{})[d]={id:f.id,dayType:f.day_type||'Worked',start:f.start_time||'',end:f.end_time||''};}
+  for(const f of glass){const d=f.work_date,n=f.employee_name;if(!d||!n||d<start||d>end)continue;
+    (pd.glass[n]=pd.glass[n]||[]).push({id:f.id,date:d,qty:Number(f.quantity)||0});}
+  S.pd=pd;
+}
+
+/* ---------- period bar ---------- */
+function renderPeriod(){$('periodLabel').textContent=dLong(S.days[0])+' – '+dLong(S.days[13]);}
+async function changePeriod(newEnd){
+  if(!confirmLeave())return;
+  S.periodEnd=newEnd;setStatus('Loading…');
+  try{await loadPeriod();setStatus('');showTab(S.tab,true);}catch(e){setStatus('');toast('Could not load: '+e.message,'err',6000);}
+}
+
+/* ---------- tabs ---------- */
+function showTab(t,force){
+  if(!force&&t!==S.tab&&!confirmLeave())return;
+  S.tab=t;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
+  ['capture','glass','summary','reports','employees','settings'].forEach(v=>$('view-'+v).classList.toggle('hidden',v!==t));
+  $('periodbar').classList.toggle('hidden',!(t==='capture'||t==='glass'||t==='summary'||(t==='reports'&&S.rMode==='fortnight')));
+  if(S.days.length)renderPeriod();
+  if(t==='capture')renderCapture();
+  if(t==='glass')renderGlass();
+  if(t==='summary')renderSummary();
+  if(t==='reports')renderReports();
+  if(t==='employees')renderEmployees();
+  if(t==='settings')renderHolidays();
+}
+
+/* ---------- shared ---------- */
+const isDirty=()=>S.dirty;
+const confirmLeave=()=>!isDirty()||confirm('You have unsaved changes. Leave without saving?');
+const isNormalWeekday=d=>{const w=Engine.weekday(d);return w>=1&&w<=5&&!S.holSet.has(d);};
+function dayBadge(d){const wd=Engine.weekday(d),hol=S.holidays.find(h=>h.date===d);
+  return hol?`<span class="badge ph" title="${esc(hol.name)}">Public Holiday</span>`:(wd===0?'<span class="badge x2">× 2</span>':'');}
+function dayClass(d){const wd=Engine.weekday(d);return (S.holSet.has(d)?'ph ':'')+(wd===0?'sun ':'')+(wd===6?'sat':'');}
+function empOptions(sel){
+  const names=activeEmps(); const list=sel&&!names.includes(sel)?[sel,...names]:names;
+  return {list,html:list.map(n=>`<option value="${esc(n)}"${n===sel?' selected':''}>${esc(n)}</option>`).join('')};
+}
+
+/* ---------- CAPTURE (clock cards) ---------- */
+// Monday-Friday (not a public holiday) start as "Worked". Saturday, Sunday and public holidays start as "Not worked".
+function buildDraft(){
+  const n=S.selEmp; S.draft={}; const c=S.pd.cards[n]||{};
+  for(const d of S.days){const cr=c[d];
+    S.draft[d]=cr?{type:cr.dayType,start:cr.start,end:cr.end}:{type:isNormalWeekday(d)?'Worked':'',start:'',end:''};}
+  S.snapshot=JSON.stringify(S.draft);S.dirty=false;
+}
+function typeChoices(d,cur){
+  const base=isNormalWeekday(d)?DAY_TYPES:['','Worked'];
+  return base.includes(cur)?base:[...base,cur];
+}
+function renderCapture(){
+  const o=empOptions(S.selEmp); $('empSel').innerHTML=o.html;
+  if(!o.list.length){$('capBody').innerHTML='<tr><td colspan="6">No employees yet. Add them on the Employees tab.</td></tr>';$('capStrip').innerHTML='';$('capNotes').innerHTML='';return;}
+  if(!S.selEmp){S.selEmp=o.list[0];$('empSel').value=S.selEmp;}
+  buildDraft();
+  $('capBody').innerHTML=S.days.map(d=>{
+    const r=S.draft[d];
+    const opts=typeChoices(d,r.type).map(x=>`<option value="${esc(x)}"${x===r.type?' selected':''}>${x===''?'Not worked':esc(x)}</option>`).join('');
+    return `<tr data-d="${d}" class="${dayClass(d)}"><td style="white-space:nowrap">${dShort(d)}${dayBadge(d)}</td>
+      <td><select data-f="type">${opts}</select></td>
+      <td><input class="t" type="text" inputmode="numeric" placeholder="07:00" data-f="start" value="${esc(r.start)}"></td>
+      <td><input class="t" type="text" inputmode="numeric" placeholder="16:30" data-f="end" value="${esc(r.end)}"></td>
+      <td class="num" data-c="lunch"></td><td class="num" data-c="hrs"></td></tr>`;
+  }).join('');
+  recalc();
+}
+function normTime(v){const m=Engine.parseTime(v);return m==null?v:Engine.fmtTime(m);}
+function recalc(){
+  const n=S.selEmp; if(!n)return;
+  const cards={};
+  for(const d of S.days){
+    const r=S.draft[d], tr=document.querySelector(`#capBody tr[data-d="${d}"]`), isWorked=r.type==='Worked';
+    if(r.type)cards[d]={dayType:r.type,start:r.start,end:r.end};
+    if(tr){
+      const st=tr.querySelector('[data-f=start]'),en=tr.querySelector('[data-f=end]');
+      st.style.visibility=en.style.visibility=isWorked?'visible':'hidden';   // start/end only show on days worked
+      const sh=Engine.shift(r.start,r.end);
+      const badTimes=isWorked&&((r.start&&Engine.parseTime(r.start)==null)||(r.end&&Engine.parseTime(r.end)==null)||(r.start&&r.end&&!sh.valid));
+      st.classList.toggle('bad',!!badTimes&&(Engine.parseTime(r.start)==null||!sh.valid));
+      en.classList.toggle('bad',!!badTimes&&(Engine.parseTime(r.end)==null||!sh.valid));
+      tr.querySelector('[data-c=lunch]').textContent=isWorked&&sh.valid?(sh.lunchMin?sh.lunchMin+' min':'none'):'';
+      tr.querySelector('[data-c=hrs]').textContent=isWorked&&sh.valid?f2(sh.workedMin/60):'';
+    }
+  }
+  const res=Engine.calcEmployee({periodEnd:S.periodEnd,holidays:S.holSet,cards});
+  $('capStrip').innerHTML=[['Normal hours',f2(res.normal),''],['Overtime hours × 1.5',f2(res.overtime),res.overtime>0?'hi':''],['Sun / Public Holiday × 2',f2(res.double),res.double>0?'hi':''],['Overtime starts at',f2(res.startPoint)+' h','']]
+    .map(([k,v,c])=>`<div class="stat ${c}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
+  S.dirty=JSON.stringify(S.draft)!==S.snapshot; $('dirtyTag').textContent=S.dirty?'● Unsaved changes':'';
+  let html='';
+  if(res.takeOffs.length)html+=`<div class="note ok">${esc('Overtime start point is lowered by '+f2(res.takeOffs.reduce((a,b)=>a+b.hours,0))+' h: '+res.takeOffs.map(t=>dShort(t.date)+' ('+t.reason+', '+t.hours+' h)').join(', ')+'.')}</div>`;
+  if(res.invalid.length)html+=`<div class="note">Start and end times are still needed (or need fixing) for: ${res.invalid.map(dShort).join(', ')}. If the person did not work that day, change the Type.</div>`;
+  $('capNotes').innerHTML=html;
+}
+function validateDraft(){
+  const p=[];
+  for(const d of S.days){
+    const r=S.draft[d];
+    if(r.type==='Worked'){
+      if(!r.start||!r.end)p.push(dShort(d)+': enter both a start and an end time, or change the Type if they did not work.');
+      else if(!Engine.shift(r.start,r.end).valid)p.push(dShort(d)+': check the times — the end must be after the start, e.g. 07:00 and 16:30.');
+    }
+  }
+  return p;
+}
+async function saveCapture(){
+  if(S.busy)return;
+  const n=S.selEmp; const problems=validateDraft();
+  if(problems.length){toast(problems[0],'err',6000);return;}
+  S.busy=true;$('saveBtn').disabled=true;setStatus('Saving…');
+  const ex=S.pd.cards[n]||(S.pd.cards[n]={});
+  try{
+    for(const d of S.days){
+      const r=S.draft[d], key=n+'|'+d, have=ex[d];
+      if(r.type){
+        const worked=r.type==='Worked', sh=worked?Engine.shift(r.start,r.end):null;
+        const st=worked?normTime(r.start):'', en=worked?normTime(r.end):'';
+        const fields={employee_name:n,work_date:d,day_type:r.type,start_time:st,end_time:en,lunch_minutes:worked?sh.lunchMin:0,hours_worked:worked?Math.round(sh.workedMin/60*100)/100:0};
+        if(!have){const c=dbOk(await sb.from('time_cards').insert(fields).select('id').single());ex[d]={id:c.id,dayType:r.type,start:st,end:en};}
+        else if(have.dayType!==r.type||have.start!==st||have.end!==en){dbOk(await sb.from('time_cards').update(fields).eq('id',have.id));Object.assign(have,{dayType:r.type,start:st,end:en});}
+      }else if(have){dbOk(await sb.from('time_cards').delete().eq('id',have.id));delete ex[d];}
+    }
+    buildDraft();recalc();toast('Saved '+n,'ok');
+  }catch(e){toast('Save failed: '+e.message,'err',8000);try{await loadPeriod();}catch(_){}}
+  S.busy=false;$('saveBtn').disabled=false;setStatus('');
+}
+
+/* ---------- GLASS (one record per slip) ---------- */
+function parseKg(v){const s=String(v==null?'':v).trim().replace(',','.');if(!/^\d+(\.\d+)?$/.test(s))return null;const n=Math.round(parseFloat(s)*100)/100;return n>0?n:null;}
+function glassRows(){
+  const out=[]; for(const [name,arr] of Object.entries(S.pd.glass)) for(const g of arr) out.push({id:g.id,date:g.date,qty:g.qty,name});
+  return out.sort((a,b)=>a.name.localeCompare(b.name)||a.date.localeCompare(b.date));
+}
+function renderGlass(){
+  const o=empOptions(S.gEmp); $('gEmpSel').innerHTML=o.html;
+  if(o.list.length&&!S.gEmp){S.gEmp=o.list[0];$('gEmpSel').value=S.gEmp;}
+  const di=$('gDate'); di.min=S.days[0]; di.max=S.days[13];
+  if(!S.gDate||S.gDate<S.days[0]||S.gDate>S.days[13])S.gDate=S.days[0];
+  di.value=S.gDate;
+  renderGlassLists();
+}
+function renderGlassLists(){
+  const rows=glassRows(), names=[...new Set(rows.map(r=>r.name))];
+  // totals by employee
+  let all=0;
+  $('gTotBody').innerHTML=names.map(n=>{const mine=rows.filter(r=>r.name===n),kg=Math.round(mine.reduce((a,b)=>a+b.qty,0)*100)/100;all+=kg;
+    return `<tr><td><b>${esc(n)}</b></td><td class="num">${mine.length}</td><td class="num"><b>${f2(kg)}</b></td></tr>`;}).join('')
+    +(names.length?`<tr><td><b>All employees</b></td><td class="num">${rows.length}</td><td class="num"><b>${f2(Math.round(all*100)/100)}</b></td></tr>`:'<tr><td colspan="3">No slips captured for this period yet.</td></tr>');
+  // filter + list
+  const cur=names.includes(S.gFilter)?S.gFilter:''; S.gFilter=cur;
+  $('gFilter').innerHTML='<option value="">All employees</option>'+names.map(n=>`<option value="${esc(n)}"${n===cur?' selected':''}>${esc(n)}</option>`).join('');
+  const shown=cur?rows.filter(r=>r.name===cur):rows;
+  $('gBody').innerHTML=shown.map(r=>`<tr><td>${dShort(r.date)}</td><td>${esc(r.name)}</td><td class="num">${f2(r.qty)}</td><td style="text-align:right"><button class="btn small danger" data-id="${esc(r.id)}" data-name="${esc(r.name)}">Delete</button></td></tr>`).join('')
+    ||'<tr><td colspan="4">Nothing to show.</td></tr>';
+}
+async function addSlip(){
+  if(S.busy)return;
+  const name=$('gEmpSel').value, date=$('gDate').value, kg=parseKg($('gKg').value);
+  if(!name)return toast('Choose an employee.','err');
+  if(!date||date<S.days[0]||date>S.days[13])return toast('The date must fall inside this pay period ('+dShort(S.days[0])+' to '+dShort(S.days[13])+').','err',6000);
+  if(kg==null)return toast('Type the kg as a number, for example 12.86.','err');
+  const dup=(S.pd.glass[name]||[]).some(g=>g.date===date&&g.qty===kg);
+  if(dup&&!confirm(name+' already has a slip of '+f2(kg)+' kg on '+dShort(date)+'. Add it again?'))return;
+  S.busy=true;$('gAdd').disabled=true;
+  try{
+    const c=dbOk(await sb.from('time_glass').insert({employee_name:name,work_date:date,quantity:kg}).select('id').single());
+    (S.pd.glass[name]=S.pd.glass[name]||[]).push({id:c.id,date,qty:kg});
+    S.gEmp=name;S.gDate=date;$('gKg').value='';renderGlassLists();toast('Added '+f2(kg)+' kg for '+name,'ok',1800);
+  }catch(e){toast('Could not save: '+e.message,'err',8000);}
+  S.busy=false;$('gAdd').disabled=false;$('gKg').focus();
+}
+async function deleteSlip(id,name){
+  const g=(S.pd.glass[name]||[]).find(x=>x.id===id); if(!g||!confirm('Delete the '+f2(g.qty)+' kg slip for '+name+' on '+dShort(g.date)+'?'))return;
+  try{dbOk(await sb.from('time_glass').delete().eq('id',id));S.pd.glass[name]=S.pd.glass[name].filter(x=>x.id!==id);renderGlassLists();toast('Deleted','ok',1500);}
+  catch(e){toast('Could not delete: '+e.message,'err',6000);}
+}
+
+/* ---------- REPORTS ---------- */
+// One block: a person's 14 days with Time (hours) and Glass kg side by side.
+function reportBlock(name,days,cards,glassArr,title){
+  const gBy={}; for(const g of glassArr)gBy[g.date]=(gBy[g.date]||0)+g.qty;
+  let hrs=0,kg=0;
+  const rows=days.map(d=>{
+    const c=cards[d], q=Math.round((gBy[d]||0)*100)/100; kg+=q;
+    const wd=Engine.weekday(d), hol=S.holSet.has(d);
+    let type='',tin='',tout='',lunch='',time='';
+    if(!c){type=(wd>=1&&wd<=5&&!hol)?'Not captured':'Not worked';}
+    else{
+      type=c.dayType;
+      if(c.dayType==='Worked'){
+        tin=c.start;tout=c.end;
+        const sh=Engine.shift(c.start,c.end);
+        if(sh.valid){const h=sh.workedMin/60;hrs+=h;time=f2(h);lunch=sh.lunchMin?sh.lunchMin+' min':'none';}else time='check times';
+      }
+    }
+    const dim=(!c||c.dayType!=='Worked')?' dim':'';
+    return `<tr class="${hol?'ph':(wd===0?'sun':'')}"><td style="white-space:nowrap">${dShort(d)}${hol?' <span class="badge ph">PH</span>':''}</td><td class="${dim.trim()}">${esc(type)}</td><td class="num">${esc(tin)}</td><td class="num">${esc(tout)}</td><td class="num">${lunch}</td><td class="num">${time}</td><td class="num">${q?f2(q):''}</td></tr>`;
+  }).join('');
+  hrs=Math.round(hrs*100)/100; kg=Math.round(kg*100)/100;
+  return {hrs,kg,html:`<div class="card rblock"><h2>${esc(title)}</h2><div class="tablewrap"><table><thead><tr><th>Day</th><th>Type</th><th class="num">Time in</th><th class="num">Time out</th><th class="num">Lunch</th><th class="num">Hours</th><th class="num">Glass (kg)</th></tr></thead><tbody>${rows}<tr class="tot"><td>Total</td><td colspan="4"></td><td class="num">${f2(hrs)}</td><td class="num">${f2(kg)}</td></tr></tbody></table></div></div>`};
+}
+// Report 1: the fortnight chosen in the bar at the top, every employee
+function renderReportFortnight(){
+  const names=S.employees.filter(e=>e.active||(S.pd.cards[e.name]&&Object.keys(S.pd.cards[e.name]).length)||(S.pd.glass[e.name]&&S.pd.glass[e.name].length)).map(e=>e.name);
+  if(!names.length){$('rOut').innerHTML='<div class="card">No employees yet.</div>';return;}
+  let H=0,K=0, out=names.map(n=>{const b=reportBlock(n,S.days,S.pd.cards[n]||{},S.pd.glass[n]||[],n);H+=b.hrs;K+=b.kg;return b.html;}).join('');
+  $('rOut').innerHTML=`<div class="card"><h2>Time and glass per day — ${dLong(S.days[0])} to ${dLong(S.days[13])}</h2><div class="sub">All employees: ${f2(Math.round(H*100)/100)} hours, ${f2(Math.round(K*100)/100)} kg glass.</div></div>`+out;
+}
+// Report 2: one employee over a run of fortnights
+function fortnightOptions(){
+  const latest=latestFinishedPeriodEnd(), out=[];
+  for(let i=0;i<60;i++){const e=Engine.addDays(latest,-14*i);out.push({end:e,label:dShort(Engine.periodStartFor(e))+' – '+dLong(e)});}
+  return out;
+}
+function setupPersonBar(){
+  const emps=S.employees.map(e=>e.name), keep=$('rEmp').value;
+  $('rEmp').innerHTML=emps.map(n=>`<option value="${esc(n)}"${n===(keep||S.selEmp)?' selected':''}>${esc(n)}${S.employees.find(e=>e.name===n).active?'':' (inactive)'}</option>`).join('');
+  if(!$('rFrom').options.length){
+    const o=fortnightOptions(), h=o.map(x=>`<option value="${x.end}">${x.label}</option>`).join('');
+    $('rFrom').innerHTML=h; $('rTo').innerHTML=h;
+    $('rTo').selectedIndex=0; $('rFrom').selectedIndex=Math.min(5,o.length-1);   // default: the last 6 fortnights
+  }
+}
+async function runPersonReport(){
+  const name=$('rEmp').value; if(!name)return toast('Choose an employee.','err');
+  let a=$('rFrom').value, b=$('rTo').value; if(a>b)[a,b]=[b,a];
+  const first=Engine.periodStartFor(a);
+  $('rRun').disabled=true; setStatus('Loading…');
+  try{
+    const [cardsRaw,glassRaw]=await Promise.all([fetchRange('time_cards',first,b),fetchRange('time_glass',first,b)]);
+    const cards={},glass=[];
+    for(const f of cardsRaw){if(f.employee_name!==name||!f.work_date)continue;cards[f.work_date]={dayType:f.day_type||'Worked',start:f.start_time||'',end:f.end_time||''};}
+    for(const f of glassRaw){if(f.employee_name!==name||!f.work_date)continue;glass.push({date:f.work_date,qty:Number(f.quantity)||0});}
+    let H=0,K=0,n=0,html='';
+    for(let end=a;end<=b;end=Engine.addDays(end,14)){
+      const days=Engine.periodDays(end), blk=reportBlock(name,days,cards,glass.filter(g=>g.date>=days[0]&&g.date<=days[13]),dShort(days[0])+' – '+dLong(end));
+      H+=blk.hrs;K+=blk.kg;n++;html+=blk.html;
+    }
+    $('rOut').innerHTML=`<div class="card"><h2>${esc(name)} — ${n} fortnight${n>1?'s':''}</h2><div class="sub">${dLong(Engine.periodStartFor(a))} to ${dLong(b)}. Total: ${f2(Math.round(H*100)/100)} hours, ${f2(Math.round(K*100)/100)} kg glass.</div></div>`+html;
+  }catch(e){toast('Could not load the report: '+e.message,'err',8000);}
+  $('rRun').disabled=false; setStatus('');
+}
+
+function reportTitle(){
+  if(S.rMode==='person'){const n=$('rEmp').value;return 'SPD-TimeCardApp Report - '+n;}
+  return 'SPD-TimeCardApp Report - fortnight ending '+S.periodEnd;
+}
+function saveReportPdf(){
+  if(!$('rOut').querySelector('.rblock'))return toast(S.rMode==='person'?'Run the report first, then save it as PDF.':'There is nothing to print yet.','err');
+  const old=document.title; document.title=reportTitle()+' (v'+APP_VERSION+')';
+  const restore=()=>{document.title=old;window.removeEventListener('afterprint',restore);};
+  window.addEventListener('afterprint',restore);
+  window.print();
+}
+function renderReports(){
+  const person=S.rMode==='person';
+  document.querySelectorAll('.rmode').forEach(b=>b.classList.toggle('active',b.dataset.mode===S.rMode));
+  $('rPersonBar').classList.toggle('hidden',!person);
+  $('periodbar').classList.toggle('hidden',person);
+  if(person){setupPersonBar();if(!$('rOut').innerHTML)$('rOut').innerHTML='<div class="card">Choose an employee and the fortnights, then press Run report.</div>';}
+  else renderReportFortnight();
+}
+
+/* ---------- SUMMARY ---------- */
+function calcFromCache(n){
+  const cards={},glass={};
+  for(const [d,c] of Object.entries(S.pd.cards[n]||{}))cards[d]={dayType:c.dayType,start:c.start,end:c.end};
+  for(const g of (S.pd.glass[n]||[]))glass[g.date]=(glass[g.date]||0)+g.qty;
+  return Engine.calcEmployee({periodEnd:S.periodEnd,holidays:S.holSet,cards,glass});
+}
+function renderSummary(){
+  $('sumSub').textContent='Type these into SimplePay for the pay period ending '+dLong(S.periodEnd)+'. Rates and money are worked out by SimplePay.';
+  const names=S.employees.filter(e=>e.active||(S.pd.cards[e.name]&&Object.keys(S.pd.cards[e.name]).length)||(S.pd.glass[e.name]&&S.pd.glass[e.name].length)).map(e=>e.name);
+  $('sumBody').innerHTML=names.map(n=>{
+    const r=calcFromCache(n), has=Object.keys(S.pd.cards[n]||{}).length>0;
+    const warns=[]; if(!has)warns.push('Nothing captured'); else if(r.missing.length)warns.push(r.missing.length+' weekday'+(r.missing.length>1?'s':'')+' without entry'); if(r.invalid.length)warns.push('Times need fixing');
+    const tip=r.missing.length?r.missing.map(dShort).join(', '):'';
+    const off=r.takeOffs.length?` title="${esc('Lowered for: '+r.takeOffs.map(t=>dShort(t.date)+' '+t.reason).join(', '))}"`:'';
+    return `<tr class="${warns.length?'warn':''}"><td><b>${esc(n)}</b></td><td class="num">${f2(r.normal)}</td><td class="num">${f2(r.overtime)}</td><td class="num">${f2(r.double)}</td><td class="num">${f2(r.glass)}</td><td class="num"${off}>${f2(r.startPoint)}</td><td title="${esc(tip)}">${warns.length?esc(warns.join('; ')):'✓'}</td></tr>`;
+  }).join('')||'<tr><td colspan="7">No employees yet.</td></tr>';
+}
+
+/* ---------- EMPLOYEES ---------- */
+function renderEmployees(){
+  $('empBody').innerHTML=[...S.employees].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name)).map(e=>
+    `<tr><td>${esc(e.name)}</td><td><span class="pill ${e.active?'on':'off'}">${e.active?'Active':'Inactive'}</span></td>
+     <td style="text-align:right"><button class="btn small" data-emp="${e.id}">${e.active?'Deactivate':'Reactivate'}</button></td></tr>`).join('')||'<tr><td colspan="3">No employees yet.</td></tr>';
+}
+async function addEmployee(){
+  const name=$('newEmp').value.trim();
+  if(!name)return toast('Type a name first.','err');
+  if(name.includes('|'))return toast('The name cannot contain the | character.','err');
+  if(S.employees.some(e=>e.name.toLowerCase()===name.toLowerCase()))return toast('That name already exists.','err');
+  try{const c=dbOk(await sb.from('time_employees').insert({name,active:true}).select('id').single());
+    S.employees.push({id:c.id,name,active:true});S.employees.sort((a,b)=>a.name.localeCompare(b.name));$('newEmp').value='';renderEmployees();toast('Added '+name,'ok');}
+  catch(e){toast('Could not add: '+e.message,'err',6000);}
+}
+async function toggleEmployee(id){
+  const e=S.employees.find(x=>x.id===id); if(!e)return;
+  if(e.active&&!confirm('Deactivate '+e.name+'? Their old records stay.'))return;
+  try{dbOk(await sb.from('time_employees').update({active:!e.active}).eq('id',id));e.active=!e.active;renderEmployees();toast(e.name+(e.active?' reactivated':' deactivated'),'ok');}
+  catch(err){toast('Could not update: '+err.message,'err',6000);}
+}
+
+/* ---------- PUBLIC HOLIDAYS ---------- */
+function renderHolidays(){
+  $('holBody').innerHTML=S.holidays.map(h=>`<tr><td>${dLong(h.date)}</td><td>${esc(h.name)}</td><td style="text-align:right"><button class="btn small danger" data-hol="${h.id}">Remove</button></td></tr>`).join('')||'<tr><td colspan="3">No public holidays added yet.</td></tr>';
+}
+async function addHoliday(){
+  const date=$('holDate').value, name=$('holName').value.trim();
+  if(!date||!name)return toast('Choose a date and type the holiday name.','err');
+  if(S.holSet.has(date))return toast('That date is already in the list.','err');
+  try{const c=dbOk(await sb.from('public_holidays').insert({title:name,holiday_date:date}).select('id').single());
+    S.holidays.push({id:c.id,name,date});S.holidays.sort((a,b)=>b.date.localeCompare(a.date));S.holSet=new Set(S.holidays.map(h=>h.date));
+    $('holDate').value='';$('holName').value='';renderHolidays();toast('Added '+name,'ok');}
+  catch(e){toast('Could not add: '+e.message,'err',6000);}
+}
+async function removeHoliday(id){
+  const h=S.holidays.find(x=>x.id===id); if(!h||!confirm('Remove '+h.name+' ('+dLong(h.date)+')?'))return;
+  try{dbOk(await sb.from('public_holidays').delete().eq('id',id));S.holidays=S.holidays.filter(x=>x.id!==id);S.holSet=new Set(S.holidays.map(x=>x.date));renderHolidays();toast('Removed','ok');}
+  catch(e){toast('Could not remove: '+e.message,'err',6000);}
+}
+
+/* ---------- wiring ---------- */
+document.querySelectorAll('.tab').forEach(x=>x.addEventListener('click',()=>showTab(x.dataset.tab)));
+$('pPrev').addEventListener('click',()=>changePeriod(Engine.addDays(S.periodEnd,-14)));
+$('pNext').addEventListener('click',()=>changePeriod(Engine.addDays(S.periodEnd,14)));
+$('pLatest').addEventListener('click',()=>changePeriod(latestFinishedPeriodEnd()));
+$('saveBtn').addEventListener('click',saveCapture);
+$('gAdd').addEventListener('click',addSlip);
+$('gKg').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addSlip();}});
+$('gDate').addEventListener('change',e=>{S.gDate=e.target.value;});
+$('gEmpSel').addEventListener('change',e=>{S.gEmp=e.target.value;});
+$('gFilter').addEventListener('change',e=>{S.gFilter=e.target.value;renderGlassLists();});
+$('gBody').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)deleteSlip(b.dataset.id,b.dataset.name);});
+$('sumRefresh').addEventListener('click',async()=>{try{setStatus('Loading…');await loadBase();await loadPeriod();renderSummary();setStatus('');}catch(e){setStatus('');toast(e.message,'err',6000);}});
+$('empSel').addEventListener('change',e=>{if(!confirmLeave()){e.target.value=S.selEmp;return;}S.selEmp=e.target.value;renderCapture();});
+function stepEmp(kind,dir){
+  const names=activeEmps(); if(!names.length)return; const cur=kind==='g'?S.gEmp:S.selEmp, i=names.indexOf(cur);
+  const next=names[(i+dir+names.length)%names.length];
+  if(!confirmLeave())return;
+  if(kind==='g'){S.gEmp=next;renderGlass();}else{S.selEmp=next;renderCapture();}
+}
+$('ePrev').addEventListener('click',()=>stepEmp('c',-1)); $('eNext').addEventListener('click',()=>stepEmp('c',1));
+$('capBody').addEventListener('input',e=>{
+  const f=e.target.dataset.f; if(!f)return; const tr=e.target.closest('tr'), d=tr.dataset.d, r=S.draft[d];
+  if(f==='type'){
+    r.type=e.target.value;
+    if(r.type!=='Worked'){r.start='';r.end='';tr.querySelector('[data-f=start]').value='';tr.querySelector('[data-f=end]').value='';}
+  }else r[f]=e.target.value;
+  recalc();
+  if(f==='type'&&r.type==='Worked'){const s=tr.querySelector('[data-f=start]');if(s)s.focus();}
+});
+$('capBody').addEventListener('focusout',e=>{
+  const f=e.target.dataset&&e.target.dataset.f; if(f!=='start'&&f!=='end')return;
+  const d=e.target.closest('tr').dataset.d, v=normTime(e.target.value.trim()); if(v!==e.target.value){e.target.value=v;S.draft[d][f]=v;recalc();}
+});
+$('addEmp').addEventListener('click',addEmployee);
+$('newEmp').addEventListener('keydown',e=>{if(e.key==='Enter')addEmployee();});
+$('empBody').addEventListener('click',e=>{const b=e.target.closest('[data-emp]');if(b)toggleEmployee(b.dataset.emp);});
+$('addHol').addEventListener('click',addHoliday);
+$('holBody').addEventListener('click',e=>{const b=e.target.closest('[data-hol]');if(b)removeHoliday(b.dataset.hol);});
+document.querySelectorAll('.rmode').forEach(b=>b.addEventListener('click',()=>{S.rMode=b.dataset.mode;$('rOut').innerHTML='';renderReports();}));
+$('rRun').addEventListener('click',runPersonReport);
+$('rPdf').addEventListener('click',saveReportPdf);
+window.addEventListener('beforeunload',e=>{if(isDirty()){e.preventDefault();e.returnValue='';}});
+initAuth();
+</script>
+</body>
+</html>
