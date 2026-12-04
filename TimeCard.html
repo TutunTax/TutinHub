@@ -123,7 +123,7 @@ const Engine=(function(){
         else pool+=sh.workedMin;
       }
       if(isWeekday){
-        const absent=c&&c.day_type!=='Worked';
+        const absent=c&&c.day_type!=='Worked'&&c.day_type!=='Absent';   // Absent (AWOL) does not lower the threshold; approved leave does
         if(isHol||absent)takeOff+=(wh[wd]||0)*60;
         else if(!c)missing.push(date);
       }
