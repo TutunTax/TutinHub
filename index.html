@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tutin Practice Hub</title>
 <meta name="theme-color" content="#840811">
-<meta name="build" content="20261204c">
+<meta name="build" content="20261204e">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -207,16 +207,19 @@ document.addEventListener('click',e=>{
 });
 nav.addEventListener('click',e=>{
   const c=e.target.closest('.cli');
-  if(c){Tutin.setCurrentClient(c.dataset.id);label(c.dataset.id);renderClients();return}
+  if(c){Tutin.setCurrentClient(c.dataset.id);label(c.dataset.id);guardApp(c.dataset.id);renderClients();return}
   if(e.target.id==='cfb'){toggleFilters();return}
   if(e.target.id==='cnew'){try{f.contentWindow.__newClient()}catch(err){}}
 });
 nav.addEventListener('input',e=>{if(e.target.id==='cq'){hq=e.target.value;renderClients()}});
 
 /* open an app that belongs to one client (called from the Apps tab on the Clients page) */
+let appClient=null;
+/* close a client's app as soon as the client changes (the Hub's own switches do not trigger onClientChange) */
+function guardApp(id){if(active==='App'&&id!==appClient)open_('Clients')}
 async function openApp(file,title,cid){
   await leave();
-  active='App';drawNav();
+  appClient=cid||null;active='App';drawNav();
   home.hidden=true;f.hidden=false;
   f.onload=null;f.dataset.src=file;
   f.src=file+'?v='+BUILD+'&t='+Date.now()+(cid?'&client='+encodeURIComponent(cid):'');
@@ -282,13 +285,13 @@ async function label(id){
 }
 document.getElementById('cbtn').onclick=async()=>{
   const c=await Tutin.pickClient({title:'Select client'});
-  if(c){Tutin.setCurrentClient(c.id);label(c.id);
+  if(c){Tutin.setCurrentClient(c.id);label(c.id);guardApp(c.id);
     // tell the open app (storage events do not reach the page that wrote them, but do reach the app frame)
   }
 };
-document.getElementById('cclr').onclick=()=>{Tutin.setCurrentClient(null);label(null)};
+document.getElementById('cclr').onclick=()=>{Tutin.setCurrentClient(null);label(null);guardApp(null)};
 document.getElementById('out').onclick=async()=>{await Tutin.sb.auth.signOut();location.reload()};
-Tutin.onClientChange(id=>{label(id);if(active==='Clients')renderClients()});
+Tutin.onClientChange(id=>{label(id);if(active==='Clients')renderClients();guardApp(id)});
 
 // ---------- Home dashboard (live data) ----------
 const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -348,7 +351,7 @@ function pushRecent(id){
 }
 document.getElementById('home').addEventListener('click',e=>{
   const b=e.target.closest('[data-cid],[data-go]');if(!b)return;
-  if(b.dataset.cid&&b.dataset.cid!=='null'){Tutin.setCurrentClient(b.dataset.cid);label(b.dataset.cid)}
+  if(b.dataset.cid&&b.dataset.cid!=='null'){Tutin.setCurrentClient(b.dataset.cid);label(b.dataset.cid);guardApp(b.dataset.cid)}
   if(b.dataset.go)open_(b.dataset.go);
 });
 drawNav();
