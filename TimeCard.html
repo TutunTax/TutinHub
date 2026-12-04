@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Time Card — Tutin</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1d2433;font-size:14px;display:flex;flex-direction:column}
+button,select,input{font:inherit}
+button{cursor:pointer;border-radius:7px;border:1px solid #d1d5db;background:#fff;padding:7px 14px;color:#1d2433}
+button.p{background:#840811;color:#fff;border-color:#840811;font-weight:600}
+button.s{padding:4px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=text]{padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#1d2433}
+#hd{background:#fff;border-bottom:1px solid #e3e6ec;padding:14px 24px 0}
+#hd h1{margin:0;font-size:22px}
+#hd .meta{color:#5b6475;font-size:13px;margin-top:3px}
+.tabs{display:flex;gap:4px;margin-top:10px}
+.tab{padding:10px 16px;cursor:pointer;color:#5b6475;border-bottom:3px solid transparent;font-weight:600}
+.tab.on{color:#840811;border-bottom-color:#840811}
+#pb{display:flex;align-items:center;gap:10px;padding:14px 24px 0;flex-wrap:wrap}
+#pl{font-weight:700;font-size:16px;min-width:270px;text-align:center}
+#pane{flex:1;overflow:auto;padding:16px 24px 60px}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;padding:8px 10px;border-bottom:1px solid #e3e6ec;background:#fafafa;white-space:nowrap}
+td{padding:6px 10px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
+td.n,th.n{text-align:right}
+tr.we td{background:#fafafa}
+tr.dbl td:first-child{box-shadow:inset 3px 0 0 #840811}
+td input[type=text]{width:84px;text-align:center}
+td input.lu{width:64px}
+.bg{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:#fee2e2;color:#991b1b;margin-left:6px}
+.mut{color:#6b7280;font-size:12px}
+.strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.chip{padding:8px 14px;border-radius:8px;border:1px solid #e5e7eb;background:#f3f4f6}
+.chip small{display:block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.7}
+.chip b{font-size:16px}
+.chip.hi{background:#fef9c3;border-color:#fef08a}
+.warn{background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:9px 14px;margin-top:12px;font-size:13px;color:#92400e}
+.empty{padding:30px;text-align:center;color:#6b7280}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:200}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.g{background:#dcfce7;color:#166534}.badge.n{background:#eef0f4;color:#4b5563}
+</style></head><body>
+<div id="hd">
+  <h1>Time Card</h1><div class="meta" id="meta"></div>
+  <div class="tabs" id="tabs"></div>
+</div>
+<div id="pb" hidden>
+  <button id="pPrev">◀</button><div id="pl"></div><button id="pNext">▶</button>
+  <button class="s" id="pNow">Current period</button>
+</div>
+<div id="pane"><div class="empty">Loading…</div></div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<script>
+/* ===== Engine: the pay rules, no screen or database code. Rules come from tc_settings for the client. ===== */
+const Engine=(function(){
+  const p2=n=>String(n).padStart(2,'0');
+  const toUTC=iso=>{const a=iso.split('-').map(Number);return Date.UTC(a[0],a[1]-1,a[2])};
+  const fromUTC=ms=>{const d=new Date(ms);return d.getUTCFullYear()+'-'+p2(d.getUTCMonth()+1)+'-'+p2(d.getUTCDate())};
+  const addDays=(iso,n)=>fromUTC(toUTC(iso)+n*864e5);
+  const diffDays=(a,b)=>Math.round((toUTC(a)-toUTC(b))/864e5);
+  const weekday=iso=>new Date(toUTC(iso)).getUTCDay();   // 0 = Sunday
+  const DAY_TYPES=['Worked','Sick Leave','Paid Leave','Unpaid Leave','Family Responsibility','Public Holiday','Absent'];
+
+  // The pay period that contains a date. A rule says: from this date on, periods are `days` long and one of them ends on anchor_end.
+  // The first period under a new rule starts on the rule's start date and is never shorter than `days`.
+  function periodFor(rules,date){
+    let r=null;
+    rules.periods.forEach(p=>{if(p.from<=date&&(!r||p.from>r.from))r=p});
+    if(!r)r=rules.periods[0];
+    const n=r.days;
+    let end=addDays(r.anchor_end,Math.ceil(diffDays(date,r.anchor_end)/n)*n);
+    const minEnd=addDays(r.from,n-1);
+    while(end<minEnd)end=addDays(end,n);
+    let firstEnd=addDays(r.anchor_end,Math.ceil(diffDays(minEnd,r.anchor_end)/n)*n);
+    let start=end===firstEnd?r.from:addDays(end,-(n-1));
+    return {start,end};
+  }
+  function daysOf(p){const out=[];for(let d=p.start;d<=p.end;d=addDays(d,1))out.push(d);return out}
+
+  // "07:30", "7:30", "0730", "7.30" -> minutes after midnight, or null
+  function parseTime(s){
+    if(s==null)return null;
+    const m=/^(\d{1,2})\s*[:.hH]?\s*(\d{2})$/.exec(String(s).trim());
+    if(!m)return null;
+    const h=+m[1],mi=+m[2];
+    if(h>23||mi>59)return null;
+    return h*60+mi;
+  }
+  const fmtTime=min=>p2(Math.floor(min/60))+':'+p2(min%60);
+
+  // One worked day. Lunch is taken off only when the shift is longer than lunch_over_hours, unless a lunch was entered.
+  function shift(rules,start,end,lunchOverride){
+    const s=parseTime(start),e=parseTime(end);
+    if(s==null||e==null||e<=s)return {valid:false,shiftMin:0,lunchMin:0,workedMin:0};
+    const shiftMin=e-s;
+    const auto=shiftMin>rules.lunch_over_hours*60?rules.lunch_minutes:0;
+    const lunchMin=(lunchOverride==null||lunchOverride==='')?auto:Number(lunchOverride);
+    return {valid:true,shiftMin,lunchMin,autoLunch:auto,workedMin:Math.max(0,shiftMin-lunchMin)};
+  }
+  const h2=min=>Math.round(min/60*100)/100;
+
+  /* One employee, one pay period.
+     cards: { 'YYYY-MM-DD': {day_type,start,end,lunch} }   holidays: Set of 'YYYY-MM-DD' */
+  function calc(rules,period,holidays,cards){
+    const wh=rules.weekday_hours;
+    let pool=0,dbl=0,takeOff=0,standard=0;const missing=[],invalid=[];
+    daysOf(period).forEach(date=>{
+      const wd=weekday(date),c=cards[date],isWeekday=wd>=1&&wd<=5;
+      const isHol=holidays.has(date)||(c&&c.day_type==='Public Holiday');
+      if(isWeekday)standard+=(wh[wd]||0)*60;
+      if(c&&c.day_type==='Worked'){
+        const sh=shift(rules,c.start,c.end,c.lunch);
+        if(!sh.valid)invalid.push(date);
+        else if(wd===0||isHol)dbl+=sh.workedMin;
+        else pool+=sh.workedMin;
+      }
+      if(isWeekday){
+        const absent=c&&c.day_type!=='Worked';
+        if(isHol||absent)takeOff+=(wh[wd]||0)*60;
+        else if(!c)missing.push(date);
+      }
+    });
+    const startPoint=Math.max(0,standard-takeOff);
+    return {normal:h2(Math.min(pool,startPoint)),overtime:h2(Math.max(0,pool-startPoint)),double:h2(dbl),startPoint:h2(startPoint),missing,invalid};
+  }
+  const api={DAY_TYPES,addDays,weekday,periodFor,daysOf,parseTime,fmtTime,shift,calc};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;
+  return api;
+})();
+</script>
+<script>
+'use strict';
+let sb;const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const DN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dlabel=iso=>{const a=iso.split('-').map(Number);return DN[Engine.weekday(iso)]+' '+a[2]+' '+MN[a[1]-1]};
+const dshort=iso=>{const a=iso.split('-').map(Number);return a[2]+' '+MN[a[1]-1]+' '+a[0]};
+const f2=n=>(Math.round(n*100)/100).toFixed(2);
+const todayIso=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2800)}
+const fail=(e,m)=>{console.error(e);toast((m||'Something went wrong')+': '+(e.message||e))};
+
+const S={cid:null,fixed:false,client:'',rules:null,emps:[],hol:new Set(),period:null,cards:{},sel:null,tab:'capture',draft:{},busy:false};
+const TABS=[['capture','Capture'],['summary','Summary'],['employees','Employees']];
+
+/* ---------- loading ---------- */
+async function loadClient(cid){
+  S.cid=cid;S.rules=null;S.emps=[];S.cards={};S.draft={};S.sel=null;
+  const [c,st,em,ho]=await Promise.all([
+    sb.from('clients').select('name').eq('id',cid).maybeSingle(),
+    sb.from('tc_settings').select('rules').eq('client_id',cid).maybeSingle(),
+    sb.from('tc_employees').select('*').eq('client_id',cid).order('name'),
+    sb.from('public_holidays').select('holiday_date')]);
+  [c,st,em,ho].forEach(x=>{if(x.error)throw x.error});
+  S.client=c.data?c.data.name:'';
+  S.rules=st.data?st.data.rules:null;
+  S.emps=em.data;
+  S.hol=new Set((ho.data||[]).map(h=>h.holiday_date));
+  $('meta').textContent=S.client;
+  if(S.rules){S.period=Engine.periodFor(S.rules,todayIso());await loadPeriod()}
+  const first=S.emps.find(e=>e.active)||S.emps[0];
+  S.sel=first?first.id:null;
+}
+async function loadPeriod(){
+  const r=await sb.from('tc_cards').select('*').eq('client_id',S.cid).gte('work_date',S.period.start).lte('work_date',S.period.end);
+  if(r.error)throw r.error;
+  S.cards={};S.draft={};
+  r.data.forEach(c=>{(S.cards[c.employee_id]=S.cards[c.employee_id]||{})[c.work_date]={id:c.id,day_type:c.day_type,start:c.start_time?c.start_time.slice(0,5):'',end:c.end_time?c.end_time.slice(0,5):'',lunch:c.lunch_minutes,note:c.note}});
+}
+const dbCards=eid=>S.cards[eid]||{};
+function effective(eid){            // saved cards with unsaved changes laid over them
+  const out=Object.assign({},dbCards(eid));
+  if(eid===S.sel)Object.keys(S.draft).forEach(d=>{out[d]=S.draft[d]});
+  return out;
+}
+
+/* ---------- saving ---------- */
+const dirty=()=>Object.keys(S.draft).length>0;
+async function save(){
+  if(!dirty())return true;
+  const eid=S.sel,up=[],del=[],bad=[];
+  Object.keys(S.draft).forEach(d=>{
+    const c=S.draft[d],old=dbCards(eid)[d];
+    const empty=c.day_type==='Worked'&&!c.start&&!c.end&&!c.note;
+    if(empty){if(old)del.push(old.id);return}
+    let lunch=null,st=null,en=null;
+    if(c.day_type==='Worked'){
+      const sh=Engine.shift(S.rules,c.start,c.end,c.lunch);
+      if(!sh.valid){bad.push(dlabel(d));return}
+      lunch=sh.lunchMin;st=Engine.fmtTime(Engine.parseTime(c.start));en=Engine.fmtTime(Engine.parseTime(c.end));
+    }
+    up.push({client_id:S.cid,employee_id:eid,work_date:d,day_type:c.day_type,start_time:st,end_time:en,lunch_minutes:lunch,note:c.note||null,updated_at:new Date().toISOString()});
+  });
+  if(bad.length){toast('Check the times for: '+bad.join(', '));return false}
+  if(up.length){const r=await sb.from('tc_cards').upsert(up,{onConflict:'employee_id,work_date'});if(r.error){fail(r.error,'Could not save');return false}}
+  if(del.length){const r=await sb.from('tc_cards').delete().in('id',del);if(r.error){fail(r.error,'Could not save');return false}}
+  await loadPeriod();toast('Saved');return true;
+}
+window.__tutinFlush=()=>save();
+
+/* ---------- screens ---------- */
+function drawTabs(){$('tabs').innerHTML=TABS.map(t=>'<div class="tab'+(t[0]===S.tab?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</div>').join('')}
+$('tabs').onclick=async e=>{const t=e.target.closest('[data-t]');if(!t)return;if(!await save())return;S.tab=t[0]==='x'?S.tab:t.dataset.t;render()};
+function drawPeriod(){
+  $('pb').hidden=!(S.rules&&S.tab!=='employees');
+  if(!S.rules)return;
+  const n=Engine.daysOf(S.period).length;
+  $('pl').textContent=dshort(S.period.start)+' to '+dshort(S.period.end)+(n!==S.rules.periods[S.rules.periods.length-1].days?' ('+n+' days)':'');
+}
+async function movePeriod(p){if(!await save())return;S.period=p;await loadPeriod();render()}
+$('pPrev').onclick=()=>movePeriod(Engine.periodFor(S.rules,Engine.addDays(S.period.start,-1)));
+$('pNext').onclick=()=>movePeriod(Engine.periodFor(S.rules,Engine.addDays(S.period.end,1)));
+$('pNow').onclick=()=>movePeriod(Engine.periodFor(S.rules,todayIso()));
+
+function render(){
+  drawTabs();drawPeriod();
+  const p=$('pane');
+  if(!S.cid){p.innerHTML='<div class="empty">Select a client to open its Time Card.</div>';return}
+  if(!S.rules){p.innerHTML='<div class="empty">No Time Card has been set up for this client.</div>';return}
+  if(S.tab==='capture')drawCapture();else if(S.tab==='summary')drawSummary();else drawEmployees();
+}
+
+function empOptions(){return S.emps.map(e=>'<option value="'+e.id+'"'+(e.id===S.sel?' selected':'')+'>'+esc(e.name)+(e.active?'':' (inactive)')+'</option>').join('')}
+function drawCapture(){
+  if(!S.emps.length){$('pane').innerHTML='<div class="empty">Add an employee on the Employees tab first.</div>';return}
+  const cards=effective(S.sel);
+  const rows=Engine.daysOf(S.period).map(d=>{
+    const c=cards[d]||{day_type:'Worked',start:'',end:'',lunch:null},wd=Engine.weekday(d),hol=S.hol.has(d)||c.day_type==='Public Holiday';
+    const dbl=(wd===0||hol)&&c.day_type==='Worked';
+    return '<tr data-d="'+d+'" class="'+((wd===0||wd===6)?'we ':'')+(dbl?'dbl':'')+'"><td>'+dlabel(d)+(S.hol.has(d)?'<span class="bg">Public holiday</span>':'')+'</td>'+
+      '<td><select data-f="day_type">'+Engine.DAY_TYPES.map(t=>'<option'+(t===c.day_type?' selected':'')+'>'+t+'</option>').join('')+'</select></td>'+
+      '<td><input type="text" data-f="start" value="'+esc(c.start)+'" placeholder="07:30"></td>'+
+      '<td><input type="text" data-f="end" value="'+esc(c.end)+'" placeholder="16:30"></td>'+
+      '<td class="n"><input type="text" class="lu" data-f="lunch" value="'+(c.lunch==null?'':c.lunch)+'"></td>'+
+      '<td class="n" data-h></td></tr>';
+  }).join('');
+  $('pane').innerHTML='<div class="card"><div class="row" style="margin-bottom:12px"><label class="mut">Employee</label><select id="eSel">'+empOptions()+'</select><span class="sp"></span><span id="dt" class="mut"></span><button class="p" id="sv">Save</button></div>'+
+    '<div style="overflow-x:auto"><table><thead><tr><th>Day</th><th>Type</th><th>Start</th><th>End</th><th class="n">Lunch (min)</th><th class="n">Hours</th></tr></thead><tbody id="cb">'+rows+'</tbody></table></div>'+
+    '<div class="strip" id="strip"></div><div id="notes"></div></div>';
+  refreshCapture();
+}
+function refreshCapture(){
+  if(S.tab!=='capture'||!$('cb'))return;
+  const cards=effective(S.sel);
+  document.querySelectorAll('#cb tr').forEach(tr=>{
+    const d=tr.dataset.d,c=cards[d]||{day_type:'Worked'},cell=tr.querySelector('[data-h]'),lu=tr.querySelector('[data-f=lunch]');
+    if(c.day_type==='Worked'){
+      const sh=Engine.shift(S.rules,c.start,c.end,c.lunch);
+      cell.textContent=sh.valid?f2(sh.workedMin/60):((c.start||c.end)?'?':'');
+      lu.placeholder=sh.valid?String(sh.autoLunch):'';
+    }else{cell.textContent='';lu.placeholder=''}
+    tr.querySelectorAll('input').forEach(i=>i.disabled=c.day_type!=='Worked');
+  });
+  const r=Engine.calc(S.rules,S.period,S.hol,cards);
+  $('strip').innerHTML=[['Normal hours',r.normal,''],['Overtime hours × '+S.rules.overtime_mult,r.overtime,r.overtime>0?'hi':''],['Sunday / Public Holiday × '+S.rules.double_mult,r.double,r.double>0?'hi':''],['Overtime starts at',r.startPoint,'']].map(x=>'<div class="chip '+x[2]+'"><small>'+x[0]+'</small><b>'+f2(x[1])+'</b></div>').join('');
+  let w='';
+  if(r.invalid.length)w+='<div class="warn">Check the start and end times for: '+r.invalid.map(dlabel).join(', ')+'</div>';
+  const emp=S.emps.find(e=>e.id===S.sel);
+  if(emp&&emp.active&&r.missing.length)w+='<div class="warn">No entry yet for: '+r.missing.map(dlabel).join(', ')+'</div>';
+  $('notes').innerHTML=w;
+  $('dt').textContent=dirty()?'Unsaved changes':'';
+}
+$('pane').addEventListener('input',e=>{
+  const f=e.target.dataset.f,tr=e.target.closest('tr[data-d]');
+  if(!f||!tr)return;
+  const d=tr.dataset.d,cur=Object.assign({day_type:'Worked',start:'',end:'',lunch:null},effective(S.sel)[d]||{});
+  if(f==='lunch'){const v=e.target.value.trim();cur.lunch=v===''?null:Number(v);if(v!==''&&isNaN(cur.lunch)){return}}
+  else cur[f]=e.target.value.trim();
+  if(f==='day_type'&&cur.day_type!=='Worked'){cur.start='';cur.end='';cur.lunch=null;tr.querySelectorAll('input').forEach(i=>i.value='')}
+  S.draft[d]=cur;refreshCapture();
+});
+$('pane').addEventListener('change',async e=>{
+  if(e.target.id==='eSel'){
+    const v=e.target.value;if(!await save()){e.target.value=S.sel;return}
+    S.sel=v;S.draft={};render();
+  }
+});
+$('pane').addEventListener('click',async e=>{
+  if(e.target.id==='sv'){if(await save())render()}
+  if(e.target.id==='addEmp'){
+    const name=$('newEmp').value.trim();if(!name)return;
+    if(S.emps.some(x=>x.name.toLowerCase()===name.toLowerCase())){toast('That name already exists');return}
+    const r=await sb.from('tc_employees').insert({client_id:S.cid,name}).select().single();
+    if(r.error)return fail(r.error,'Could not add');
+    S.emps.push(r.data);S.emps.sort((a,b)=>a.name.localeCompare(b.name));if(!S.sel)S.sel=r.data.id;toast('Added');render();
+  }
+  const tg=e.target.closest('[data-tog]');
+  if(tg){
+    const emp=S.emps.find(x=>x.id===tg.dataset.tog);
+    const r=await sb.from('tc_employees').update({active:!emp.active}).eq('id',emp.id);
+    if(r.error)return fail(r.error,'Could not save');
+    emp.active=!emp.active;render();
+  }
+});
+
+function drawSummary(){
+  const list=S.emps.filter(e=>e.active||Object.keys(dbCards(e.id)).length);
+  if(!list.length){$('pane').innerHTML='<div class="empty">No employees yet.</div>';return}
+  const rows=list.map(e=>{
+    const r=Engine.calc(S.rules,S.period,S.hol,dbCards(e.id));
+    const w=[];
+    if(e.active&&r.missing.length)w.push('No entry for '+r.missing.map(dlabel).join(', '));
+    if(r.invalid.length)w.push('Check times for '+r.invalid.map(dlabel).join(', '));
+    return '<tr><td><b>'+esc(e.name)+'</b>'+(e.active?'':' <span class="mut">(inactive)</span>')+(w.length?'<div class="mut" style="color:#92400e">'+esc(w.join('. '))+'</div>':'')+'</td><td class="n">'+f2(r.normal)+'</td><td class="n">'+f2(r.overtime)+'</td><td class="n">'+f2(r.double)+'</td></tr>';
+  }).join('');
+  $('pane').innerHTML='<div class="card"><div style="overflow-x:auto"><table><thead><tr><th>Employee</th><th class="n">Normal hours</th><th class="n">Overtime hours (× '+S.rules.overtime_mult+')</th><th class="n">Sunday / Public Holiday hours (× '+S.rules.double_mult+')</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+function drawEmployees(){
+  $('pane').innerHTML='<div class="card"><div class="row" style="margin-bottom:14px"><input type="text" id="newEmp" placeholder="New employee name" style="width:260px"><button class="p" id="addEmp">Add employee</button></div>'+
+    '<table><thead><tr><th>Name</th><th>Status</th><th></th></tr></thead><tbody>'+
+    (S.emps.map(e=>'<tr><td><b>'+esc(e.name)+'</b></td><td><span class="badge '+(e.active?'g':'n')+'">'+(e.active?'Active':'Inactive')+'</span></td><td class="n"><button class="s" data-tog="'+e.id+'">'+(e.active?'Deactivate':'Activate')+'</button></td></tr>').join('')||'<tr><td colspan="3" class="empty">No employees yet.</td></tr>')+
+    '</tbody></table></div>';
+}
+
+/* ---------- start ---------- */
+async function boot(cid){
+  try{
+    if(cid)await loadClient(cid);else{S.cid=null;S.rules=null;$('meta').textContent=''}
+  }catch(e){console.error(e);$('pane').innerHTML='<div class="empty">Could not load: '+esc(e.message||e)+'</div>';return}
+  render();
+}
+(async()=>{
+  if(typeof Tutin.ready==='function')await Tutin.ready();
+  sb=Tutin.sb;
+  const q=new URLSearchParams(location.search).get('client');
+  S.fixed=!!q;
+  await boot(q||Tutin.currentClientId());
+  Tutin.onClientChange(async id=>{if(S.fixed||id===S.cid)return;if(!await save())return;boot(id)});
+})();
+</script>
+</body></html>
