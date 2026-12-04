@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tutin Practice Hub</title>
 <meta name="theme-color" content="#840811">
+<meta name="build" content="20261204b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -25,10 +26,23 @@ nav{width:240px;background:#fff;border-right:1px solid #e3e6ec;padding:10px;over
 .ni:hover{background:#f3e9ea}.ni.on{background:#f3dcde;color:#840811;font-weight:600}
 .ni.off{color:#9ca3af;cursor:default}.ni.off:hover{background:none}
 .ni svg{flex-shrink:0}.ni small{margin-left:auto;font-size:11px;color:#9ca3af;white-space:nowrap}.ni span{line-height:1.2}
+.csub{margin:2px 0 8px 12px;padding-left:8px;border-left:2px solid #d9a3a7}
+.csr{display:flex;gap:6px;margin:6px 0}
+.csr input{flex:1;min-width:0;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font:inherit;font-size:13px}
+.csr button,.cft button{border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:4px 8px;font:inherit;font-size:12px;cursor:pointer;color:#1d2433}
+#clist{max-height:42vh;overflow:auto}
+.cli{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:13px;color:#1d2433;padding:6px 8px;border-radius:6px;cursor:pointer}
+.cli:hover{background:#f3e9ea}.cli.on{background:#f3dcde;color:#840811;font-weight:600}.cli.off{color:#9ca3af}
+.cli small{display:block;font-size:11px;color:#6b7280;font-weight:400}
+.cft{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#6b7280;margin-top:4px;gap:6px}
+#fpop{display:none;position:fixed;left:250px;top:140px;width:290px;z-index:60;background:#fff;border:1px solid #e3e6ec;border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.25);padding:12px 14px}
+#fpop label{display:block;font-size:12px;font-weight:600;color:#374151;margin:8px 0 2px}#fpop label.hfc{display:flex;gap:7px;align-items:center;margin-top:12px}
+#fpop select{width:100%;padding:6px 8px;border:1px solid #d1d5db;border-radius:6px;font:inherit;font-size:13px}
+.hfb{border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
 main{flex:1;min-width:0;position:relative}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
 #home{position:absolute;inset:0;overflow:auto}
-@media(max-width:800px){nav{width:70px}.sub{display:none}.ni span,.ni small,.nl{display:none}.ni{justify-content:center;padding:0}}
+@media(max-width:800px){nav{width:70px}.sub,.csub{display:none}.ni span,.ni small,.nl{display:none}.ni{justify-content:center;padding:0}}
 
 #home{padding:28px 32px 40px;display:flex;flex-direction:column;gap:20px}
 #home h1{margin:0;font-size:28px;color:#840811}
@@ -127,9 +141,93 @@ function subHtml(){
     h+='<button type="button" class="si'+(x.on?' on':'')+(x.off?' off':'')+'" data-i="'+x.i+'">'+x.t+'</button>'});
   return h?'<div class="sub">'+h+'</div>':'';
 }
+
+/* ---- Clients: search, filters and the client list live in this menu ---- */
+let HC=[],hcLoaded=false,hq='';
+const HF={ent:'',asg:'',tc:'',prov:'',vat:'',emp:'',inact:false};
+async function loadHubClients(){
+  if(!Tutin.profile)return;
+  let rows=[],from=0;
+  for(;;){
+    const r=await Tutin.sb.from('clients').select('id,name,reg_no,tax_ref,assigned_to,entity_type,tax_clearance,provisional_taxpayer,vat_vendor,employer,status,active').order('name').range(from,from+999);
+    if(r.error)return;
+    rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000;
+  }
+  HC=rows;hcLoaded=true;renderClients();
+}
+function hubClientsChanged(){loadHubClients()}
+const hcOff=c=>(c.status||'Active')==='Inactive'||c.active===false;
+function hcFiltered(){
+  const q=hq.trim().toLowerCase();
+  return HC.filter(c=>{
+    if(hcOff(c)&&!HF.inact)return false;
+    if(q&&!((c.name||'').toLowerCase().includes(q)||(c.reg_no||'').toLowerCase().includes(q)||(c.tax_ref||'').toLowerCase().includes(q)))return false;
+    if(HF.ent&&c.entity_type!==HF.ent)return false;
+    if(HF.asg&&(c.assigned_to||'').trim()!==HF.asg)return false;
+    if(HF.tc&&c.tax_clearance!==HF.tc)return false;
+    if(HF.prov&&c.provisional_taxpayer!==HF.prov)return false;
+    if(HF.vat==='_reg'){if(!c.vat_vendor||c.vat_vendor==='Not Registered')return false}else if(HF.vat&&c.vat_vendor!==HF.vat)return false;
+    if(HF.emp&&c.employer!==HF.emp)return false;
+    return true;
+  });
+}
+function clientsSub(){
+  return '<div class="csub"><div class="csr"><input id="cq" type="text" placeholder="Search clients" autocomplete="off"><button type="button" id="cfb">Filters</button></div><div id="clist"></div><div class="cft"><span id="ccnt"></span><button type="button" id="cnew">+ New client</button></div></div>';
+}
+function renderClients(){
+  const L=document.getElementById('clist');if(!L)return;
+  if(!hcLoaded){L.innerHTML='<div class="mu" style="padding:6px 8px">Loading…</div>';return}
+  const rows=hcFiltered(),act=rows.filter(c=>!hcOff(c)),off=rows.filter(hcOff),cur=Tutin.currentClientId();
+  L.innerHTML=rows.length?act.concat(off).map(c=>'<button type="button" class="cli'+(c.id===cur?' on':'')+(hcOff(c)?' off':'')+'" data-id="'+esc(c.id)+'">'+esc(c.name)+((c.reg_no||c.assigned_to)?'<small>'+esc([c.reg_no,c.assigned_to].filter(Boolean).join(' · '))+'</small>':'')+'</button>').join(''):'<div class="mu" style="padding:6px 8px">No clients match.</div>';
+  document.getElementById('ccnt').textContent=act.length+' client'+(act.length===1?'':'s')+(off.length?' · '+off.length+' inactive':'');
+}
+function filtersHtml(){
+  const sel=(id,l,opts)=>'<label>'+l+'</label><select id="hf-'+id+'"><option value="">All</option>'+opts.map(o=>{const a=Array.isArray(o)?o:[o,o];return '<option value="'+esc(a[0])+'"'+(HF[id]===a[0]?' selected':'')+'>'+esc(a[1])+'</option>'}).join('')+'</select>';
+  const users=[...new Set(HC.map(c=>(c.assigned_to||'').trim()).filter(Boolean))].sort();
+  return sel('ent','Entity type',[['Company','Company (Pty) Ltd'],['CC','CC'],['SoleProp','Sole Proprietor'],['Individual','Individual'],['Trust','Trust']])+
+   sel('asg','Assigned to',users)+sel('tc','Tax clearance',['Yes','No'])+sel('prov','Provisional tax payer',['Yes','No'])+
+   sel('vat','VAT vendor',[['_reg','Any VAT vendor'],'Not Registered','Category A','Category B','Category C'])+sel('emp','Employer',['Yes','No','Zero Return'])+
+   '<label class="hfc"><input type="checkbox" id="hf-inact"'+(HF.inact?' checked':'')+'> Show inactive clients</label><div style="margin-top:8px"><button type="button" class="hfb" id="hf-clr">Clear all</button> <button type="button" class="hfb" id="hf-done">Done</button></div>';
+}
+function toggleFilters(){
+  let p=document.getElementById('fpop');
+  if(!p){p=document.createElement('div');p.id='fpop';document.body.appendChild(p)}
+  if(p.style.display==='block'){p.style.display='none';return}
+  p.innerHTML=filtersHtml();p.style.display='block';
+}
+document.addEventListener('change',e=>{
+  const id=e.target.id||'';if(id.indexOf('hf-')!==0)return;
+  const k=id.slice(3);HF[k]=k==='inact'?e.target.checked:e.target.value;renderClients();
+});
+document.addEventListener('click',e=>{
+  const p=document.getElementById('fpop');
+  if(e.target.id==='hf-clr'){Object.keys(HF).forEach(k=>HF[k]=k==='inact'?false:'');hq='';const q=document.getElementById('cq');if(q)q.value='';p.innerHTML=filtersHtml();renderClients();return}
+  if(e.target.id==='hf-done'){p.style.display='none';return}
+  if(p&&p.style.display==='block'&&!e.target.closest('#fpop')&&e.target.id!=='cfb')p.style.display='none';
+});
+nav.addEventListener('click',e=>{
+  const c=e.target.closest('.cli');
+  if(c){Tutin.setCurrentClient(c.dataset.id);label(c.dataset.id);renderClients();return}
+  if(e.target.id==='cfb'){toggleFilters();return}
+  if(e.target.id==='cnew'){try{f.contentWindow.__newClient()}catch(err){}}
+});
+nav.addEventListener('input',e=>{if(e.target.id==='cq'){hq=e.target.value;renderClients()}});
+
+/* open an app that belongs to one client (called from the Apps tab on the Clients page) */
+async function openApp(file,title,cid){
+  await leave();
+  active='App';drawNav();
+  home.hidden=true;f.hidden=false;
+  f.onload=null;f.dataset.src=file;
+  f.src=file+'?v='+BUILD+(cid?'&client='+encodeURIComponent(cid):'');
+}
+
 function drawNav(){
   const adm=Tutin.profile&&String(Tutin.profile.role).toLowerCase()==='admin';
-  nav.innerHTML=MENU.filter(g=>!g.admin||adm).map((g,k)=>(k?'<div class="nd"></div>':'')+'<div class="nl">'+g.l+'</div>'+g.items.map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'" title="'+i[0]+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(IC[i[0]]||'')+'</svg><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>'+(i[0]==='TutinBooks'&&active==='TutinBooks'?subHtml():'')).join('')).join('');
+  const hadFocus=document.activeElement&&document.activeElement.id==='cq';
+  nav.innerHTML=MENU.filter(g=>!g.admin||adm).map((g,k)=>(k?'<div class="nd"></div>':'')+'<div class="nl">'+g.l+'</div>'+g.items.map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'" title="'+i[0]+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(IC[i[0]]||'')+'</svg><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>'+(i[0]==='TutinBooks'&&active==='TutinBooks'?subHtml():'')+(i[0]==='Clients'&&active==='Clients'?clientsSub():'')).join('')).join('');
+  const fp=document.getElementById('fpop');if(fp&&active!=='Clients')fp.style.display='none';
+  if(active==='Clients'){const inp=document.getElementById('cq');if(inp)inp.value=hq;renderClients();if(hadFocus&&inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}}
 }
 nav.addEventListener('click',e=>{
   const b=e.target.closest('.si');if(!b||b.classList.contains('off'))return;
@@ -172,7 +270,7 @@ async function open_(name){
     };
     run();
   };
-  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v=20261202h'}else go();
+  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v='+BUILD}else go();
 }
 nav.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)open_(b.dataset.n)});
 async function label(id){
@@ -190,7 +288,7 @@ document.getElementById('cbtn').onclick=async()=>{
 };
 document.getElementById('cclr').onclick=()=>{Tutin.setCurrentClient(null);label(null)};
 document.getElementById('out').onclick=async()=>{await Tutin.sb.auth.signOut();location.reload()};
-Tutin.onClientChange(id=>label(id));
+Tutin.onClientChange(id=>{label(id);if(active==='Clients')renderClients()});
 
 // ---------- Home dashboard (live data) ----------
 const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -254,9 +352,9 @@ document.getElementById('home').addEventListener('click',e=>{
   if(b.dataset.go)open_(b.dataset.go);
 });
 drawNav();
-Tutin.ready().then(p=>{drawNav();document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
+Tutin.ready().then(p=>{loadHubClients();drawNav();document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
 // warm up Clients in the background so it opens straight away
-Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='Clients.html';f.src='Clients.html?v=20261202h'}},1000));
+Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='Clients.html';f.src='Clients.html?v='+BUILD}},1000));
 
 /* ---- assignment notifications: shown on opening the Hub until each one is ticked ---- */
 let NQ=[],NQC={};
@@ -292,4 +390,22 @@ document.getElementById('nqOk').addEventListener('click',async()=>{
   try{const w=f.contentWindow;if(active==='Assignments'&&w&&w.loadAll)w.loadAll().then(()=>w.draw&&w.draw())}catch(e){}
 });
 Tutin.ready().then(()=>{nqLoad();setInterval(nqLoad,60000)});
+
+/* ---- self-update: reload the Hub when a newer version is published ---- */
+var BUILD=(document.querySelector('meta[name=build]')||{}).content||'';
+(function(){
+  let last=Date.now(),pending=false;
+  ['click','keydown','touchstart','mousemove'].forEach(e=>document.addEventListener(e,()=>{last=Date.now()},{passive:true}));
+  async function check(){
+    try{
+      const r=await fetch('index.html?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+      const m=(await r.text()).match(/<meta name="build" content="([^"]+)"/);
+      if(m&&BUILD&&m[1]!==BUILD)pending=true;
+    }catch(e){}
+    if(pending)tryReload();
+  }
+  function tryReload(){if(document.hidden||Date.now()-last>30000)location.reload(true);else setTimeout(tryReload,10000)}
+  setInterval(check,180000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+})();
 </script></body></html>

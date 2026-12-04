@@ -16,6 +16,7 @@ button:disabled{opacity:.5;cursor:default}
 select,input[type=text],input[type=number],input[type=date],input[type=email],textarea{padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;width:100%;color:#1d2433}
 textarea{resize:vertical;min-height:70px}
 #side{width:320px;flex-shrink:0;background:#fff;border-right:1px solid #e3e6ec;display:flex;flex-direction:column;min-height:0}
+.emb #side{display:none}
 #side .top{padding:12px;border-bottom:1px solid #eef0f4;display:flex;flex-direction:column;gap:8px}
 #side .row{display:flex;gap:6px}
 #list{flex:1;overflow:auto}
@@ -77,6 +78,7 @@ tr.k{cursor:pointer}tr.k:hover{background:#faf5f5}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:200}
 @media(max-width:800px){#side{width:220px}.grid{grid-template-columns:1fr}#md .b{grid-template-columns:1fr}}
 </style></head><body>
+<script>try{if(window.parent!==window)document.documentElement.className='emb'}catch(e){}</script>
 <div id="side">
   <div class="top">
     <div class="row"><input type="text" id="q" placeholder="Search clients"><button id="fb" title="Filters">Filters</button></div>
@@ -95,7 +97,7 @@ tr.k{cursor:pointer}tr.k:hover{background:#faf5f5}
   <div class="ft"><span id="cnt"></span><button class="p s" id="newc">+ New client</button></div>
 </div>
 <div id="main">
-  <div id="empty"><div style="font-size:34px">📋</div><h3 style="margin:6px 0">Select a client</h3><div>Choose a client on the left, or use the client picker at the top.</div></div>
+  <div id="empty"><div style="font-size:34px">📋</div><h3 style="margin:6px 0">Select a client</h3><div>Choose a client in the menu on the left, or use the client picker at the top.</div></div>
   <div id="view">
     <div id="hd">
       <div style="display:flex;justify-content:space-between;gap:14px;align-items:flex-start">
@@ -117,7 +119,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ENT={Company:'Company (Pty) Ltd',CC:'CC',SoleProp:'Sole Proprietor',Individual:'Individual',Trust:'Trust'};
 const AVATAR={Company:'🏢',CC:'🏢',SoleProp:'👤',Individual:'👤',Trust:'🤝'};
-const TABS=[['details','Client Details'],['directors','Directors'],['shares','Shareholders'],['bo','Beneficial ownership'],['notes','Notes'],['asn','Assignments'],['returns','Returns']];
+const TABS=[['details','Client Details'],['directors','Directors'],['shares','Shareholders'],['bo','Beneficial ownership'],['notes','Notes'],['asn','Assignments'],['returns','Returns'],['apps','Apps']];
 const PTYPES=['Natural person','Company','Trust','Nominee','Other legal entity'];
 const TXTYPES=['Issue','Transfer','Cancel Certificate','Reissue Certificate','Share Cancellation','Split / adjustment'];
 let CL=[],USERS=[],cur=null,tab='details',D={};
@@ -126,6 +128,7 @@ const fail=(e,m)=>{console.error(e);toast((m||'Something went wrong')+': '+(e.me
 const num=x=>{const n=Number(x);return isFinite(n)?n:0};
 const pct=x=>(Math.round(num(x)*100)/100)+'%';
 const fdate=d=>d?String(d).slice(0,10):'';
+const tellHub=()=>{try{parent.hubClientsChanged()}catch(e){}};
 
 // ---------- generic form dialog ----------
 // fields: {k,l,t:text|email|date|number|area|select|check|sec, o:[[value,label]|string], full}
@@ -277,7 +280,7 @@ async function editClient(){
   row.name=r.v.name;row.status=r.v.status||'Active';row.active=row.status!=='Inactive';
   const u=await sb.from('clients').update(row).eq('id',c.id).select().single();
   if(u.error)return fail(u.error,'Could not save');
-  Object.assign(c,u.data);toast('Saved');drawList();drawHead();refresh();
+  Object.assign(c,u.data);toast('Saved');drawList();drawHead();refresh();tellHub();
 }
 $('h-edit').onclick=editClient;
 $('newc').onclick=async()=>{
@@ -289,8 +292,10 @@ $('newc').onclick=async()=>{
   const i=await sb.from('clients').insert(row).select().single();
   if(i.error)return fail(i.error,'Could not create client');
   CL.push(i.data);CL.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
-  toast('Client created');select(i.data.id,true);
+  toast('Client created');select(i.data.id,true);tellHub();
 };
+// the Hub menu calls this to start a new client
+window.__newClient=()=>$('newc').click();
 
 // ---------- directors ----------
 const DIR_FIELDS=[
@@ -552,7 +557,33 @@ async function returnsHtml(){
 }
 const hub=n=>{try{parent.open_(n)}catch(e){toast('Open '+n+' from the menu')}};
 
-const RENDER={details:detailsHtml,directors:directorsHtml,shares:sharesHtml,bo:boHtml,notes:notesHtml,asn:asnHtml,returns:returnsHtml};
+// ---------- apps built for this client ----------
+async function appsHtml(){
+  const r=await sb.from('client_apps').select('*').eq('client_id',cur.id).order('sort').order('app_name');
+  if(r.error)throw r.error;D.apps=r.data;
+  const rows=r.data.map(a=>'<tr><td><b>'+esc(a.app_name)+'</b><div class="mut">'+esc(a.file_name)+'</div></td><td class="r"><button class="p s" data-openapp="'+a.id+'">Open</button> <button class="s" data-editapp="'+a.id+'">Edit</button></td></tr>').join('');
+  return '<div class="bar"><button class="p" id="add-app">+ Add app</button><span class="mut">Apps built for this client only.</span></div>'+
+    (rows?'<div class="card"><div class="bd" style="padding:0"><table><tbody>'+rows+'</tbody></table></div></div>':'<div class="empty">No apps linked to this client.</div>');
+}
+const APP_FIELDS=[{k:'app_name',l:'App name'},{k:'file_name',l:'File name (for example TimeCard.html)'}];
+async function editApp(id){
+  const a=id?D.apps.find(x=>x.id===id):{};
+  const r=await dialog(id?'Edit app':'Add app',APP_FIELDS,a,{del:!!id,check:v=>!v.app_name?'App name is required':(!v.file_name?'File name is required':'')});
+  if(!r)return;
+  if(r.del){const x=await sb.from('client_apps').delete().eq('id',id);if(x.error)return fail(x.error);toast('Deleted');return refresh()}
+  const row={app_name:r.v.app_name,file_name:r.v.file_name};
+  let x;
+  if(id)x=await sb.from('client_apps').update(row).eq('id',id);
+  else{row.client_id=cur.id;x=await sb.from('client_apps').insert(row)}
+  if(x.error)return fail(x.error,'Could not save');
+  toast('Saved');refresh();
+}
+function openApp(id){
+  const a=D.apps.find(x=>x.id===id);if(!a)return;
+  try{parent.openApp(a.file_name,a.app_name,cur.id)}catch(e){toast('Open the app from the Hub')}
+}
+
+const RENDER={details:detailsHtml,directors:directorsHtml,shares:sharesHtml,bo:boHtml,notes:notesHtml,asn:asnHtml,returns:returnsHtml,apps:appsHtml};
 
 $('pane').addEventListener('click',e=>{
   const t=e.target;
@@ -572,6 +603,9 @@ $('pane').addEventListener('click',e=>{
   if(q('#asn-new')){try{localStorage.setItem('tutin-new-assignment',cur.id)}catch(e){}return hub('Assignments')}
   if(x=q('[data-asn]')){try{localStorage.setItem('tutin-open-assignment',x.dataset.asn)}catch(e){}return hub('Assignments')}
   if(q('#ret-go'))return hub('Returns');
+  if(q('#add-app'))return editApp(null);
+  if(x=q('[data-openapp]'))return openApp(x.dataset.openapp);
+  if(x=q('[data-editapp]'))return editApp(x.dataset.editapp);
 });
 $('pane').addEventListener('input',e=>{if(e.target.id==='n-t')$('n-save').disabled=false});
 
