@@ -236,7 +236,7 @@ const card=(t,body)=>'<div class="card"><h3>'+t+'</h3><div class="bd">'+body+'</
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(b){navigator.clipboard.writeText(b.dataset.cp);toast('Copied')}});
 async function detailsHtml(){
   const c=cur;
-  const co=fr('Registration no',c.reg_no,1)+fr('Entity type',ENT[c.entity_type]||c.entity_type)+fr('Financial year end',c.fy_end)+fr('CIPC renewal month',c.cipc_renewal_month)+fr('Nature of business',c.nature_of_business)+fr('Business address',c.business_address)+fr('Business tel',c.business_tel,1)+fr('Contact person',c.contact_person)+fr('Assigned to',c.assigned_to);
+  const co=fr('Trading as',c.trading_as)+fr('Registration no',c.reg_no,1)+fr('Entity type',ENT[c.entity_type]||c.entity_type)+fr('Financial year end',c.fy_end)+fr('CIPC renewal month',c.cipc_renewal_month)+fr('Nature of business',c.nature_of_business)+fr('Business address',c.business_address)+fr('Business tel',c.business_tel,1)+fr('Contact person',c.contact_person)+fr('Assigned to',c.assigned_to);
   const sars=fr('Tax number',c.tax_ref,1)+fr('VAT number',c.vat_no,1)+fr('VAT vendor',c.vat_vendor)+fr('Tax clearance',c.tax_clearance)+fr('Provisional tax payer',c.provisional_taxpayer)+fr('SIC code',c.sic_code)+fr('Profit code',c.profit_code);
   const hasReg=c.paye_no||c.uif_no||c.coida_no||c.coida_class||c.customs_code;
   const reg=hasReg?fr('PAYE number',c.paye_no,1)+fr('UIF number',c.uif_no,1)+fr('COIDA number',c.coida_no,1)+fr('COIDA class',c.coida_class)+fr('Customs code',c.customs_code):'<div class="note">Not registered for PAYE, UIF or COIDA.</div>';
@@ -247,7 +247,7 @@ async function detailsHtml(){
 
 const CLIENT_FIELDS=[
   {t:'sec',l:'Company'},
-  {k:'name',l:'Name'},{k:'status',l:'Status',t:'select',o:['Active','Inactive']},
+  {k:'name',l:'Name'},{k:'trading_as',l:'Trading as'},{k:'status',l:'Status',t:'select',o:['Active','Inactive']},
   {k:'entity_type',l:'Entity type',t:'select',o:[['','— Select —'],...Object.entries(ENT)]},{k:'assigned_to',l:'Assigned to',t:'select',o:[]},
   {k:'reg_no',l:'Registration number'},{k:'fy_end',l:'Financial year end'},
   {k:'cipc_renewal_month',l:'CIPC renewal month'},{k:'business_tel',l:'Business tel'},

@@ -55,7 +55,7 @@ th{font-size:11px;text-transform:uppercase;color:#6b7280}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const R=n=>'R'+Number(n||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const LBL={review:'In review',reopened:'Re-opened',exported:'Exported'};
-let batches=[],batch=null,lines=[],coa=[],sel=null,clients=[];
+let batches=[],batch=null,lines=[],coa=[],sel=null,clients=[],others=[];
 
 function msg(t,c){const m=document.getElementById('msg');m.textContent=t||'';m.className=c||''}
 async function call(body){
@@ -93,7 +93,10 @@ async function openBatch(id){
     Tutin.sb.from('bill_lines').select('*').eq('batch_id',id).order('seq').order('id'),
     Tutin.sb.from('client_accounts').select('account_name').eq('client_id',batch.client_id).order('account_name')]);
   if(l.error){msg('Could not load lines: '+l.error.message,'bad');return}
-  lines=l.data;coa=(c.data||[]).map(x=>x.account_name);draw();
+  lines=l.data;coa=(c.data||[]).map(x=>x.account_name);others=[];
+  const ob=batches.filter(b=>b.client_id===batch.client_id&&b.id!==id).map(b=>b.id);
+  if(ob.length){const o=await Tutin.sb.from('bill_lines').select('id,batch_id,supplier,bill_no,bill_date,amount_incl,status').in('batch_id',ob).neq('status','excluded');if(!o.error)others=o.data||[]}
+  draw();
 }
 document.getElementById('bsel').onchange=e=>openBatch(e.target.value);
 
@@ -115,6 +118,13 @@ function draw(){
   const cb=document.getElementById('csv');if(cb)cb.onclick=makeCsv;
   const rb=document.getElementById('reopen');if(rb)rb.onclick=reopen;
 }
+function dupNote(l){
+  const sup=String(l.supplier||'').trim().toLowerCase();if(!sup)return '';
+  const same=x=>String(x.supplier||'').trim().toLowerCase()===sup&&((l.bill_no&&x.bill_no&&String(x.bill_no).trim()===String(l.bill_no).trim())||(l.bill_date&&x.bill_date===l.bill_date&&Number(x.amount_incl)===Number(l.amount_incl)));
+  if(lines.some(x=>x.id!==l.id&&x.status!=='excluded'&&same(x)))return 'Possible duplicate: another line in this batch has the same supplier and bill number, or the same date and amount.';
+  if(others.some(same))return 'Possible duplicate: this supplier and bill number, or date and amount, is already in an earlier batch for this client.';
+  return '';
+}
 function lineHtml(l){
   const dis=locked()||l.status!=='pending'?' disabled':'';
   const inCoa=coa.includes(l.account);
@@ -128,6 +138,7 @@ function lineHtml(l){
    f('description','Description','text',230)+f('amount_incl','Amount incl VAT','number',110)+
    '<label>VAT code<select data-id="'+l.id+'" data-k="tax_code"'+dis+'>'+['Standard','Zero Rated','NVI'].map(t=>'<option'+(t===l.tax_code?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
    f('tax_amount','VAT amount','number',90)+'</div>'+
+   (dupNote(l)?'<div class="bad" style="margin-bottom:8px">'+esc(dupNote(l))+'</div>':'')+
    '<div class="row" style="margin:0">'+
    (l.status==='pending'&&!locked()?'<button class="b" data-ap="'+l.id+'">Approve</button><button class="g" data-ex="'+l.id+'">Exclude</button>':'')+
    (l.status!=='pending'&&!locked()?'<button class="g" data-un="'+l.id+'">Undo</button>':'')+
