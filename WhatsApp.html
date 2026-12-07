@@ -24,7 +24,7 @@ small{color:#6b7280}
 <div id="body"></div>
 <script>
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let rows=[],clients=[],linked=new Set();
+let rows=[],clients=[],linked=new Set(),reqs=[];
 function msg(t,cls){const m=document.getElementById('m');if(m){m.textContent=t||'';m.className=cls||''}}
 function norm(v){
   let d=String(v||'').replace(/\D/g,'');
@@ -35,7 +35,35 @@ function norm(v){
 async function load(){
   const r=await Tutin.sb.from('whatsapp_numbers').select('number,name,active,added_at,client_id,clients(name)').order('name');
   if(r.error){msg('Could not load: '+r.error.message,'bad');return}
-  rows=r.data;draw();
+  rows=r.data;draw();loadReqs();
+}
+async function loadReqs(){
+  const r=await Tutin.sb.from('whatsapp_requests').select('number,client_folder,client_label,client_id,requested_at').eq('status','pending').order('requested_at');
+  if(r.error){return}
+  reqs=r.data;drawReqs();
+}
+function drawReqs(){
+  const b=document.getElementById('reqs');if(!b)return;
+  if(!reqs.length){b.innerHTML='';return}
+  b.innerHTML='<h2 style="font-size:16px;color:#840811;margin:0 0 6px">New numbers waiting for approval</h2><table><thead><tr><th>Number</th><th>Says it is for</th><th>Name</th><th>Hub client</th><th></th></tr></thead><tbody>'+
+   reqs.map(x=>'<tr><td>'+esc(x.number)+'<br><small>'+esc(new Date(x.requested_at).toLocaleString())+'</small></td><td>'+esc(x.client_label)+'</td>'+
+    '<td><input data-n="'+esc(x.number)+'" class="rn" placeholder="Name of person" style="width:150px"></td>'+
+    '<td>'+(x.client_id?esc(x.client_label):'<select class="rc" data-n="'+esc(x.number)+'"><option value="">Choose client</option>'+clients.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('')+'</select>')+'</td>'+
+    '<td style="text-align:right"><button data-a="'+esc(x.number)+'">Approve</button> <button class="g" data-r="'+esc(x.number)+'">Reject</button></td></tr>').join('')+'</tbody></table><br>';
+}
+async function decide(num,action){
+  const body={number:num,action};
+  if(action==='approve'){
+    const nm=document.querySelector('.rn[data-n="'+num+'"]').value.trim();
+    if(!nm){msg('Enter the name of the person first.','bad');return}
+    body.name=nm;
+    const sel=document.querySelector('.rc[data-n="'+num+'"]');if(sel){if(!sel.value){msg('Choose the hub client.','bad');return}body.client_id=sel.value}
+  }else if(!confirm('Reject '+num+'? Anything it sent is discarded and it will be ignored.'))return;
+  msg('Working...');
+  const r=await Tutin.sb.functions.invoke('whatsapp-approve',{body});
+  if(r.error){let t=r.error.message;try{const j=await r.error.context.json();t=j.error||t}catch(e){}msg('Failed: '+t,'bad');return}
+  msg(action==='approve'?'Approved. '+(r.data.messaged?'The sender was messaged. ':'The sender could not be messaged. ')+(r.data.filed?r.data.filed+' held file(s) filed.':''):'Rejected.','ok');
+  load();
 }
 function draw(){
   document.getElementById('list').innerHTML=rows.length?rows.map(x=>
@@ -68,6 +96,9 @@ async function add(){
   msg('Added '+name+'.','ok');load();
 }
 document.addEventListener('click',async e=>{
+  const a=e.target.closest('[data-a]'),rj=e.target.closest('[data-r]');
+  if(a){decide(a.dataset.a,'approve');return}
+  if(rj){decide(rj.dataset.r,'reject');return}
   const t=e.target.closest('[data-t]'),d=e.target.closest('[data-d]');
   if(t){
     const x=rows.find(r=>r.number===t.dataset.t);
@@ -87,7 +118,7 @@ Tutin.ready().then(async p=>{
   clients=(await Tutin.clients()).filter(c=>c.active!==false);
   const lk=await Tutin.sb.rpc('linked_client_ids');
   linked=new Set((lk.data||[]).map(x=>typeof x==='string'?x:Object.values(x)[0]));
-  b.innerHTML='<table><thead><tr><th>Name</th><th>Number</th><th>Client</th><th>Status</th><th></th></tr></thead><tbody id="list"></tbody></table>'+
+  b.innerHTML='<div id="reqs"></div><table><thead><tr><th>Name</th><th>Number</th><th>Client</th><th>Status</th><th></th></tr></thead><tbody id="list"></tbody></table>'+
     '<div class="add"><input id="nm" placeholder="Name"><input id="nr" placeholder="Number, e.g. 0837713357">'+
     '<select id="cl" style="max-width:300px"><option value="">No client (staff)</option>'+clients.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('')+'</select>'+
     '<button id="ad">Add number</button></div><div id="fbox"></div><div id="m"></div>';
