@@ -18,6 +18,12 @@ select,input{font-size:13px;padding:6px;border:1px solid #cbd5e1;border-radius:6
 .prev{flex:1 1 380px;position:sticky;top:8px;height:calc(100vh - 24px);border:1px solid #e3e6ec;border-radius:8px;overflow:hidden;background:#f8fafc}
 .prev iframe{width:100%;height:100%;border:0}
 .prev .none{padding:20px;color:#6b7280}
+#vp{position:absolute;inset:0;overflow:hidden;cursor:grab;touch-action:none;background:#e5e7eb}
+#vp.dr{cursor:grabbing}
+#pimg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none}
+.zb{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2}
+.zb button{width:34px;height:34px;border:0;border-radius:6px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);font-size:18px;font-weight:700;cursor:pointer}
+.zb button.w{width:auto;padding:0 10px;font-size:13px}
 .ln{border:1px solid #e3e6ec;border-radius:8px;padding:10px;margin-bottom:10px;background:#fff}
 .ln.sel{border-color:#840811;box-shadow:0 0 0 1px #840811}
 .ln.approved{background:#f0fdf4}
@@ -43,7 +49,9 @@ th{font-size:11px;text-transform:uppercase;color:#6b7280}
   <div class="pad" style="padding-bottom:0"><label>Batch: <select id="bsel" style="min-width:380px"></select></label></div>
   <div id="bhead"></div>
   <div class="wrap"><div class="lines" id="lines"><div class="pad">Choose a batch.</div></div>
-    <div class="prev"><div class="none" id="pnone">Click View on a line to see its document here.</div><iframe id="pf" hidden title="Document"></iframe></div></div>
+    <div class="prev"><div class="none" id="pnone">Click View on a line to see its document here.</div><iframe id="pf" hidden title="Document"></iframe>
+      <div id="vp" hidden><img id="pimg" alt="Document" draggable="false"><div class="zb"><button id="zin" title="Zoom in">+</button><button id="zout" title="Zoom out">&minus;</button><button id="zfit" class="w" title="Fit to window">Fit</button></div></div></div></div>
+<datalist id="coalist"></datalist>
 </div>
 
 <div id="v2" hidden class="pad">
@@ -73,7 +81,7 @@ function tab(n){
   document.getElementById('t1').className=n===1?'on':'';document.getElementById('t2').className=n===2?'on':'';
   msg('');
 }
-document.getElementById('t1').onclick=()=>tab(1);
+document.getElementById('t1').onclick=()=>{tab(1);if(batch)openBatch(batch.id)};
 document.getElementById('t2').onclick=()=>{tab(2);if(!document.getElementById('csel').options.length)initCoa()};
 
 /* ---------- review ---------- */
@@ -108,6 +116,7 @@ function counts(){
 function draw(){
   const hd=document.getElementById('bhead'),box=document.getElementById('lines');
   if(!batch){hd.innerHTML='';box.innerHTML='<div class="pad">No batch to show.</div>';return}
+  document.getElementById('coalist').innerHTML=coa.map(a=>'<option value="'+esc(a)+'"></option>').join('');
   const c=counts();
   hd.innerHTML='<div class="sum"><span class="badge s-'+batch.status+'">'+esc(LBL[batch.status])+'</span>'+
     '<span>Waiting: <b>'+c.p+'</b></span><span>Approved: <b>'+c.a+'</b> ('+R(c.tot)+')</span><span>Excluded: <b>'+c.x+'</b></span>'+
@@ -127,14 +136,11 @@ function dupNote(l){
 }
 function lineHtml(l){
   const dis=locked()||l.status!=='pending'?' disabled':'';
-  const inCoa=coa.includes(l.account);
-  const opts=(l.account&&!inCoa?'<option value="'+esc(l.account)+'" selected>'+esc(l.account)+' (not in chart)</option>':'<option value=""></option>')+
-    coa.map(a=>'<option value="'+esc(a)+'"'+(a===l.account?' selected':'')+'>'+esc(a)+'</option>').join('');
   const f=(k,lab,type,w,val)=>'<label>'+lab+'<input data-id="'+l.id+'" data-k="'+k+'" type="'+type+'" style="width:'+w+'px" value="'+esc(val==null?l[k]:val)+'"'+(type==='number'?' step="0.01"':'')+dis+'></label>';
   return '<div class="ln '+l.status+(sel===l.id?' sel':'')+'" data-line="'+l.id+'">'+
    '<div class="row">'+f('supplier','Supplier','text',170)+f('bill_no','Bill no','text',130)+f('bill_date','Date','date',130)+f('due_date','Due','date',130)+
    '<span style="flex:1"></span><button class="g" data-view="'+l.id+'">View'+(l.doc_name?' '+esc(l.doc_name.length>28?l.doc_name.slice(0,26)+'…':l.doc_name):'')+'</button></div>'+
-   '<div class="row"><label>Account<select data-id="'+l.id+'" data-k="account" style="width:250px"'+dis+'>'+opts+'</select></label>'+
+   '<div class="row"><label>Account'+(l.account&&!coa.includes(l.account)?' (not in chart)':'')+'<input list="coalist" data-id="'+l.id+'" data-k="account" style="width:250px" placeholder="Type to search the chart" onfocus="this.select()" value="'+esc(l.account)+'"'+dis+'></label>'+
    f('description','Description','text',230)+f('amount_incl','Amount incl VAT','number',110)+
    '<label>VAT code<select data-id="'+l.id+'" data-k="tax_code"'+dis+'>'+['Standard','Zero Rated','NVI'].map(t=>'<option'+(t===l.tax_code?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
    f('tax_amount','VAT amount','number',90)+'</div>'+
@@ -154,7 +160,16 @@ async function save(id,k,v){
   if(r.error){msg('Could not save: '+r.error.message,'bad');return}
   l[k]=v;msg('');
 }
-document.getElementById('lines').addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.k)save(t.dataset.id,t.dataset.k,t.value)});
+document.getElementById('lines').addEventListener('change',e=>{
+  const t=e.target;if(!t.dataset||!t.dataset.k)return;
+  if(t.dataset.k==='account'){
+    let v=t.value.trim();
+    if(v&&!coa.includes(v)){const m=coa.find(a=>a.toLowerCase()===v.toLowerCase());if(m)v=m}
+    if(v&&!coa.includes(v)){const cur=lines.find(x=>x.id===t.dataset.id);t.value=(cur&&cur.account)||'';msg('Choose an account from the client\'s chart: type a few letters and pick from the list.','bad');return}
+    t.value=v;save(t.dataset.id,'account',v||null);return;
+  }
+  save(t.dataset.id,t.dataset.k,t.value);
+});
 document.getElementById('lines').addEventListener('click',async e=>{
   const b=e.target.closest('button');
   if(b&&b.dataset.view){sel=b.dataset.view;draw();showDoc(b.dataset.view);return}
@@ -179,12 +194,34 @@ function exclude(id){
   if(why===null)return;
   setStatus(id,{status:'excluded',exclude_reason:why.trim()||null,approved_by:null,approved_at:null});
 }
+let sc=1,tx=0,ty=0,drag=null;
+const vpe=()=>document.getElementById('vp'),pim=()=>document.getElementById('pimg');
+function zapply(){pim().style.transform='translate('+tx+'px,'+ty+'px) scale('+sc+')'}
+function zfit(){const v=vpe(),i=pim();if(!i.naturalWidth)return;sc=Math.min(v.clientWidth/i.naturalWidth,v.clientHeight/i.naturalHeight);tx=(v.clientWidth-i.naturalWidth*sc)/2;ty=(v.clientHeight-i.naturalHeight*sc)/2;zapply()}
+function zby(f,cx,cy){const v=vpe();if(cx==null){cx=v.clientWidth/2;cy=v.clientHeight/2}const ns=Math.min(12,Math.max(0.05,sc*f));tx=cx-(cx-tx)*(ns/sc);ty=cy-(cy-ty)*(ns/sc);sc=ns;zapply()}
+(function(){
+  const v=vpe();
+  v.addEventListener('wheel',e=>{e.preventDefault();const r=v.getBoundingClientRect();zby(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  v.addEventListener('pointerdown',e=>{if(e.target.closest('.zb'))return;drag={x:e.clientX,y:e.clientY,tx:tx,ty:ty};v.setPointerCapture(e.pointerId);v.classList.add('dr')});
+  v.addEventListener('pointermove',e=>{if(!drag)return;tx=drag.tx+e.clientX-drag.x;ty=drag.ty+e.clientY-drag.y;zapply()});
+  const end=()=>{drag=null;v.classList.remove('dr')};
+  v.addEventListener('pointerup',end);v.addEventListener('pointercancel',end);
+  v.addEventListener('dblclick',e=>{if(!e.target.closest('.zb'))zfit()});
+  document.getElementById('zin').onclick=()=>zby(1.3);
+  document.getElementById('zout').onclick=()=>zby(1/1.3);
+  document.getElementById('zfit').onclick=zfit;
+  pim().addEventListener('load',zfit);
+})();
 async function showDoc(id){
-  const f=document.getElementById('pf'),n=document.getElementById('pnone');
-  if(!id){f.hidden=true;f.removeAttribute('src');n.hidden=false;return}
-  n.hidden=false;n.textContent='Loading document…';f.hidden=true;
-  try{const d=await call({action:'doc',line_id:id});f.src=d.url;f.hidden=false;n.hidden=true}
-  catch(e){n.textContent='Could not show the document: '+e.message}
+  const f=document.getElementById('pf'),n=document.getElementById('pnone'),v=vpe();
+  if(!id){f.hidden=true;f.removeAttribute('src');v.hidden=true;n.hidden=false;n.textContent='Click View on a line to see its document here.';return}
+  n.hidden=false;n.textContent='Loading document…';f.hidden=true;v.hidden=true;
+  try{
+    const d=await call({action:'doc',line_id:id});
+    if(/\.pdf$/i.test(String(d.name||''))){f.src=d.url;f.hidden=false}
+    else{v.hidden=false;pim().src=d.url}
+    n.hidden=true;
+  }catch(e){n.textContent='Could not show the document: '+e.message}
 }
 async function makeCsv(){
   const b=document.getElementById('csv');b.disabled=true;msg('Creating the CSV and moving the documents…');
