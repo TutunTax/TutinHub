@@ -165,6 +165,7 @@ function lineHtml(l){
    '<label>VAT code<select data-id="'+l.id+'" data-k="tax_code"'+dis+'>'+['Standard','Zero Rated','NVI','Disallowed Input'].map(t=>'<option'+(t===l.tax_code?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
    f('tax_amount','VAT amount','number',90)+'</div>'+
    (dupNote(l)?'<div class="bad" style="margin-bottom:8px">'+esc(dupNote(l))+'</div>':'')+
+   (l._err&&l.status==='pending'?'<div class="bad" style="margin-bottom:8px">'+esc(l._err)+'</div>':'')+
    '<div class="row" style="margin:0">'+
    (l.status==='pending'&&!locked()?'<button class="b" data-ap="'+l.id+'">Approve</button><button class="g" data-ex="'+l.id+'">Exclude</button>':'')+
    (l.status!=='pending'&&!locked()?'<button class="g" data-un="'+l.id+'">Undo</button>':'')+
@@ -212,8 +213,8 @@ function approve(id){
   const l=lines.find(x=>x.id===id),bad=[];
   if(!l.supplier)bad.push('supplier');if(!l.bill_no)bad.push('bill number');if(!l.bill_date)bad.push('date');if(!l.due_date)bad.push('due date');
   if(!l.account||!coa.includes(l.account))bad.push('an account from the chart');
-  if(bad.length){msg('Before approving, fill in: '+bad.join(', ')+'.','bad');return}
-  msg('');setStatus(id,{status:'approved',approved_by:Tutin.profile.name,approved_at:new Date().toISOString(),exclude_reason:null});
+  if(bad.length){const t='Cannot approve yet. Fill in: '+bad.join(', ')+'.';msg(t,'bad');l._err=t;draw();const el=document.querySelector('[data-line="'+id+'"]');if(el)el.scrollIntoView({block:'center'});return}
+  delete l._err;msg('');setStatus(id,{status:'approved',approved_by:Tutin.profile.name,approved_at:new Date().toISOString(),exclude_reason:null});
 }
 function exclude(id){
   const why=prompt('Why is this line excluded? (for example: private, not a business expense)');
