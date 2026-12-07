@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Bill review</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Segoe UI,sans-serif;margin:0;color:#1d2433;font-size:14px}
+.top{padding:14px 20px;border-bottom:1px solid #e3e6ec;display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+h1{font-size:20px;color:#840811;margin:0}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font-size:14px;font-weight:600;color:#6b7280;cursor:pointer}
+.tabs button.on{color:#840811;border-color:#840811}
+button.b{padding:8px 14px;border:0;border-radius:6px;background:#840811;color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+button.b:disabled{background:#d1d5db;cursor:not-allowed}
+button.g{padding:6px 10px;border:0;border-radius:6px;background:#e5e7eb;color:#1d2433;font-weight:600;font-size:13px;cursor:pointer}
+select,input{font-size:13px;padding:6px;border:1px solid #cbd5e1;border-radius:6px;max-width:100%}
+.wrap{display:flex;gap:16px;padding:16px 20px;align-items:flex-start}
+.lines{flex:1 1 640px;min-width:0}
+.prev{flex:1 1 380px;position:sticky;top:8px;height:calc(100vh - 24px);border:1px solid #e3e6ec;border-radius:8px;overflow:hidden;background:#f8fafc}
+.prev iframe{width:100%;height:100%;border:0}
+.prev .none{padding:20px;color:#6b7280}
+.ln{border:1px solid #e3e6ec;border-radius:8px;padding:10px;margin-bottom:10px;background:#fff}
+.ln.sel{border-color:#840811;box-shadow:0 0 0 1px #840811}
+.ln.approved{background:#f0fdf4}
+.ln.excluded{background:#f3f4f6;color:#6b7280}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;align-items:flex-end}
+.row label{display:flex;flex-direction:column;font-size:11px;color:#6b7280;text-transform:uppercase;gap:2px}
+.sum{display:flex;gap:18px;flex-wrap:wrap;align-items:center;padding:10px 20px;background:#f8fafc;border-bottom:1px solid #e3e6ec}
+.bad{color:#b91c1c;font-weight:600}.ok{color:#15803d;font-weight:600}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:12px;font-weight:600}
+.s-review{background:#fef3c7;color:#92400e}.s-reopened{background:#fee2e2;color:#991b1b}.s-exported{background:#dcfce7;color:#166534}
+.pad{padding:16px 20px}
+table{border-collapse:collapse;width:100%}
+th,td{border-bottom:1px solid #e3e6ec;padding:6px 8px;text-align:left;font-size:13px}
+th{font-size:11px;text-transform:uppercase;color:#6b7280}
+#msg{padding:8px 20px;min-height:20px}
+</style></head>
+<body>
+<div class="top"><h1>Bill review</h1>
+<div class="tabs"><button id="t1" class="on">Review</button><button id="t2">Chart of accounts</button></div></div>
+<div id="msg"></div>
+
+<div id="v1">
+  <div class="pad" style="padding-bottom:0"><label>Batch: <select id="bsel" style="min-width:380px"></select></label></div>
+  <div id="bhead"></div>
+  <div class="wrap"><div class="lines" id="lines"><div class="pad">Choose a batch.</div></div>
+    <div class="prev"><div class="none" id="pnone">Click View on a line to see its document here.</div><iframe id="pf" hidden title="Document"></iframe></div></div>
+</div>
+
+<div id="v2" hidden class="pad">
+  <p><label>Client: <select id="csel" style="min-width:380px"></select></label></p>
+  <div id="coa"></div>
+</div>
+
+<script>
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const R=n=>'R'+Number(n||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+const LBL={review:'In review',reopened:'Re-opened',exported:'Exported'};
+let batches=[],batch=null,lines=[],coa=[],sel=null,clients=[];
+
+function msg(t,c){const m=document.getElementById('msg');m.textContent=t||'';m.className=c||''}
+async function call(body){
+  const r=await Tutin.sb.functions.invoke('bill-review',{body});
+  if(r.error){
+    let j=null;try{j=await r.error.context.json()}catch(e){}
+    const e=new Error((j&&j.error)||r.error.message);e.problems=j&&j.problems;throw e;
+  }
+  return r.data;
+}
+
+/* ---------- tabs ---------- */
+function tab(n){
+  document.getElementById('v1').hidden=n!==1;document.getElementById('v2').hidden=n!==2;
+  document.getElementById('t1').className=n===1?'on':'';document.getElementById('t2').className=n===2?'on':'';
+  msg('');
+}
+document.getElementById('t1').onclick=()=>tab(1);
+document.getElementById('t2').onclick=()=>{tab(2);if(!document.getElementById('csel').options.length)initCoa()};
+
+/* ---------- review ---------- */
+async function loadBatches(keep){
+  const r=await Tutin.sb.from('bill_batches').select('id,client_id,status,assignment_ref,created_at,clients(name)').order('created_at',{ascending:false});
+  if(r.error){msg('Could not load batches: '+r.error.message,'bad');return}
+  batches=r.data;
+  const s=document.getElementById('bsel');
+  s.innerHTML=batches.length?batches.map(b=>'<option value="'+b.id+'">'+esc((b.clients&&b.clients.name)||'?')+' — '+esc(LBL[b.status]||b.status)+' — '+esc((b.created_at||'').slice(0,10))+(b.assignment_ref?' — '+esc(b.assignment_ref):'')+'</option>').join(''):'<option value="">No batches yet</option>';
+  if(keep&&batches.find(b=>b.id===keep))s.value=keep;
+  if(batches.length)await openBatch(s.value);else{batch=null;lines=[];draw()}
+}
+async function openBatch(id){
+  batch=batches.find(b=>b.id===id)||null;sel=null;showDoc(null);
+  if(!batch){lines=[];draw();return}
+  const [l,c]=await Promise.all([
+    Tutin.sb.from('bill_lines').select('*').eq('batch_id',id).order('seq').order('id'),
+    Tutin.sb.from('client_accounts').select('account_name').eq('client_id',batch.client_id).order('account_name')]);
+  if(l.error){msg('Could not load lines: '+l.error.message,'bad');return}
+  lines=l.data;coa=(c.data||[]).map(x=>x.account_name);draw();
+}
+document.getElementById('bsel').onchange=e=>openBatch(e.target.value);
+
+function locked(){return !batch||batch.status==='exported'}
+function counts(){
+  const p=lines.filter(l=>l.status==='pending').length,a=lines.filter(l=>l.status==='approved'),x=lines.filter(l=>l.status==='excluded').length;
+  return {p,a:a.length,x,tot:a.reduce((s,l)=>s+Number(l.amount_incl||0),0)};
+}
+function draw(){
+  const hd=document.getElementById('bhead'),box=document.getElementById('lines');
+  if(!batch){hd.innerHTML='';box.innerHTML='<div class="pad">No batch to show.</div>';return}
+  const c=counts();
+  hd.innerHTML='<div class="sum"><span class="badge s-'+batch.status+'">'+esc(LBL[batch.status])+'</span>'+
+    '<span>Waiting: <b>'+c.p+'</b></span><span>Approved: <b>'+c.a+'</b> ('+R(c.tot)+')</span><span>Excluded: <b>'+c.x+'</b></span>'+
+    (coa.length?'':'<span class="bad">No chart of accounts for this client. Add it on the Chart of accounts tab.</span>')+
+    '<span style="flex:1"></span>'+
+    (batch.status==='exported'?'<button class="g" id="reopen">Re-open batch</button>':'<button class="b" id="csv"'+(c.p||!c.a?' disabled':'')+'>Create CSV</button>')+'</div>';
+  box.innerHTML=lines.map(lineHtml).join('')||'<div class="pad">This batch has no lines.</div>';
+  const cb=document.getElementById('csv');if(cb)cb.onclick=makeCsv;
+  const rb=document.getElementById('reopen');if(rb)rb.onclick=reopen;
+}
+function lineHtml(l){
+  const dis=locked()||l.status!=='pending'?' disabled':'';
+  const inCoa=coa.includes(l.account);
+  const opts=(l.account&&!inCoa?'<option value="'+esc(l.account)+'" selected>'+esc(l.account)+' (not in chart)</option>':'<option value=""></option>')+
+    coa.map(a=>'<option value="'+esc(a)+'"'+(a===l.account?' selected':'')+'>'+esc(a)+'</option>').join('');
+  const f=(k,lab,type,w,val)=>'<label>'+lab+'<input data-id="'+l.id+'" data-k="'+k+'" type="'+type+'" style="width:'+w+'px" value="'+esc(val==null?l[k]:val)+'"'+(type==='number'?' step="0.01"':'')+dis+'></label>';
+  return '<div class="ln '+l.status+(sel===l.id?' sel':'')+'" data-line="'+l.id+'">'+
+   '<div class="row">'+f('supplier','Supplier','text',170)+f('bill_no','Bill no','text',130)+f('bill_date','Date','date',130)+f('due_date','Due','date',130)+
+   '<span style="flex:1"></span><button class="g" data-view="'+l.id+'">View'+(l.doc_name?' '+esc(l.doc_name.length>28?l.doc_name.slice(0,26)+'…':l.doc_name):'')+'</button></div>'+
+   '<div class="row"><label>Account<select data-id="'+l.id+'" data-k="account" style="width:250px"'+dis+'>'+opts+'</select></label>'+
+   f('description','Description','text',230)+f('amount_incl','Amount incl VAT','number',110)+
+   '<label>VAT code<select data-id="'+l.id+'" data-k="tax_code"'+dis+'>'+['Standard','Zero Rated','NVI'].map(t=>'<option'+(t===l.tax_code?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+   f('tax_amount','VAT amount','number',90)+'</div>'+
+   '<div class="row" style="margin:0">'+
+   (l.status==='pending'&&!locked()?'<button class="b" data-ap="'+l.id+'">Approve</button><button class="g" data-ex="'+l.id+'">Exclude</button>':'')+
+   (l.status!=='pending'&&!locked()?'<button class="g" data-un="'+l.id+'">Undo</button>':'')+
+   (l.status==='approved'?'<span class="ok">Approved'+(l.approved_by?' by '+esc(l.approved_by):'')+'</span>':'')+
+   (l.status==='excluded'?'<span>Excluded'+(l.exclude_reason?': '+esc(l.exclude_reason):'')+'</span>':'')+
+   '</div></div>';
+}
+async function save(id,k,v){
+  const l=lines.find(x=>x.id===id);if(!l)return;
+  if(k==='amount_incl'||k==='tax_amount')v=Number(v||0);
+  if((k==='bill_date'||k==='due_date')&&!v)v=null;
+  const r=await Tutin.sb.from('bill_lines').update({[k]:v}).eq('id',id);
+  if(r.error){msg('Could not save: '+r.error.message,'bad');return}
+  l[k]=v;msg('');
+}
+document.getElementById('lines').addEventListener('change',e=>{const t=e.target;if(t.dataset&&t.dataset.k)save(t.dataset.id,t.dataset.k,t.value)});
+document.getElementById('lines').addEventListener('click',async e=>{
+  const b=e.target.closest('button');
+  if(b&&b.dataset.view){sel=b.dataset.view;draw();showDoc(b.dataset.view);return}
+  if(b&&b.dataset.ap)return approve(b.dataset.ap);
+  if(b&&b.dataset.ex)return exclude(b.dataset.ex);
+  if(b&&b.dataset.un)return setStatus(b.dataset.un,{status:'pending',exclude_reason:null,approved_by:null,approved_at:null});
+});
+async function setStatus(id,patch){
+  const r=await Tutin.sb.from('bill_lines').update(patch).eq('id',id);
+  if(r.error){msg('Could not save: '+r.error.message,'bad');return}
+  Object.assign(lines.find(x=>x.id===id),patch);draw();
+}
+function approve(id){
+  const l=lines.find(x=>x.id===id),bad=[];
+  if(!l.supplier)bad.push('supplier');if(!l.bill_no)bad.push('bill number');if(!l.bill_date)bad.push('date');if(!l.due_date)bad.push('due date');
+  if(!l.account||!coa.includes(l.account))bad.push('an account from the chart');
+  if(bad.length){msg('Before approving, fill in: '+bad.join(', ')+'.','bad');return}
+  msg('');setStatus(id,{status:'approved',approved_by:Tutin.profile.name,approved_at:new Date().toISOString(),exclude_reason:null});
+}
+function exclude(id){
+  const why=prompt('Why is this line excluded? (for example: private, not a business expense)');
+  if(why===null)return;
+  setStatus(id,{status:'excluded',exclude_reason:why.trim()||null,approved_by:null,approved_at:null});
+}
+async function showDoc(id){
+  const f=document.getElementById('pf'),n=document.getElementById('pnone');
+  if(!id){f.hidden=true;f.removeAttribute('src');n.hidden=false;return}
+  n.hidden=false;n.textContent='Loading document…';f.hidden=true;
+  try{const d=await call({action:'doc',line_id:id});f.src=d.url;f.hidden=false;n.hidden=true}
+  catch(e){n.textContent='Could not show the document: '+e.message}
+}
+async function makeCsv(){
+  const b=document.getElementById('csv');b.disabled=true;msg('Creating the CSV and moving the documents…');
+  try{
+    const d=await call({action:'export',batch_id:batch.id});
+    const url=URL.createObjectURL(new Blob([d.csv],{type:'text/csv'}));
+    const a=document.createElement('a');a.href=url;a.download=d.csv_name;document.body.appendChild(a);a.click();a.remove();
+    msg(d.bills+' lines exported. The CSV is saved in the client\'s To Do folder and downloaded. '+d.moved+' document(s) moved to Processed'+(d.move_failed?' ('+d.move_failed+' could not be moved)':'')+'.','ok');
+    await loadBatches(batch.id);
+  }catch(e){
+    msg(e.message+(e.problems&&e.problems.length?' '+e.problems.join(' | '):''),'bad');b.disabled=false;
+  }
+}
+async function reopen(){
+  if(!confirm('Re-open this batch? The documents go back to To Do and you can correct and export again.'))return;
+  msg('Re-opening…');
+  try{const d=await call({action:'reopen',batch_id:batch.id});msg('Batch re-opened. '+d.moved+' document(s) moved back to To Do'+(d.move_failed?' ('+d.move_failed+' could not be moved)':'')+'.','ok');await loadBatches(batch.id)}
+  catch(e){msg(e.message,'bad')}
+}
+
+/* ---------- chart of accounts ---------- */
+function parseCsv(t){
+  t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c=='"')q=true;else if(c==','){row.push(f);f=''}
+    else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);f='';if(row.some(x=>x!==''))rows.push(row);row=[]}
+    else f+=c}
+  if(f!==''||row.length){row.push(f);if(row.some(x=>x!==''))rows.push(row)}
+  return rows;
+}
+async function initCoa(){
+  await Tutin.ready();clients=await Tutin.clients();
+  const s=document.getElementById('csel');
+  s.innerHTML='<option value="">Choose a client</option>'+clients.filter(c=>c.active!==false).map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
+  s.onchange=()=>showCoa(s.value);
+}
+async function showCoa(cid){
+  const box=document.getElementById('coa');
+  if(!cid){box.innerHTML='';return}
+  const r=await Tutin.sb.from('client_accounts').select('account_name,account_type,detail_type').eq('client_id',cid).order('account_type').order('account_name');
+  if(r.error){box.innerHTML='<p class="bad">'+esc(r.error.message)+'</p>';return}
+  box.innerHTML='<p><b>'+r.data.length+'</b> accounts loaded for this client.</p>'+
+   '<p>To add or replace the chart: in QuickBooks export the Chart of Accounts to CSV, then choose that file here.<br><input type="file" id="cf" accept=".csv"> <button class="b" id="cgo">Replace chart of accounts</button></p><div id="cmsg"></div>'+
+   '<table><thead><tr><th>Account</th><th>Type</th><th>Detail type</th></tr></thead><tbody>'+r.data.map(x=>'<tr><td>'+esc(x.account_name)+'</td><td>'+esc(x.account_type)+'</td><td>'+esc(x.detail_type)+'</td></tr>').join('')+'</tbody></table>';
+  document.getElementById('cgo').onclick=()=>uploadCoa(cid,r.data.length);
+}
+async function uploadCoa(cid,existing){
+  const m=document.getElementById('cmsg'),file=document.getElementById('cf').files[0];
+  if(!file){m.innerHTML='<p class="bad">Choose the CSV file first.</p>';return}
+  const rows=parseCsv(await file.text());
+  const h=(rows[0]||[]).map(x=>x.trim().toLowerCase());
+  const ia=h.indexOf('account name'),it=h.indexOf('account type'),id=h.indexOf('detail type');
+  if(ia<0){m.innerHTML='<p class="bad">This does not look like a QuickBooks chart of accounts export (no "Account name" column).</p>';return}
+  const seen=new Set(),recs=[];
+  for(const r of rows.slice(1)){const n=(r[ia]||'').trim();if(!n||seen.has(n))continue;seen.add(n);recs.push({client_id:cid,account_name:n,account_type:it>=0?(r[it]||'').trim():null,detail_type:id>=0?(r[id]||'').trim():null})}
+  if(!recs.length){m.innerHTML='<p class="bad">No accounts found in that file.</p>';return}
+  if(!confirm('Replace the '+existing+' accounts for this client with the '+recs.length+' accounts in this file?'))return;
+  m.innerHTML='<p>Saving…</p>';
+  const d=await Tutin.sb.from('client_accounts').delete().eq('client_id',cid);
+  if(d.error){m.innerHTML='<p class="bad">'+esc(d.error.message)+'</p>';return}
+  for(let i=0;i<recs.length;i+=200){const r=await Tutin.sb.from('client_accounts').insert(recs.slice(i,i+200));if(r.error){m.innerHTML='<p class="bad">'+esc(r.error.message)+'</p>';return}}
+  await showCoa(cid);document.getElementById('cmsg').innerHTML='<p class="ok">'+recs.length+' accounts saved.</p>';
+}
+
+Tutin.ready().then(()=>loadBatches());
+</script></body></html>

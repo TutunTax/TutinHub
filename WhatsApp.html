@@ -3,29 +3,29 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="tutin-core.js"></script>
 <style>
-body{font-family:system-ui,Segoe UI,sans-serif;margin:24px;color:#1d2433;max-width:760px}
+body{font-family:system-ui,Segoe UI,sans-serif;margin:24px;color:#1d2433;max-width:900px}
 h1{font-size:22px;color:#840811;margin:0 0 6px}
 p{color:#4b5563;font-size:14px;margin:0 0 16px}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{border-bottom:1px solid #e3e6ec;padding:9px 8px;text-align:left}
 th{font-size:12px;text-transform:uppercase;color:#6b7280}
-input{font-size:14px;padding:8px;border:1px solid #cbd5e1;border-radius:6px}
+input,select{font-size:14px;padding:8px;border:1px solid #cbd5e1;border-radius:6px}
 button{font-size:14px;padding:8px 12px;border:0;border-radius:6px;background:#840811;color:#fff;font-weight:600;cursor:pointer}
 button.g{background:#e5e7eb;color:#1d2433}
-.add{display:flex;gap:8px;margin:18px 0;flex-wrap:wrap}
+.add{display:flex;gap:8px;margin:18px 0 6px;flex-wrap:wrap}
 .off{color:#9ca3af}
 #m{min-height:20px;font-size:14px;margin-top:8px}
 .bad{color:#b91c1c}.ok{color:#15803d}
+small{color:#6b7280}
 </style></head>
 <body>
 <h1>WhatsApp numbers</h1>
-<p>Only the numbers listed here and switched on can send documents to the WhatsApp line.</p>
+<p>Only the numbers listed here and switched on can send documents to the WhatsApp line. A number linked to a client files its documents straight to that client. Leave the client empty for staff numbers.</p>
 <div id="body"></div>
 <script>
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let rows=[];
+let rows=[],clients=[],linked=new Set();
 function msg(t,cls){const m=document.getElementById('m');if(m){m.textContent=t||'';m.className=cls||''}}
-// 0837713357 or +27 83 771 3357 or 27837713357 -> 27837713357
 function norm(v){
   let d=String(v||'').replace(/\D/g,'');
   if(d.startsWith('00'))d=d.slice(2);
@@ -33,23 +33,38 @@ function norm(v){
   return d;
 }
 async function load(){
-  const r=await Tutin.sb.from('whatsapp_numbers').select('number,name,active,added_at').order('name');
+  const r=await Tutin.sb.from('whatsapp_numbers').select('number,name,active,added_at,client_id,clients(name)').order('name');
   if(r.error){msg('Could not load: '+r.error.message,'bad');return}
   rows=r.data;draw();
 }
 function draw(){
   document.getElementById('list').innerHTML=rows.length?rows.map(x=>
-    '<tr class="'+(x.active?'':'off')+'"><td>'+esc(x.name)+'</td><td>'+esc(x.number)+'</td><td>'+(x.active?'On':'Off')+
+    '<tr class="'+(x.active?'':'off')+'"><td>'+esc(x.name)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.clients?x.clients.name:'')+'</td><td>'+(x.active?'On':'Off')+
     '</td><td style="text-align:right"><button class="g" data-t="'+esc(x.number)+'">'+(x.active?'Switch off':'Switch on')+'</button> '+
-    '<button class="g" data-d="'+esc(x.number)+'">Remove</button></td></tr>').join(''):'<tr><td colspan="4">No numbers yet.</td></tr>';
+    '<button class="g" data-d="'+esc(x.number)+'">Remove</button></td></tr>').join(''):'<tr><td colspan="5">No numbers yet.</td></tr>';
+}
+async function refreshFolderPick(){
+  const cid=document.getElementById('cl').value,box=document.getElementById('fbox');
+  if(!cid||linked.has(cid)){box.innerHTML='';return}
+  const r=await Tutin.sb.rpc('unlinked_folders');
+  if(r.error){box.innerHTML='<small class="bad">'+esc(r.error.message)+'</small>';return}
+  box.innerHTML='<div class="add" style="margin-top:0"><small>This client has no SharePoint folder linked yet. Choose its folder:</small> <select id="fo"><option value="">Choose the folder</option>'+
+    r.data.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select></div>';
 }
 async function add(){
-  const name=document.getElementById('nm').value.trim(),num=norm(document.getElementById('nr').value);
+  const name=document.getElementById('nm').value.trim(),num=norm(document.getElementById('nr').value),cid=document.getElementById('cl').value||null;
   if(!name){msg('Enter a name.','bad');return}
   if(!/^[0-9]{9,15}$/.test(num)){msg('That number does not look right. Use for example 0837713357.','bad');return}
-  const r=await Tutin.sb.from('whatsapp_numbers').insert({number:num,name});
+  if(cid&&!linked.has(cid)){
+    const fo=document.getElementById('fo');
+    if(!fo||!fo.value){msg('Choose the SharePoint folder for this client.','bad');return}
+    const l=await Tutin.sb.rpc('link_folder',{p_client:cid,p_folder:fo.value});
+    if(l.error){msg('Could not link the folder: '+l.error.message,'bad');return}
+    linked.add(cid);
+  }
+  const r=await Tutin.sb.from('whatsapp_numbers').insert({number:num,name,client_id:cid});
   if(r.error){msg(r.error.code==='23505'?'That number is already in the list.':'Could not add: '+r.error.message,'bad');return}
-  document.getElementById('nm').value='';document.getElementById('nr').value='';
+  document.getElementById('nm').value='';document.getElementById('nr').value='';document.getElementById('cl').value='';document.getElementById('fbox').innerHTML='';
   msg('Added '+name+'.','ok');load();
 }
 document.addEventListener('click',async e=>{
@@ -66,12 +81,18 @@ document.addEventListener('click',async e=>{
     if(r.error)msg('Could not remove: '+r.error.message,'bad');else{msg('');load()}
   }
 });
-Tutin.ready().then(p=>{
+Tutin.ready().then(async p=>{
   const b=document.getElementById('body');
   if(String(p.role).toLowerCase()!=='admin'){b.innerHTML='<p>This page is for administrators only.</p>';return}
-  b.innerHTML='<table><thead><tr><th>Name</th><th>Number</th><th>Status</th><th></th></tr></thead><tbody id="list"></tbody></table>'+
-    '<div class="add"><input id="nm" placeholder="Name"><input id="nr" placeholder="Number, e.g. 0837713357"><button id="ad">Add number</button></div><div id="m"></div>';
+  clients=(await Tutin.clients()).filter(c=>c.active!==false);
+  const lk=await Tutin.sb.rpc('linked_client_ids');
+  linked=new Set((lk.data||[]).map(x=>typeof x==='string'?x:Object.values(x)[0]));
+  b.innerHTML='<table><thead><tr><th>Name</th><th>Number</th><th>Client</th><th>Status</th><th></th></tr></thead><tbody id="list"></tbody></table>'+
+    '<div class="add"><input id="nm" placeholder="Name"><input id="nr" placeholder="Number, e.g. 0837713357">'+
+    '<select id="cl" style="max-width:300px"><option value="">No client (staff)</option>'+clients.map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('')+'</select>'+
+    '<button id="ad">Add number</button></div><div id="fbox"></div><div id="m"></div>';
   document.getElementById('ad').onclick=add;
+  document.getElementById('cl').onchange=refreshFolderPick;
   load();
 });
 </script></body></html>
