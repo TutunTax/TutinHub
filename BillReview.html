@@ -46,7 +46,10 @@ th{font-size:11px;text-transform:uppercase;color:#6b7280}
 <div id="msg"></div>
 
 <div id="v1">
-  <div class="pad" style="padding-bottom:0"><label>Batch: <select id="bsel" style="min-width:380px"></select></label></div>
+  <div class="pad" style="padding-bottom:0;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
+    <span class="tabs"><button id="vt" class="on">To do</button><button id="vp2">Processed</button></span>
+    <label>Client: <select id="fsel" style="min-width:260px"></select></label>
+    <label>Batch: <select id="bsel" style="min-width:380px"></select></label></div>
   <div id="bhead"></div>
   <div class="wrap"><div class="lines" id="lines"><div class="pad">Choose a batch.</div></div>
     <div class="prev"><div class="none" id="pnone">Click View on a line to see its document here.</div><iframe id="pf" hidden title="Document"></iframe>
@@ -63,7 +66,7 @@ th{font-size:11px;text-transform:uppercase;color:#6b7280}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const R=n=>'R'+Number(n||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const LBL={review:'In review',reopened:'Re-opened',exported:'Exported'};
-let batches=[],batch=null,lines=[],coa=[],sel=null,clients=[],others=[];
+let view='todo',cf='',batches=[],batch=null,lines=[],coa=[],sel=null,clients=[],others=[];
 
 function msg(t,c){const m=document.getElementById('msg');m.textContent=t||'';m.className=c||''}
 async function call(body){
@@ -89,11 +92,27 @@ async function loadBatches(keep){
   const r=await Tutin.sb.from('bill_batches').select('id,client_id,status,assignment_ref,created_at,clients(name)').order('created_at',{ascending:false});
   if(r.error){msg('Could not load batches: '+r.error.message,'bad');return}
   batches=r.data;
-  const s=document.getElementById('bsel');
-  s.innerHTML=batches.length?batches.map(b=>'<option value="'+b.id+'">'+esc((b.clients&&b.clients.name)||'?')+' — '+esc(LBL[b.status]||b.status)+' — '+esc((b.created_at||'').slice(0,10))+(b.assignment_ref?' — '+esc(b.assignment_ref):'')+'</option>').join(''):'<option value="">No batches yet</option>';
-  if(keep&&batches.find(b=>b.id===keep))s.value=keep;
-  if(batches.length)await openBatch(s.value);else{batch=null;lines=[];draw()}
+  const kb=keep&&batches.find(b=>b.id===keep);
+  if(kb)view=kb.status==='exported'?'done':'todo';
+  drawFilters(keep);
 }
+const inView=b=>view==='done'?b.status==='exported':b.status!=='exported';
+function drawFilters(keep){
+  document.getElementById('vt').className=view==='todo'?'on':'';document.getElementById('vp2').className=view==='done'?'on':'';
+  const f=document.getElementById('fsel'),seen={};
+  batches.filter(inView).forEach(b=>{seen[b.client_id]=(b.clients&&b.clients.name)||'?'});
+  const ids=Object.keys(seen).sort((a,b)=>seen[a].localeCompare(seen[b]));
+  if(cf&&!seen[cf])cf='';
+  f.innerHTML='<option value="">All clients</option>'+ids.map(i=>'<option value="'+i+'">'+esc(seen[i])+'</option>').join('');f.value=cf;
+  const list=batches.filter(b=>inView(b)&&(!cf||b.client_id===cf));
+  const s=document.getElementById('bsel');
+  s.innerHTML=list.length?list.map(b=>'<option value="'+b.id+'">'+esc((b.clients&&b.clients.name)||'?')+' — '+esc(LBL[b.status]||b.status)+' — '+esc((b.created_at||'').slice(0,10))+(b.assignment_ref?' — '+esc(b.assignment_ref):'')+'</option>').join(''):'<option value="">'+(view==='done'?'No processed batches':'Nothing to do')+'</option>';
+  if(keep&&list.find(b=>b.id===keep))s.value=keep;
+  if(list.length)openBatch(s.value);else{batch=null;lines=[];sel=null;showDoc(null);draw()}
+}
+document.getElementById('vt').onclick=()=>{view='todo';drawFilters()};
+document.getElementById('vp2').onclick=()=>{view='done';drawFilters()};
+document.getElementById('fsel').onchange=e=>{cf=e.target.value;drawFilters()};
 async function openBatch(id){
   batch=batches.find(b=>b.id===id)||null;sel=null;showDoc(null);
   if(!batch){lines=[];draw();return}
@@ -115,7 +134,7 @@ function counts(){
 }
 function draw(){
   const hd=document.getElementById('bhead'),box=document.getElementById('lines');
-  if(!batch){hd.innerHTML='';box.innerHTML='<div class="pad">No batch to show.</div>';return}
+  if(!batch){hd.innerHTML='';box.innerHTML='<div class="pad">'+(view==='done'?'No processed batches.':'Nothing to do.')+'</div>';return}
   document.getElementById('coalist').innerHTML=coa.map(a=>'<option value="'+esc(a)+'"></option>').join('');
   const c=counts();
   hd.innerHTML='<div class="sum"><span class="badge s-'+batch.status+'">'+esc(LBL[batch.status])+'</span>'+
@@ -229,7 +248,7 @@ async function makeCsv(){
     const d=await call({action:'export',batch_id:batch.id});
     const url=URL.createObjectURL(new Blob([d.csv],{type:'text/csv'}));
     const a=document.createElement('a');a.href=url;a.download=d.csv_name;document.body.appendChild(a);a.click();a.remove();
-    msg(d.bills+' lines exported. The CSV is saved in the client\'s To Do folder and downloaded. '+d.moved+' document(s) moved to Processed'+(d.move_failed?' ('+d.move_failed+' could not be moved)':'')+'.','ok');
+    msg(d.bills+' lines exported'+(d.links!=null?' ('+d.links+' document link(s) added to the descriptions)':'')+'. The CSV is saved in the client\'s To Do folder and downloaded. '+d.moved+' document(s) moved to Processed'+(d.move_failed?' ('+d.move_failed+' could not be moved)':'')+'.','ok');
     await loadBatches(batch.id);
   }catch(e){
     msg(e.message+(e.problems&&e.problems.length?' '+e.problems.join(' | '):''),'bad');b.disabled=false;
