@@ -112,6 +112,26 @@ const late=a=>{if(a.status==='Complete')return false;const d=pdate(a.due_date);r
 const dnum=a=>{const d=pdate(a.due_date);return d?d.getTime():Infinity};
 const todayDisp=()=>disp(new Date());
 
+// ---------- remembered filters (kept until you change or clear them) ----------
+const FIDS=['st','as','ct','q','od'];
+const filterKey=()=>'tutin-asn-filters:'+(me.name||'');
+function readSaved(){try{return JSON.parse(localStorage.getItem(filterKey()))||{}}catch(e){return {}}}
+function saveFilters(pre){
+  const all=readSaved(),o={};
+  FIDS.forEach(k=>{const e=$(pre+'-'+k);if(e)o[k]=e.type==='checkbox'?e.checked:e.value});
+  all[pre]=o;
+  try{localStorage.setItem(filterKey(),JSON.stringify(all))}catch(e){}
+}
+function restoreFilters(pre){
+  const o=readSaved()[pre];if(!o)return;
+  FIDS.forEach(k=>{
+    const e=$(pre+'-'+k);if(!e||o[k]===undefined)return;
+    if(e.type==='checkbox')e.checked=!!o[k];
+    else if(e.tagName==='SELECT'){if([...e.options].some(op=>op.value===o[k]))e.value=o[k]}
+    else e.value=o[k];
+  });
+}
+
 // ---------- loading ----------
 async function paged(table,cols,order){
   let rows=[],from=0;
@@ -185,7 +205,8 @@ function filterList(pre,base){
 }
 function drawSplit(pre,base){
   $('pane').innerHTML=filt(pre)+'<div class="two"><div class="card"><h3>Open</h3><div class="bd" id="'+pre+'-open"></div></div><div class="card"><h3>Completed</h3><div class="bd" id="'+pre+'-done"></div></div></div>';
-  const f=()=>filterList(pre,base());
+  restoreFilters(pre);
+  const f=()=>{saveFilters(pre);filterList(pre,base())};
   $('pane').querySelectorAll('select,input').forEach(e=>e.addEventListener('input',f));f();
 }
 function drawAll(){drawSplit('all',()=>ASN)}
