@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tutin Practice Hub</title>
+<meta name="theme-color" content="#840811">
+<meta name="build" content="20261203a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,Segoe UI,sans-serif;color:#1d2433;background:#f6f4f4;height:100vh;display:flex;flex-direction:column}
+header{background:#840811;color:#fff;min-height:60px;padding:0 20px;display:flex;align-items:center;gap:20px;flex-shrink:0}
+.logo{font-size:19px;font-weight:700;letter-spacing:.02em;white-space:nowrap}.logo span{font-weight:400;opacity:.8}
+#cbtn{background:#fff;color:#374151;border:0;border-radius:8px;height:38px;padding:0 14px;min-width:280px;text-align:left;font-size:14px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
+#cbtn b{font-weight:600;color:#1d2433}
+#cclr{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;height:38px;padding:0 12px;font-size:13px;cursor:pointer}
+.user{margin-left:auto;font-size:14px;display:flex;align-items:center;gap:10px}
+.user button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:8px;height:34px;padding:0 12px;cursor:pointer;font-size:13px}
+.wrap{flex:1;display:flex;min-height:0}
+nav{width:240px;background:#fff;border-right:1px solid #e3e6ec;padding:10px;overflow:auto;flex-shrink:0}
+.nl{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;padding:12px 14px 6px}.sub{margin:2px 0 6px 20px;padding-left:10px;border-left:2px solid #d9a3a7}.sg{font-size:12px;font-weight:700;letter-spacing:.06em;color:#840811;padding:14px 8px 4px}.si{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:14px;color:#1d2433;padding:7px 10px;border-radius:6px;cursor:pointer}.si:hover{background:#f3e9ea}.si.on{background:#f3dcde;color:#840811;font-weight:600}.si.off{color:#b0b6c0;cursor:default}.si.off:hover{background:none}.nd{height:1px;background:#e3e6ec;margin:8px 4px 4px}
+.ni{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 14px;border-radius:8px;font-size:14px;color:#374151;cursor:pointer;border:0;background:none;width:100%;text-align:left;font-family:inherit}
+.ni:hover{background:#f3e9ea}.ni.on{background:#f3dcde;color:#840811;font-weight:600}
+.ni.off{color:#9ca3af;cursor:default}.ni.off:hover{background:none}
+.ni svg{flex-shrink:0}.ni small{margin-left:auto;font-size:11px;color:#9ca3af;white-space:nowrap}.ni span{line-height:1.2}
+main{flex:1;min-width:0;position:relative}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+#home{position:absolute;inset:0;overflow:auto}
+@media(max-width:800px){nav{width:70px}.sub{display:none}.ni span,.ni small,.nl{display:none}.ni{justify-content:center;padding:0}}
+
+#home{padding:28px 32px 40px;display:flex;flex-direction:column;gap:20px}
+#home h1{margin:0;font-size:28px;color:#840811}
+.sub{margin:4px 0 0;font-size:14px;color:#5b6475}
+.stats{display:flex;flex-wrap:wrap;gap:16px}
+.stat{display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid #e3e6ec;border-radius:12px;padding:16px 18px;flex:1 1 200px;min-width:0}
+.stat.hl{border-color:#d9a3a7;background:#fff7f7}
+.sl{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#5b6475;font-weight:600}
+.sn{font-size:32px;font-weight:700;color:#840811;line-height:1.2}
+.sd{font-size:12px;color:#6b7280}
+.cols{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:12px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.ch{display:flex;justify-content:space-between;align-items:baseline}
+.ch h2{margin:0;font-size:16px;color:#840811}
+.ch a{font-size:13px;color:#840811;cursor:pointer;background:none;border:0;font-family:inherit}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;padding:6px 8px;border-bottom:1px solid #e3e6ec}
+td{padding:12px 8px;border-bottom:1px solid #eef0f4}
+tr.go{cursor:pointer}tr.go:hover{background:#faf5f5}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600}
+.red{background:#fde4e4;color:#9b1c1c}.gr{background:#eceff3;color:#394150}.am{background:#fdf0d5;color:#8a5a00}.bl{background:#e2edfb;color:#1d4f91}.gn{background:#dcf3e4;color:#17663a}
+.lr{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eef0f4;font-size:14px;cursor:pointer}
+.mu{font-size:12px;color:#6b7280}.dd{font-size:13px;font-weight:600;color:#374151;white-space:nowrap}
+.tm{font-size:34px;font-weight:700;font-variant-numeric:tabular-nums}
+.btn{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:8px;background:#840811;color:#fff;font-weight:600;font-size:14px;border:0;cursor:pointer;font-family:inherit}
+.empty{color:#6b7280;font-size:14px;padding:6px 0}
+.bdg{margin-left:auto;background:#840811;color:#fff;border-radius:10px;font-size:11px;font-weight:700;padding:1px 7px;min-width:18px;text-align:center}
+#nq{position:fixed;inset:0;background:rgba(17,24,39,.55);display:none;align-items:center;justify-content:center;z-index:9999}
+#nq .bx{background:#fff;border-radius:12px;width:min(560px,92vw);max-height:84vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+#nq .hd{padding:18px 22px 6px;font-size:18px;font-weight:700;color:#840811}#nq .sb{padding:0 22px 10px;color:#6b7280;font-size:13px}
+#nq .ls{overflow:auto;padding:4px 22px}#nq label.it{display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-top:1px solid #eceef2;cursor:pointer}
+#nq input[type=checkbox]{width:19px;height:19px;margin-top:2px;accent-color:#840811;flex-shrink:0}
+#nq .cl{font-weight:600;font-size:14px}#nq .tt{font-size:13px;color:#374151}#nq .mt{font-size:12px;color:#6b7280;margin-top:2px}#nq .kd{display:inline-block;font-size:11px;font-weight:700;border-radius:5px;padding:1px 6px;margin-right:6px;background:#f3dcde;color:#840811}
+#nq .ft{padding:14px 22px;border-top:1px solid #eceef2;display:flex;align-items:center;gap:12px}#nq .ft label{font-size:13px;color:#374151;display:flex;gap:8px;align-items:center;cursor:pointer}
+#nq .ft button{margin-left:auto;background:#840811;color:#fff;border:0;border-radius:8px;padding:10px 20px;font-weight:600;font-size:14px;cursor:pointer}#nq .ft button:disabled{opacity:.4;cursor:default}
+</style></head>
+<body>
+<header>
+  <div class="logo">TUTIN <span>| Practice Hub</span></div>
+  <button id="cbtn" type="button"><span id="clabel">Select client…</span><span>▾</span></button>
+  <button id="cclr" type="button" hidden>Clear</button>
+  <div class="user"><span id="uname"></span><button id="out" type="button">Sign out</button></div>
+</header>
+<div class="wrap">
+<nav id="nav"></nav>
+<div id="nq"><div class="bx"><div class="hd">New assignment notifications</div><div class="sb">Tick each one to confirm you have taken note of it.</div><div class="ls" id="nqList"></div><div class="ft"><label><input type="checkbox" id="nqAll"> Tick all</label><button id="nqOk" disabled>Got it</button></div></div></div>
+<main><div id="home"><div><h1 id="hi">Good day</h1><p class="sub">Your work for today.</p></div><div class="stats" id="stats"></div><div class="cols"><section class="card" style="flex:999 1 520px"><div class="ch"><h2>My assignments</h2><button class="ch-a" type="button" data-go="Assignments" style="font-size:13px;color:#840811;background:none;border:0;cursor:pointer;font-family:inherit">View all</button></div><div style="overflow-x:auto" id="asn"></div></section><div style="flex:1 1 320px;display:flex;flex-direction:column;gap:20px;min-width:0"><section class="card"><div class="ch"><h2>Timer</h2><button type="button" data-go="Time" style="font-size:13px;color:#840811;background:none;border:0;cursor:pointer;font-family:inherit">Open Time</button></div><div id="tmr"></div></section><section class="card"><div class="ch"><h2>Returns due soon</h2><button type="button" data-go="Returns" style="font-size:13px;color:#840811;background:none;border:0;cursor:pointer;font-family:inherit">View all</button></div><div id="rets"></div></section><section class="card"><div class="ch"><h2>Recent clients</h2></div><div id="recent"></div></section></div></div></div><iframe id="f" hidden title="App"></iframe></main>
+</div>
+<script>
+const MENU=[
+ {l:'Workspace',items:[['Home','home'],['Clients','Clients.html'],['Assignments','Assignments.html'],['Time','Time.html']]},
+ {l:'Tax & Compliance',items:[['Returns','ProTax.html'],['CIPC Tool','CIPC.html']]},
+ {l:'Accounting',items:[['TutinBooks','TutinBooks.html'],['Asset Register','Assets.html'],['Bad Debt Register',null]]},
+ {l:'Advisory',items:[['Management Reports',null],['Home Office Apportionment','Home_Office_Apportionment.html']]},
+ {l:'Admin',admin:true,items:[['Import Books','Import_Books.html'],['Import Client Files','Import_Client_Files.html']]}
+];
+const IC={
+ 'Home':'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+ 'Clients':'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/>',
+ 'Assignments':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
+ 'Time':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+ 'Returns':'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 14l2 2 4-4"/>',
+ 'CIPC Tool':'<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6"/>',
+ 'TutinBooks':'<path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>',
+ 'Import Books':'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+ 'Import Client Files':'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
+ 'Asset Register':'<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5M3 17l9 5 9-5"/>',
+ 'Bad Debt Register':'<circle cx="12" cy="12" r="9"/><path d="M14.5 9c-.5-1-1.500-1.500-2.700-1.500-1.500 0-2.500.8-2.500 2s1 1.800 2.700 2.200c1.700.4 2.700 1 2.700 2.200s-1 2-2.700 2c-1.300 0-2.400-.6-2.900-1.700M12 6v1.500M12 16.500V18"/>',
+ 'Management Reports':'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+ 'Home Office Apportionment':'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M9 15h6"/>'
+};
+
+const nav=document.getElementById('nav'),f=document.getElementById('f'),home=document.getElementById('home');
+let active='Home';
+function booksMenu(){
+  // sections of the open book, read from the TutinBooks page itself so the two never drift apart
+  try{
+    const d=f.contentDocument,w=f.contentWindow;
+    if(!d||!w)return[];
+    const p=d.getElementById('bk-picker');if(!p||p.style.display!=='none')return[];
+    const out=[];let g='',i=0;
+    [...d.querySelector('.sidebar-nav').children].forEach(el=>{
+      if(el.classList.contains('nav-group-label')){g=el.textContent.trim();return}
+      if(el.tagName!=='BUTTON')return;
+      const dis=el.hasAttribute('disabled');
+      out.push({g,t:(()=>{const c=el.cloneNode(true);c.querySelectorAll('.nav-icon').forEach(x=>x.remove());return c.textContent.replace(/\s+/g,' ').trim()})(),i,on:el.classList.contains('active'),off:dis});i++;
+    });
+    return out;
+  }catch(e){return[]}
+}
+let subSig='';
+function subHtml(){
+  const m=booksMenu();subSig=JSON.stringify(m);
+  let last='',h='';
+  m.forEach(x=>{if(x.g!==last){last=x.g;h+='<div class="sg">'+x.g+'</div>'}
+    h+='<button type="button" class="si'+(x.on?' on':'')+(x.off?' off':'')+'" data-i="'+x.i+'">'+x.t+'</button>'});
+  return h?'<div class="sub">'+h+'</div>':'';
+}
+function drawNav(){
+  const adm=Tutin.profile&&String(Tutin.profile.role).toLowerCase()==='admin';
+  nav.innerHTML=MENU.filter(g=>!g.admin||adm).map((g,k)=>(k?'<div class="nd"></div>':'')+'<div class="nl">'+g.l+'</div>'+g.items.map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'" title="'+i[0]+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(IC[i[0]]||'')+'</svg><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>'+(i[0]==='TutinBooks'&&active==='TutinBooks'?subHtml():'')).join('')).join('');
+}
+nav.addEventListener('click',e=>{
+  const b=e.target.closest('.si');if(!b||b.classList.contains('off'))return;
+  try{const btns=f.contentDocument.querySelectorAll('.sidebar-nav button');btns[+b.dataset.i].click()}catch(err){}
+  setTimeout(drawNav,50);
+});
+setInterval(()=>{if(active!=='TutinBooks')return;const m=JSON.stringify(booksMenu());if(m!==subSig)drawNav()},400);
+async function leave(){
+  // let the page we are leaving save any unsaved work first
+  try{const w=f.contentWindow;if(w&&w.__tutinFlush)await Promise.race([w.__tutinFlush(),new Promise(r=>setTimeout(r,6000))])}catch(e){}
+}
+async function open_(name){
+  const it=MENU.flatMap(g=>g.items).find(i=>i[0]===name);
+  if(!it||!it[1])return;
+  if(name==='TutinBooks'&&active==='TutinBooks'&&!f.hidden){try{if(f.contentWindow.__bookList){await f.contentWindow.__bookList();return}}catch(e){}}
+  await leave();
+  active=name;drawNav();
+  if(it[1]==='home'){f.hidden=true;home.hidden=false;if(Tutin.profile)loadHome().catch(()=>{});return}
+  home.hidden=true;f.hidden=false;
+  const go=()=>{
+    if(it[1]!=='ProTax.html')return;
+    let n=0;
+    const run=()=>{
+      const w=f.contentWindow;
+      let ok=false;
+      try{
+        const base=!!w.eval('typeof _account!=="undefined"&&_account&&DB.clients.length>0');
+        // ProTax also needs its user/role loaded (that is what shows the admin tabs such as Deploy)
+        const user=!!w.eval('typeof _ttInitDone!=="undefined"&&_ttInitDone');
+        ok=base&&(user||n>=75);
+      }catch(e){}
+      if(!ok){if(n++<150)setTimeout(run,200);return}
+      try{
+        if(!w.document.getElementById('hub-css')){const st=w.document.createElement('style');st.id='hub-css';st.textContent='.asn-ov-close,.tt-close,#asn-btn,#tt-btn{display:none !important}';w.document.head.appendChild(st)}
+        try{w.closeAssignmentsOverlay()}catch(e){}
+        try{w.closeTT()}catch(e){}
+        if(it[2]==='assign')w.openAssignmentsOverlay();
+        else if(it[2]==='time')w.openTT();
+      }catch(e){}
+    };
+    run();
+  };
+  if(f.dataset.src!==it[1]){f.dataset.src=it[1];f.onload=go;f.src=it[1]+'?v='+BUILD}else go();
+}
+nav.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(b)open_(b.dataset.n)});
+async function label(id){
+  const lab=document.getElementById('clabel'),clr=document.getElementById('cclr');
+  if(!id){lab.innerHTML='Select client…';clr.hidden=true;return}
+  pushRecent(id);if(!home.hidden)drawRecent();
+  const c=(await Tutin.clients()).find(x=>x.id===id);
+  lab.innerHTML='Client: <b>'+(c?c.name.replace(/</g,'&lt;'):'unknown')+'</b>';clr.hidden=false;
+}
+document.getElementById('cbtn').onclick=async()=>{
+  const c=await Tutin.pickClient({title:'Select client'});
+  if(c){Tutin.setCurrentClient(c.id);label(c.id);
+    // tell the open app (storage events do not reach the page that wrote them, but do reach the app frame)
+  }
+};
+document.getElementById('cclr').onclick=()=>{Tutin.setCurrentClient(null);label(null)};
+document.getElementById('out').onclick=async()=>{await Tutin.sb.auth.signOut();location.reload()};
+Tutin.onClientChange(id=>label(id));
+
+// ---------- Home dashboard (live data) ----------
+const MONTHS=['january','february','march','april','may','june','july','august','september','october','november','december'];
+function pdate(s){
+  if(!s)return null;s=String(s).trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{2})-(\d{2})/))return new Date(+m[1],+m[2]-1,+m[3]);
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return new Date(+m[3],+m[2]-1,+m[1]);
+  if(m=s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/)){const i=MONTHS.indexOf(m[2].toLowerCase());if(i>=0)return new Date(+m[3],i,+m[1]);}
+  return null;
+}
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const today0=()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+const fmt=d=>d.toLocaleDateString('en-ZA',{day:'numeric',month:'short'});
+function dueText(d){if(!d)return 'No date';const t=today0(),n=Math.round((d-t)/864e5);if(n<0)return 'Overdue '+(-n)+(n===-1?' day':' days');if(n===0)return 'Today';return fmt(d)}
+const PILL={'In Progress':['In progress','bl'],'Not Started':['Not started','gr'],'Waiting':['Waiting','am'],'Complete':['Complete','gn']};
+let _tmr=null;
+async function loadHome(){
+  const p=Tutin.profile;if(!p)return;
+  document.getElementById('hi').textContent='Good day, '+p.name.split(' ')[0];
+  const sb=Tutin.sb;
+  const [a,r,t,tm]=await Promise.all([
+    sb.from('assignments').select('id,title,due_date,status,client_id,clients(name)').eq('assigned_to',p.name).neq('status','Complete').limit(2000),
+    sb.from('client_returns').select('id,return_type,return_period,due_date,status,client_id,clients(name)').neq('status','submitted').limit(2000),
+    sb.from('time_entries').select('hours').eq('user_name',p.name).eq('entry_date',new Date().toLocaleDateString('en-CA')),
+    sb.from('running_timers').select('start_time,client_label,description').eq('user_email',p.email).limit(1)
+  ]);
+  const t0=today0(),wk=new Date(t0.getTime()+7*864e5);
+  const asn=(a.data||[]).map(x=>({...x,d:pdate(x.due_date)})).sort((x,y)=>(x.d?x.d.getTime():9e15)-(y.d?y.d.getTime():9e15));
+  const over=asn.filter(x=>x.d&&x.d<t0).length,week=asn.filter(x=>x.d&&x.d>=t0&&x.d<=wk).length,wait=asn.filter(x=>x.status==='Waiting').length;
+  const hrs=(t.data||[]).reduce((s,x)=>s+(Number(x.hours)||0),0);
+  const st=(l,n,d,hl)=>'<div class="stat'+(hl&&n>0?' hl':'')+'"><span class="sl">'+l+'</span><span class="sn">'+n+'</span><span class="sd">'+d+'</span></div>';
+  document.getElementById('stats').innerHTML=st('Overdue',over,'assignments',true)+st('Due this week',week,'assignments')+st('Waiting on client',wait,'assignments')+st('Hours today',hrs.toFixed(1),'logged so far');
+  document.getElementById('asn').innerHTML=asn.length?'<table><thead><tr><th>Client</th><th>Assignment</th><th>Due</th><th>Status</th></tr></thead><tbody>'+asn.slice(0,8).map(x=>{const pl=PILL[x.status]||[x.status,'gr'];return '<tr class="go" data-cid="'+x.client_id+'" data-go="Assignments"><td><b>'+esc(x.clients?x.clients.name:'')+'</b></td><td>'+esc(x.title)+'</td><td>'+(x.d&&x.d<t0?'<span style="color:#9b1c1c;font-weight:600">':'<span>')+esc(dueText(x.d))+'</span></td><td><span class="pill '+pl[1]+'">'+pl[0]+'</span></td></tr>'}).join('')+'</tbody></table>':'<div class="empty">Nothing assigned to you.</div>';
+  const rets=(r.data||[]).map(x=>({...x,d:pdate(x.due_date)})).filter(x=>x.d&&x.d>=t0).sort((x,y)=>x.d-y.d).slice(0,3);
+  document.getElementById('rets').innerHTML=rets.length?rets.map(x=>'<div class="lr" data-cid="'+x.client_id+'" data-go="Returns"><div><b>'+esc(x.clients?x.clients.name:'')+'</b><div class="mu">'+esc((x.return_type||'').toUpperCase())+(x.return_period?' · '+esc(x.return_period):'')+'</div></div><span class="dd">'+fmt(x.d)+'</span></div>').join(''):'<div class="empty">No returns due.</div>';
+  const run=(tm.data||[])[0];
+  clearInterval(_tmr);
+  const tmr=document.getElementById('tmr');
+  if(run&&run.start_time){
+    tmr.innerHTML='<div class="tm" id="tclock">00:00:00</div><div class="mu" style="font-size:13px;margin:6px 0 10px">'+esc(run.client_label||'')+(run.description?' · '+esc(run.description):'')+'</div><button class="btn" type="button" data-go="Time" style="width:100%">Open Time to stop</button>';
+    const s=new Date(run.start_time).getTime();
+    const tick=()=>{let n=Math.max(0,Math.floor((Date.now()-s)/1000));const z=v=>String(v).padStart(2,'0');const e=document.getElementById('tclock');if(e)e.textContent=z(Math.floor(n/3600))+':'+z(Math.floor(n%3600/60))+':'+z(n%60)};
+    tick();_tmr=setInterval(tick,1000);
+  }else tmr.innerHTML='<div class="empty">No timer running.</div><button class="btn" type="button" data-go="Time" style="width:100%">Open Time</button>';
+  drawRecent();
+}
+async function drawRecent(){
+  let ids=[];try{ids=JSON.parse(localStorage.getItem('tutin-recent')||'[]')}catch(e){}
+  const cl=await Tutin.clients();
+  const rows=ids.map(id=>cl.find(c=>c.id===id)).filter(Boolean).slice(0,3);
+  document.getElementById('recent').innerHTML=rows.length?rows.map(c=>'<div class="lr" data-cid="'+c.id+'"><div><b>'+esc(c.name)+'</b><div class="mu">'+esc(c.client_key.indexOf('_sp_')===0?'':c.client_key)+'</div></div><span class="dd">'+(c.active===false?'Inactive':'Active')+'</span></div>').join(''):'<div class="empty">Clients you open will show here.</div>';
+}
+function pushRecent(id){
+  let ids=[];try{ids=JSON.parse(localStorage.getItem('tutin-recent')||'[]')}catch(e){}
+  ids=[id].concat(ids.filter(x=>x!==id)).slice(0,10);
+  try{localStorage.setItem('tutin-recent',JSON.stringify(ids))}catch(e){}
+}
+document.getElementById('home').addEventListener('click',e=>{
+  const b=e.target.closest('[data-cid],[data-go]');if(!b)return;
+  if(b.dataset.cid&&b.dataset.cid!=='null'){Tutin.setCurrentClient(b.dataset.cid);label(b.dataset.cid)}
+  if(b.dataset.go)open_(b.dataset.go);
+});
+drawNav();
+Tutin.ready().then(p=>{drawNav();document.getElementById('uname').textContent=p.name;label(Tutin.currentClientId());loadHome().catch(e=>{document.getElementById('asn').innerHTML='<div class="empty">Could not load: '+esc(e.message)+'</div>'})});
+// warm up Clients in the background so it opens straight away
+Tutin.ready().then(()=>setTimeout(()=>{if(!f.dataset.src){f.dataset.src='Clients.html';f.src='Clients.html?v='+BUILD}},1000));
+
+/* ---- assignment notifications: shown on opening the Hub until each one is ticked ---- */
+let NQ=[],NQC={};
+const _dn=drawNav;drawNav=function(){_dn();nqBadge()};
+function nqBadge(){const b=document.querySelector('#nav [data-n="Assignments"]');if(!b)return;const o=b.querySelector('.bdg');if(o)o.remove();if(NQ.length)b.insertAdjacentHTML('beforeend','<span class="bdg">'+NQ.length+'</span>')}
+function nqText(n){return n.kind==='reassigned'?'Reassigned to you':n.kind==='due_changed'?'Due date changed: '+(n.detail||''):'New assignment'+(n.detail?' (due date changed: '+n.detail+')':'')}
+function nqDraw(){
+  const box=document.getElementById('nqList');
+  box.innerHTML=NQ.map(n=>{const a=n.assignments||{};return '<label class="it"><input type="checkbox" value="'+n.id+'"><div><div class="cl">'+esc(NQC[a.client_id]||'')+'</div><div class="tt">'+esc((a.assignment_ref?a.assignment_ref+' — ':'')+(a.title||''))+'</div><div class="mt"><span class="kd">'+(n.kind==='new'?'NEW':n.kind==='reassigned'?'REASSIGNED':'DUE DATE')+'</span>'+esc(nqText(n))+(a.due_date&&n.kind!=='due_changed'?' · Due '+esc(a.due_date):'')+'</div></div></label>'}).join('');
+  document.getElementById('nqAll').checked=false;nqSync();
+}
+function nqSync(){document.getElementById('nqOk').disabled=!document.querySelector('#nqList input:checked')}
+async function nqLoad(){
+  if(!Tutin.profile)return;
+  const r=await Tutin.sb.from('assignment_notifications').select('id,kind,detail,assignment_id,assignments(assignment_ref,title,due_date,client_id)').eq('recipient',Tutin.profile.name).is('acknowledged_at',null).order('created_at');
+  if(r.error)return;
+  const had=NQ.map(n=>n.id).join(),now=(r.data||[]).map(n=>n.id).join();
+  NQ=r.data||[];
+  if(NQ.length&&!Object.keys(NQC).length){try{(await Tutin.clients()).forEach(c=>NQC[c.id]=c.name)}catch(e){}}
+  nqBadge();
+  const ov=document.getElementById('nq');
+  if(!NQ.length){ov.style.display='none';return}
+  if(ov.style.display!=='flex'||had!==now){const ticked=new Set([...document.querySelectorAll('#nqList input:checked')].map(x=>x.value));ov.style.display='flex';nqDraw();document.querySelectorAll('#nqList input').forEach(x=>{if(ticked.has(x.value))x.checked=true});nqSync()}
+}
+document.getElementById('nqList').addEventListener('change',nqSync);
+document.getElementById('nqAll').addEventListener('change',e=>{document.querySelectorAll('#nqList input').forEach(x=>x.checked=e.target.checked);nqSync()});
+document.getElementById('nqOk').addEventListener('click',async()=>{
+  const ids=[...document.querySelectorAll('#nqList input:checked')].map(x=>x.value);if(!ids.length)return;
+  const b=document.getElementById('nqOk');b.disabled=true;
+  const r=await Tutin.sb.from('assignment_notifications').update({acknowledged_at:new Date().toISOString(),acknowledged_by:Tutin.profile.name}).in('id',ids);
+  if(r.error){alert('Could not save: '+r.error.message);b.disabled=false;return}
+  await nqLoad();
+  try{const w=f.contentWindow;if(active==='Assignments'&&w&&w.loadAll)w.loadAll().then(()=>w.draw&&w.draw())}catch(e){}
+});
+Tutin.ready().then(()=>{nqLoad();setInterval(nqLoad,60000)});
+
+/* ---- self-update: reload the Hub when a newer version is published ---- */
+var BUILD=(document.querySelector('meta[name=build]')||{}).content||'';
+(function(){
+  let last=Date.now(),pending=false;
+  ['click','keydown','touchstart','mousemove'].forEach(e=>document.addEventListener(e,()=>{last=Date.now()},{passive:true}));
+  async function check(){
+    try{
+      const r=await fetch('index.html?_='+Date.now(),{cache:'no-store'});if(!r.ok)return;
+      const m=(await r.text()).match(/<meta name="build" content="([^"]+)"/);
+      if(m&&BUILD&&m[1]!==BUILD)pending=true;
+    }catch(e){}
+    if(pending)tryReload();
+  }
+  function tryReload(){if(document.hidden||Date.now()-last>30000)location.reload(true);else setTimeout(tryReload,10000)}
+  setInterval(check,180000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+})();
+</script></body></html>

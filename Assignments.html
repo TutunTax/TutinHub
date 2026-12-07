@@ -80,6 +80,8 @@ tr.k{cursor:pointer}tr.k:hover{background:#faf5f5}
 const sb=Tutin.sb;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const linkify=s=>esc(s).replace(/(https?:\/\/[^\s<]+)/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+(/\.csv\b|file=/.test(u)?'Open file':u)+'</a>');
+const noteLinks=s=>{const m=String(s||'').match(/https?:\/\/[^\s<]+/g);return m?'<div class="full" style="font-size:13px">'+m.map(u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+(/\.csv\b|file=/.test(u)?'Open file':esc(u))+'</a>').join(' · ')+'</div>':''};
 const CATS=['IRP6','ITR14','ITR12','EMP201','EMP501','VAT201','COIDA','CIPC','Audit','Bookkeeping','Payroll','Secretarial','Compliance','Internal','Other'];
 const STATUSES=['Not Started','In Progress','Waiting','Complete'];
 const WAITS=['','Client','SARS','CIPC','UIF','Compensation Fund','Third Party','Internal','Other'];
@@ -138,7 +140,7 @@ async function nextRef(){
 // ---------- rows ----------
 function stepsPill(a){const s=STEPS[a.id]||[];if(!s.length)return '';return '<span class="stp">'+s.filter(x=>x.completed).length+'/'+s.length+' steps</span>'}
 function rowHtml(a,showNote){
-  return '<div class="row" data-a="'+a.id+'"><div style="flex:1;min-width:0"><div class="cl">'+esc(cname(a.client_id))+'</div><div class="tt">'+esc(a.title)+'</div><div class="mt">'+(a.assignment_ref?'<span>'+esc(a.assignment_ref)+'</span>':'')+'<span>'+esc(a.category||'—')+'</span><span class="'+(late(a)?'late':'')+'">'+esc(a.due_date||'No date')+'</span><span>'+esc(a.assigned_to||'Unassigned')+'</span>'+(a.waiting_on?'<span>Waiting on '+esc(a.waiting_on)+'</span>':'')+'</div>'+(showNote&&a.current_note?'<div class="nt">'+esc(a.current_note)+'</div>':'')+'</div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="badge '+(late(a)?'r':ST[a.status]||'n')+'">'+(late(a)?'Overdue':esc(a.status))+'</span>'+stepsPill(a)+'</div></div>';
+  return '<div class="row" data-a="'+a.id+'"><div style="flex:1;min-width:0"><div class="cl">'+esc(cname(a.client_id))+'</div><div class="tt">'+esc(a.title)+'</div><div class="mt">'+(a.assignment_ref?'<span>'+esc(a.assignment_ref)+'</span>':'')+'<span>'+esc(a.category||'—')+'</span><span class="'+(late(a)?'late':'')+'">'+esc(a.due_date||'No date')+'</span><span>'+esc(a.assigned_to||'Unassigned')+'</span>'+(a.waiting_on?'<span>Waiting on '+esc(a.waiting_on)+'</span>':'')+'</div>'+(showNote&&a.current_note?'<div class="nt">'+linkify(a.current_note)+'</div>':'')+'</div><div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end"><span class="badge '+(late(a)?'r':ST[a.status]||'n')+'">'+(late(a)?'Overdue':esc(a.status))+'</span>'+stepsPill(a)+'</div></div>';
 }
 const sortOpen=l=>l.sort((a,b)=>(late(b)-late(a))||(dnum(a)-dnum(b)));
 const list=(l,showNote,empty)=>l.length?l.map(a=>rowHtml(a,showNote)).join(''):'<div class="empty">'+empty+'</div>';
@@ -205,6 +207,7 @@ function openDetail(id){
     '<div><label>Period</label><input type="text" id="a-per" value="'+esc(a.period||'')+'"></div>'+
     '<div><label>Waiting on</label><select id="a-wait">'+opts(WAITS.map(w=>[w,w||'— None —']),a.waiting_on||'')+'</select></div>'+
     '<div class="full"><label>Current note</label><textarea id="a-note">'+esc(a.current_note||'')+'</textarea></div>'+
+    noteLinks(a.current_note)+
     (a.status==='Complete'?'<div class="full" style="color:#166534">✅ Completed '+esc(a.completed_date||'')+' by '+esc(a.completed_by||'')+'</div>':'')+
     '<div class="full" style="border-top:1px solid #e3e6ec;padding-top:12px" id="steps">'+stepsHtml+'</div>'+
     '<div class="full" id="st-form" style="display:none;background:#f8f9fb;border-radius:8px;padding:10px"><label>Step name</label><input type="text" id="st-name"><label style="margin-top:8px">Instruction (optional)</label><input type="text" id="st-ins"><div style="margin-top:8px"><button class="p s" id="st-save">Add step</button> <button class="s" id="st-x">Cancel</button></div></div>'+

@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tutin Mobile</title>
+<meta name="theme-color" content="#840811">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tutin">
+<meta name="build" content="m-20261204a">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Inter,system-ui,Segoe UI,sans-serif;font-size:16px;color:#1d2433;background:#f6f4f4;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:20;background:#840811;color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+header .logo{font-weight:700;font-size:18px;letter-spacing:.02em}header .logo span{font-weight:400;opacity:.8}
+header .who{margin-left:auto;font-size:13px;opacity:.9}
+header button{background:rgba(255,255,255,.2);border:0;color:#fff;border-radius:8px;height:34px;padding:0 12px;font-size:13px}
+#view{padding:14px 14px 20px;max-width:720px;margin:0 auto}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;background:#fff;border-top:1px solid #e3e6ec;display:flex;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11px;font-weight:600;color:#6b7280;position:relative}
+nav button.on{color:#840811}
+nav svg{width:24px;height:24px}
+nav .dot{position:absolute;top:8px;left:calc(50% + 6px);width:10px;height:10px;border-radius:50%;background:#15a34a;border:2px solid #fff}
+h1{font-size:22px;margin:4px 0 12px;color:#840811}
+h2{font-size:13px;margin:0 0 8px;letter-spacing:.06em;text-transform:uppercase;color:#840811}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.stat{background:#fff;border:1px solid #e3e6ec;border-radius:14px;padding:12px}
+.stat.hl{border-color:#d9a3a7;background:#fff7f7}
+.stat .l{font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#5b6475;font-weight:600}
+.stat .n{font-size:28px;font-weight:700;color:#840811;line-height:1.2}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:50px;border-radius:12px;border:0;background:#840811;color:#fff;font-weight:700;font-size:16px}
+.btn.alt{background:#fff;color:#840811;border:1.5px solid #840811}
+.btn.red{background:#b91c1c}
+.btn.grey{background:#eef0f4;color:#374151}
+.btn:disabled{opacity:.5}
+.row2{display:flex;gap:10px}.row2>*{flex:1}
+input[type=text],input[type=search],input[type=time],select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid #d1d5db;border-radius:10px;background:#fff;font-size:16px}
+textarea{min-height:80px;resize:vertical}
+label.f{display:block;font-size:12px;font-weight:600;color:#374151;margin:12px 0 5px}
+.mu{font-size:12px;color:#6b7280}
+.empty{padding:22px 8px;text-align:center;color:#6b7280}
+.item{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;padding:13px 2px;border-bottom:1px solid #eef0f4;cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+.item:last-child{border-bottom:0}
+.item .t{font-weight:600}.item .c{font-size:12px;color:#6b7280;font-weight:600}
+.item .m{font-size:12px;color:#6b7280;margin-top:3px;display:flex;gap:10px;flex-wrap:wrap}
+.late{color:#b91c1c;font-weight:600}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.p-n{background:#eceff3;color:#394150}.p-b{background:#e2edfb;color:#1d4f91}.p-a{background:#fdf0d5;color:#8a5a00}.p-g{background:#dcf3e4;color:#17663a}.p-r{background:#fde4e4;color:#9b1c1c}
+.seg{display:flex;background:#eceff3;border-radius:12px;padding:3px;margin-bottom:12px}
+.seg button{flex:1;border:0;background:none;border-radius:10px;height:40px;font-weight:600;color:#5b6475}
+.seg button.on{background:#fff;color:#840811;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.clock{font-size:46px;font-weight:700;font-variant-numeric:tabular-nums;text-align:center;color:#840811;margin:4px 0}
+.run{border-color:#86efac;background:#f0fdf4}
+.back{border:0;background:none;color:#840811;font-weight:600;padding:6px 0;margin-bottom:6px;font-size:15px}
+.fr{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #f0f2f5}.fr:last-child{border-bottom:0}
+.fr .l{font-size:12px;color:#6b7280;min-width:108px;flex-shrink:0;padding-top:2px}
+.fr .v{flex:1;font-weight:600;white-space:pre-line;word-break:break-word}
+.fr a,.fr button.cp{color:#840811;text-decoration:none}
+button.cp{border:0;background:none;padding:0;font-weight:600;text-align:left}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 12px}
+.chip{padding:5px 10px;border-radius:8px;border:1px solid #e5e7eb;background:#f3f4f6;font-size:12px}
+.chip b{display:block;font-size:10px;letter-spacing:.05em;text-transform:uppercase;opacity:.7}
+.chip.y{background:#dcfce7;border-color:#bbf7d0;color:#166534}
+.step{display:flex;gap:10px;padding:8px 0;border-bottom:1px solid #f0f2f5;font-size:15px}.step:last-child{border-bottom:0}
+.step.dn{color:#9ca3af;text-decoration:line-through}
+#sheetbg{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:40;display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:#fff;border-radius:18px 18px 0 0;max-height:92vh;overflow:auto;display:none;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+#sheet .h{font-size:18px;font-weight:700;color:#840811;margin-bottom:2px}
+.pick{max-height:60vh;overflow:auto;margin-top:10px}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:10px;display:none;z-index:60;max-width:90vw;text-align:center;font-size:14px}
+</style></head>
+<body>
+<header><div class="logo">TUTIN <span>| Mobile</span></div><div class="who" id="who"></div><button id="out" type="button">Sign out</button></header>
+<div id="view"><div class="empty">Loading…</div></div>
+<nav id="nav"></nav>
+<div id="sheetbg"></div><div id="sheet"></div><div id="toast"></div>
+<script>
+const sb=Tutin.sb;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const pad=n=>String(n).padStart(2,'0');
+const today0=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const localDate=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const timeStr=d=>pad(d.getHours())+':'+pad(d.getMinutes())+':'+pad(d.getSeconds());
+const hms=s=>pad(Math.floor(s/3600))+':'+pad(Math.floor(s%3600/60))+':'+pad(s%60);
+function pdate(s){
+  if(!s)return null;s=String(s).trim();let m;
+  if(m=s.match(/^(\d{4})-(\d{2})-(\d{2})/))return new Date(+m[1],+m[2]-1,+m[3]);
+  if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return new Date(+m[3],+m[2]-1,+m[1]);
+  if(m=s.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/)){const i=MN.findIndex(x=>x.toLowerCase()===m[2].toLowerCase());if(i>=0)return new Date(+m[3],i,+m[1])}
+  return null;
+}
+const disp=d=>d?d.getDate()+' '+MN[d.getMonth()]+' '+d.getFullYear():'';
+const short=d=>d?d.getDate()+' '+MN[d.getMonth()].slice(0,3):'';
+const late=a=>{if(a.status==='Complete')return false;const d=pdate(a.due_date);return !!d&&d<today0()};
+const dnum=a=>{const d=pdate(a.due_date);return d?d.getTime():Infinity};
+const dueText=a=>{const d=pdate(a.due_date);if(!d)return 'No date';const n=Math.round((d-today0())/864e5);if(n<0)return 'Overdue '+(-n)+(n===-1?' day':' days');if(n===0)return 'Due today';if(n===1)return 'Due tomorrow';return 'Due '+short(d)};
+const linkify=s=>esc(s).replace(/(https?:\/\/[^\s<]+)/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" style="color:#840811">'+(/\.csv\b|file=/.test(u)?'Open file':'link')+'</a>');
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',3000)}
+const fail=(e,m)=>{console.error(e);toast((m||'Something went wrong')+': '+((e&&e.message)||e))};
+async function paged(table,cols,order){
+  let rows=[],from=0;
+  for(;;){const r=await sb.from(table).select(cols).order(order||'id').range(from,from+999);if(r.error)throw r.error;rows=rows.concat(r.data);if(r.data.length<1000)break;from+=1000}
+  return rows;
+}
+
+let me={name:'',email:'',role:''},CL=[],ASN=[],STEPS={},RT=null,TODAY=[],tab='home',lastLoad=0;
+let wkScope='mine',wkQ='',clQ='',pick=null,bill='No';
+const cname=id=>{const c=CL.find(x=>x.id===id);return c?c.name:''};
+const isOff=c=>(c.status||'Active')==='Inactive'||c.active===false;
+const ST={'Not Started':'p-n','In Progress':'p-b','Waiting':'p-a','Complete':'p-g'};
+
+/* ---------- data ---------- */
+async function loadTimer(){
+  const r=await sb.from('running_timers').select('*').ilike('user_email',me.email).order('start_time',{ascending:false}).limit(1);
+  if(r.error)throw r.error;RT=(r.data&&r.data[0])||null;
+}
+async function loadToday(){
+  const r=await sb.from('time_entries').select('id,client_label,description,hours,start_time,end_time,billable').eq('user_name',me.name).eq('entry_date',localDate(new Date())).order('start_time');
+  if(r.error)throw r.error;TODAY=r.data||[];
+}
+async function loadAll(){
+  const [c,a]=await Promise.all([paged('clients','*','name'),paged('assignments','id,assignment_ref,title,client_id,assigned_to,due_date,status,category,period,current_note,waiting_on,completed_date,completed_by','created_at')]);
+  CL=c;ASN=a;
+  await Promise.all([loadTimer(),loadToday()]);
+  lastLoad=Date.now();
+}
+
+/* ---------- shell ---------- */
+const TABS=[['home','Home','<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>'],['clients','Clients','<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 010 6.8M18 14.3c2.2.7 3.5 2.6 3.5 5.7"/>'],['timer','Timer','<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>'],['work','Assignments','<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>']];
+function drawNav(){
+  $('nav').innerHTML=TABS.map(t=>'<button type="button" data-t="'+t[0]+'" class="'+(t[0]===tab?'on':'')+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+t[2]+'</svg>'+t[1]+(t[0]==='timer'&&RT?'<span class="dot"></span>':'')+'</button>').join('');
+}
+$('nav').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)location.hash='#'+b.dataset.t});
+$('out').onclick=async()=>{await sb.auth.signOut();location.reload()};
+function render(){
+  const h=(location.hash||'#home').slice(1).split('/');
+  tab=['home','clients','timer','work'].includes(h[0])?h[0]:'home';
+  drawNav();
+  try{
+    if(tab==='home')vHome();else if(tab==='clients')vClients(h[1]);else if(tab==='timer')vTimer();else vWork();
+  }catch(e){$('view').innerHTML='<div class="empty">Could not show this screen. '+esc(e.message||e)+'</div>'}
+}
+window.addEventListener('hashchange',()=>{closeSheet();render();window.scrollTo(0,0)});
+
+/* ---------- sheet ---------- */
+function openSheet(html){$('sheet').innerHTML=html;$('sheet').style.display='block';$('sheetbg').style.display='block';$('sheet').scrollTop=0}
+function closeSheet(){$('sheet').style.display='none';$('sheetbg').style.display='none';$('sheet').innerHTML=''}
+$('sheetbg').onclick=closeSheet;
+
+/* ---------- timer clock ---------- */
+function tick(){
+  document.querySelectorAll('.clk').forEach(e=>{
+    if(!RT){return}
+    const n=Math.max(0,Math.floor((Date.now()-new Date(RT.start_time).getTime())/1000));
+    e.textContent=hms(n);
+  });
+}
+setInterval(tick,1000);
+const stale=()=>RT&&new Date(RT.start_time)<today0();
+function defEnd(st){const m=st.getHours()*60+st.getMinutes();const e=Math.min(1439,Math.max(18*60,m+60));return pad(Math.floor(e/60))+':'+pad(e%60)}
+
+/* ---------- assignment rows ---------- */
+function asnRow(a,showWho){
+  const lt=late(a);
+  return '<button type="button" class="item" data-a="'+a.id+'"><div style="min-width:0;flex:1"><div class="c">'+esc(cname(a.client_id)||'No client')+'</div><div class="t">'+esc(a.title)+'</div><div class="m"><span class="'+(lt?'late':'')+'">'+esc(dueText(a))+'</span>'+(showWho?'<span>'+esc(a.assigned_to||'Unassigned')+'</span>':'')+(a.category?'<span>'+esc(a.category)+'</span>':'')+'</div></div><span class="pill '+(lt?'p-r':(ST[a.status]||'p-n'))+'">'+(lt?'Overdue':esc(a.status))+'</span></button>';
+}
+const sortOpen=l=>l.sort((a,b)=>(late(b)-late(a))||(dnum(a)-dnum(b)));
+const myOpen=()=>ASN.filter(a=>a.assigned_to===me.name&&a.status!=='Complete');
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)openAsn(b.dataset.a)});
+
+/* ---------- Home ---------- */
+function vHome(){
+  const mine=myOpen(),od=mine.filter(late).length;
+  const wk=new Date(today0().getTime()+7*864e5);
+  const week=mine.filter(a=>{const d=pdate(a.due_date);return d&&!late(a)&&d<=wk}).length;
+  const hrs=TODAY.reduce((s,x)=>s+(Number(x.hours)||0),0);
+  let t;
+  if(RT){
+    t='<div class="card run"><h2>Timer running</h2><div class="clock clk">00:00:00</div><div style="text-align:center;font-weight:600">'+esc(RT.client_label||'')+'</div>'+(RT.description?'<div class="mu" style="text-align:center">'+esc(RT.description)+'</div>':'')+'<div style="margin-top:12px"><button class="btn red" id="h-stop" type="button">Stop timer</button></div></div>';
+  }else t='<div class="card"><h2>Timer</h2><div class="mu" style="margin-bottom:10px">No timer running.</div><button class="btn" id="h-start" type="button">Start a timer</button></div>';
+  const top=sortOpen(mine.slice()).slice(0,6);
+  $('view').innerHTML='<h1>Good day, '+esc((me.name||'').split(' ')[0])+'</h1><div class="stats"><div class="stat'+(od?' hl':'')+'"><div class="l">Overdue</div><div class="n">'+od+'</div></div><div class="stat"><div class="l">Due this week</div><div class="n">'+week+'</div></div><div class="stat"><div class="l">Hours today</div><div class="n">'+hrs.toFixed(1)+'</div></div></div>'+t+
+    '<div class="card"><h2>My assignments</h2>'+(top.length?top.map(a=>asnRow(a,false)).join(''):'<div class="empty">Nothing assigned to you.</div>')+(mine.length>6?'<button class="btn alt" id="h-all" type="button" style="margin-top:10px">See all '+mine.length+'</button>':'')+'</div>';
+  tick();
+  const s=$('h-stop');if(s)s.onclick=stopFlow;
+  const st=$('h-start');if(st)st.onclick=()=>location.hash='#timer';
+  const al=$('h-all');if(al)al.onclick=()=>location.hash='#work';
+}
+
+/* ---------- Clients ---------- */
+function vClients(id){
+  if(id)return clientDetail(id);
+  $('view').innerHTML='<h1>Clients</h1><input type="search" id="cq" placeholder="Search name, reg no or tax number" autocomplete="off" value="'+esc(clQ)+'"><div class="card" style="margin-top:12px;padding:4px 14px"><div id="clist"></div></div>';
+  $('cq').addEventListener('input',e=>{clQ=e.target.value;drawClientList()});
+  drawClientList();
+}
+function drawClientList(){
+  const q=clQ.trim().toLowerCase();
+  const rows=CL.filter(c=>!isOff(c)&&(!q||(c.name||'').toLowerCase().includes(q)||(c.reg_no||'').toLowerCase().includes(q)||(c.tax_ref||'').toLowerCase().includes(q)));
+  $('clist').innerHTML=rows.length?rows.slice(0,200).map(c=>'<button type="button" class="item" data-c="'+c.id+'"><div style="min-width:0"><div class="t">'+esc(c.name)+'</div><div class="m">'+(c.reg_no?'<span>'+esc(c.reg_no)+'</span>':'')+(c.assigned_to?'<span>'+esc(c.assigned_to)+'</span>':'')+'</div></div><span style="color:#9ca3af">›</span></button>').join('')+(rows.length>200?'<div class="mu" style="padding:10px">Showing 200 of '+rows.length+'. Type more to narrow down.</div>':''):'<div class="empty">No clients match.</div>';
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b&&b.closest('#clist'))location.hash='#clients/'+b.dataset.c});
+const fr=(l,v,kind)=>{
+  if(v==null||String(v).trim()==='')return '';
+  const s=String(v);let c;
+  if(kind==='tel')c='<a href="tel:'+esc(s.replace(/[^\d+]/g,''))+'">'+esc(s)+'</a>';
+  else if(kind==='mail')c='<a href="mailto:'+esc(s)+'">'+esc(s)+'</a>';
+  else if(kind==='cp')c='<button type="button" class="cp" data-cp="'+esc(s)+'">'+esc(s)+' ⧉</button>';
+  else c=esc(s);
+  return '<div class="fr"><div class="l">'+l+'</div><div class="v">'+c+'</div></div>';
+};
+const card=(t,b)=>b?'<div class="card"><h2>'+t+'</h2>'+b+'</div>':'';
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-cp]');if(!b)return;
+  const v=b.dataset.cp;
+  const done=()=>toast('Copied');
+  try{navigator.clipboard.writeText(v).then(done,()=>fallbackCopy(v))}catch(x){fallbackCopy(v)}
+});
+function fallbackCopy(v){const t=document.createElement('textarea');t.value=v;document.body.appendChild(t);t.select();try{document.execCommand('copy');toast('Copied')}catch(e){toast('Could not copy')}t.remove()}
+const ENT={Company:'Company (Pty) Ltd',CC:'CC',SoleProp:'Sole Proprietor',Individual:'Individual',Trust:'Trust'};
+async function clientDetail(id){
+  const c=CL.find(x=>x.id===id);
+  if(!c){$('view').innerHTML='<button class="back" data-back>‹ Clients</button><div class="empty">Client not found.</div>';return}
+  $('view').innerHTML='<button class="back" data-back>‹ Clients</button><div class="empty">Loading…</div>';
+  let dirs=[],note=null;
+  try{
+    const [d,n]=await Promise.all([sb.from('directors').select('name,role,status,phone,email,id_number,personal_tax_no').eq('client_id',id).order('name'),sb.from('client_notes').select('notes,updated_at').eq('client_id',id).order('updated_at',{ascending:false}).limit(1)]);
+    if(d.error)throw d.error;if(n.error)throw n.error;dirs=d.data||[];note=(n.data&&n.data[0])||null;
+  }catch(e){fail(e,'Could not load directors and notes')}
+  if(tab!=='clients'||(location.hash||'').split('/')[1]!==id)return;
+  const on=!isOff(c);
+  const vat=c.vat_vendor&&c.vat_vendor!=='Not Registered'?c.vat_vendor:'Not registered';
+  const chip=(l,y,t)=>'<div class="chip'+(y?' y':'')+'"><b>'+l+'</b>'+esc(t)+'</div>';
+  const open=sortOpen(ASN.filter(a=>a.client_id===id&&a.status!=='Complete'));
+  $('view').innerHTML='<button class="back" data-back>‹ Clients</button><h1 style="margin-bottom:4px">'+esc(c.name)+'</h1><div class="mu">'+esc(ENT[c.entity_type]||c.entity_type||'')+(c.assigned_to?' · Assigned to '+esc(c.assigned_to):'')+' · '+(on?'Active':'Inactive')+'</div>'+
+    '<div class="chips">'+chip('Provisional tax',c.provisional_taxpayer==='Yes',c.provisional_taxpayer||'No')+chip('VAT',vat!=='Not registered',vat)+chip('Employer',c.employer==='Yes',c.employer||'No')+chip('Tax clearance',c.tax_clearance==='Yes',c.tax_clearance||'No')+'</div>'+
+    card('Contact',fr('Contact person',c.contact_person)+fr('Business tel',c.business_tel,'tel')+fr('Address',c.business_address))+
+    card('Company',fr('Registration no',c.reg_no,'cp')+fr('Year end',c.fy_end)+fr('CIPC renewal',c.cipc_renewal_month)+fr('Nature of business',c.nature_of_business))+
+    card('SARS',fr('Tax number',c.tax_ref,'cp')+fr('VAT number',c.vat_no,'cp')+fr('VAT vendor',c.vat_vendor)+fr('SIC code',c.sic_code)+fr('Profit code',c.profit_code))+
+    card('Employer registrations',fr('PAYE number',c.paye_no,'cp')+fr('UIF number',c.uif_no,'cp')+fr('COIDA number',c.coida_no,'cp')+fr('COIDA class',c.coida_class)+fr('Customs code',c.customs_code))+
+    card('Bank details',fr('Bank details',c.bank_details))+
+    card('Directors',dirs.map(d=>'<div class="fr" style="flex-direction:column;gap:2px"><div class="v">'+esc(d.name)+' <span class="mu">'+esc(d.role||'')+((d.status&&d.status!=='Active')?' · '+esc(d.status):'')+'</span></div>'+(d.phone?'<div><a href="tel:'+esc(String(d.phone).replace(/[^\d+]/g,''))+'" style="color:#840811;text-decoration:none">'+esc(d.phone)+'</a></div>':'')+(d.email?'<div><a href="mailto:'+esc(d.email)+'" style="color:#840811;text-decoration:none">'+esc(d.email)+'</a></div>':'')+(d.id_number?'<div class="mu">ID <button type="button" class="cp" data-cp="'+esc(d.id_number)+'" style="font-size:12px;color:#6b7280;font-weight:400">'+esc(d.id_number)+' ⧉</button></div>':'')+'</div>').join(''))+
+    card('Notes',((c.notes?'<div class="fr"><div class="l">Internal</div><div class="v">'+esc(c.notes)+'</div></div>':'')+(note&&note.notes?'<div class="fr"><div class="l">Client notes</div><div class="v">'+esc(note.notes)+'</div></div>':'')))+
+    '<div class="card"><h2>Open assignments</h2>'+(open.length?open.map(a=>asnRow(a,true)).join(''):'<div class="empty">No open assignments.</div>')+'</div>';
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-back]'))location.hash='#clients'});
+
+/* ---------- Timer ---------- */
+function vTimer(){
+  const hrs=TODAY.reduce((s,x)=>s+(Number(x.hours)||0),0);
+  const entries='<div class="card"><h2>Today · '+hrs.toFixed(2)+' h</h2>'+(TODAY.length?TODAY.map(x=>'<div class="fr" style="flex-direction:column;gap:2px"><div style="display:flex;justify-content:space-between;gap:10px"><b>'+esc(x.client_label||'')+'</b><span>'+(Number(x.hours)||0).toFixed(2)+' h</span></div><div class="mu">'+esc((x.start_time||'').slice(0,5))+' – '+esc((x.end_time||'').slice(0,5))+(x.description?' · '+esc(x.description):'')+'</div></div>').join(''):'<div class="empty">No time saved yet today.</div>')+'</div>';
+  if(RT){
+    const st=new Date(RT.start_time);
+    const sd=stale();
+    $('view').innerHTML='<h1>Timer</h1><div class="card run"><h2>Running</h2><div class="clock clk">00:00:00</div><div style="text-align:center;font-weight:600">'+esc(RT.client_label||'')+'</div>'+(RT.description?'<div class="mu" style="text-align:center">'+esc(RT.description)+'</div>':'')+'<div class="mu" style="text-align:center;margin-top:4px">Started '+(sd?short(st)+' ':'')+esc(timeStr(st).slice(0,5))+(RT.billable==='Yes'?' · Billable':'')+'</div>'+
+      (sd?'<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:10px 12px;margin-top:12px;font-size:14px;color:#92400e">This timer was started on '+esc(disp(st))+' and is still running. Choose the time you really stopped. The entry is flagged for review.<label class="f">Stopped at</label><input type="time" id="t-end" value="'+defEnd(st)+'"></div>':'')+
+      '<div class="row2" style="margin-top:12px"><button class="btn grey" id="t-disc" type="button">Discard</button><button class="btn red" id="t-stop" type="button">Stop &amp; save</button></div></div>'+entries;
+    tick();
+    $('t-stop').onclick=stopFlow;
+    $('t-disc').onclick=discardTimer;
+  }else{
+    $('view').innerHTML='<h1>Timer</h1><div class="card"><h2>Start a timer</h2><label class="f" style="margin-top:0">Client</label><button type="button" class="btn alt" id="t-client" style="justify-content:flex-start;padding:0 14px;font-weight:600;color:'+(pick?'#1d2433':'#6b7280')+'">'+esc(pick?pick.name:'Choose client…')+'</button><label class="f">What are you working on?</label><input type="text" id="t-desc" placeholder="Description" autocomplete="off"><label class="f">Billable</label><div class="seg" style="margin-bottom:14px"><button type="button" data-b="Yes" class="'+(bill==='Yes'?'on':'')+'">Yes</button><button type="button" data-b="No" class="'+(bill==='No'?'on':'')+'">No</button></div><button class="btn" id="t-start" type="button">▶ Start</button></div>'+entries;
+    $('t-client').onclick=pickClient;
+    $('t-start').onclick=startTimer;
+    $('view').querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{bill=b.dataset.b;$('view').querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('on',x===b))});
+  }
+}
+function pickClient(){
+  openSheet('<div class="h">Choose client</div><input type="search" id="pq" placeholder="Search clients" autocomplete="off" style="margin-top:10px"><div class="pick" id="plist"></div><button class="btn grey" id="px" type="button" style="margin-top:12px">Cancel</button>');
+  const draw=()=>{
+    const q=$('pq').value.trim().toLowerCase();
+    const rows=CL.filter(c=>!isOff(c)&&(!q||(c.name||'').toLowerCase().includes(q))).slice(0,100);
+    $('plist').innerHTML=rows.length?rows.map(c=>'<button type="button" class="item" data-pc="'+c.id+'"><div class="t">'+esc(c.name)+'</div></button>').join(''):'<div class="empty">No clients match.</div>';
+  };
+  $('pq').addEventListener('input',draw);draw();
+  $('px').onclick=closeSheet;
+  $('plist').onclick=e=>{const b=e.target.closest('[data-pc]');if(!b)return;const c=CL.find(x=>x.id===b.dataset.pc);pick={id:c.id,name:c.name};const d=($('t-desc')||{}).value;closeSheet();vTimer();if(d&&$('t-desc'))$('t-desc').value=d};
+}
+async function startTimer(){
+  if(RT)return toast('A timer is already running');
+  if(!pick)return toast('Choose a client first');
+  const btn=$('t-start');btn.disabled=true;
+  try{
+    const r=await sb.from('running_timers').insert({user_email:me.email,client_id:pick.id,client_label:pick.name,description:($('t-desc').value||'').trim(),start_time:new Date().toISOString(),billable:bill}).select().single();
+    if(r.error)throw r.error;
+    RT=r.data;pick=null;bill='No';toast('Timer started');drawNav();vTimer();
+  }catch(e){fail(e,'Could not start');btn.disabled=false}
+}
+async function stopFlow(){
+  if(!RT)return;
+  if(stale()){
+    if(tab!=='timer'){location.hash='#timer';return}
+    const v=($('t-end')||{}).value;if(!v)return toast('Choose the time you stopped');
+    const st=new Date(RT.start_time),p=v.split(':');
+    const end=new Date(st.getFullYear(),st.getMonth(),st.getDate(),+p[0],+p[1],0);
+    if(end<=st)return toast('Stop time must be after the start time ('+timeStr(st).slice(0,5)+')');
+    return doStop(end,'Stopped next day, time set manually');
+  }
+  if(!confirm('Stop the timer and save the time?'))return;
+  doStop(new Date(),'');
+}
+async function doStop(end,reason){
+  const t=RT,st=new Date(t.start_time);
+  const secs=Math.max(0,Math.floor((end-st)/1000)),hours=parseFloat((secs/3600).toFixed(4));
+  document.querySelectorAll('#t-stop,#h-stop').forEach(b=>b.disabled=true);
+  try{
+    const row={title:me.name+' '+localDate(st),user_name:me.name,client_id:t.client_id,client_label:t.client_label,entry_date:localDate(st),start_time:timeStr(st),end_time:timeStr(end),duration:hms(secs),hours,description:(t.description||'')+(reason?' ['+reason+']':''),billable:t.billable||'No'};
+    const ins=await sb.from('time_entries').insert(row).select().single();
+    if(ins.error)throw ins.error;
+    const del=await sb.from('running_timers').delete().eq('id',t.id);
+    if(del.error){toast('Time saved, but the timer could not be cleared. Do not stop it again.');RT=null;drawNav();await loadToday().catch(()=>{});render();return}
+    if(reason){
+      const an=await sb.from('time_anomalies').insert({title:me.name+' '+localDate(st),user_email:me.email,user_name:me.name,client_id:t.client_id,client_label:t.client_label,entry_date:localDate(st),hours_logged:hours,stop_reason:reason,description:t.description||'',reviewed:false,time_entry_ref:String(ins.data.id)});
+      if(an.error)console.warn('anomaly',an.error);
+    }
+    RT=null;await loadToday().catch(()=>{});
+    toast('Saved '+hours.toFixed(2)+' h');drawNav();render();
+  }catch(e){fail(e,'Could not save the time');document.querySelectorAll('#t-stop,#h-stop').forEach(b=>b.disabled=false)}
+}
+async function discardTimer(){
+  if(!RT)return;
+  if(!confirm('Discard this timer? No time will be saved.'))return;
+  const r=await sb.from('running_timers').delete().eq('id',RT.id);
+  if(r.error)return fail(r.error,'Could not discard');
+  RT=null;toast('Timer discarded');drawNav();render();
+}
+
+/* ---------- Assignments ---------- */
+function vWork(){
+  $('view').innerHTML='<h1>Assignments</h1><div class="seg"><button type="button" data-s="mine" class="'+(wkScope==='mine'?'on':'')+'">Mine</button><button type="button" data-s="all" class="'+(wkScope==='all'?'on':'')+'">Everyone</button></div><input type="search" id="wq" placeholder="Search client or assignment" autocomplete="off" value="'+esc(wkQ)+'"><div class="card" style="margin-top:12px;padding:4px 14px"><div id="wlist"></div></div>';
+  $('view').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{wkScope=b.dataset.s;vWork()});
+  $('wq').addEventListener('input',e=>{wkQ=e.target.value;drawWork()});
+  drawWork();
+}
+function drawWork(){
+  const q=wkQ.trim().toLowerCase();
+  let l=ASN.filter(a=>a.status!=='Complete'&&(wkScope==='all'||a.assigned_to===me.name));
+  if(q)l=l.filter(a=>(a.title||'').toLowerCase().includes(q)||cname(a.client_id).toLowerCase().includes(q)||(a.assignment_ref||'').toLowerCase().includes(q)||(a.current_note||'').toLowerCase().includes(q));
+  sortOpen(l);
+  $('wlist').innerHTML=l.length?l.slice(0,150).map(a=>asnRow(a,wkScope==='all')).join('')+(l.length>150?'<div class="mu" style="padding:10px">Showing 150 of '+l.length+'. Search to narrow down.</div>':''):'<div class="empty">No open assignments.</div>';
+}
+async function openAsn(id){
+  const a=ASN.find(x=>x.id===id);if(!a)return;
+  const body=()=>{
+    const lt=late(a),st=STEPS[id];
+    const steps=st===undefined?'<div class="mu">Loading steps…</div>':st.length?'<div class="mu" style="margin-bottom:4px">'+st.filter(s=>s.completed).length+' of '+st.length+' steps done</div>'+st.map(s=>'<div class="step'+(s.completed?' dn':'')+'"><span>'+(s.completed?'✓':'○')+'</span><span>'+esc(s.step)+'</span></div>').join(''):'<div class="mu">No steps.</div>';
+    return '<div class="h">'+esc((a.assignment_ref?a.assignment_ref+' — ':'')+a.title)+'</div><div class="mu" style="margin-bottom:8px">'+esc(cname(a.client_id)||'No client')+'</div>'+
+      '<div style="margin-bottom:6px"><span class="pill '+(lt?'p-r':(ST[a.status]||'p-n'))+'">'+(lt?'Overdue':esc(a.status))+'</span></div>'+
+      fr('Assigned to',a.assigned_to||'Unassigned')+fr('Due',(a.due_date||'No date'))+fr('Category',a.category)+fr('Period',a.period)+fr('Waiting on',a.waiting_on)+
+      (a.current_note?'<div class="fr"><div class="l">Note</div><div class="v" style="font-weight:400">'+linkify(a.current_note)+'</div></div>':'')+
+      (a.status==='Complete'?'<div class="fr"><div class="l">Completed</div><div class="v" style="color:#166534">'+esc(a.completed_date||'')+(a.completed_by?' by '+esc(a.completed_by):'')+'</div></div>':'')+
+      '<h2 style="margin-top:14px">Steps</h2>'+steps+
+      '<div class="row2" style="margin-top:16px"><button class="btn grey" id="s-x" type="button">Close</button>'+(a.status==='Complete'?'':'<button class="btn" id="s-ok" type="button">✓ Mark complete</button>')+'</div>';
+  };
+  openSheet(body());
+  const wire=()=>{const x=$('s-x');if(x)x.onclick=closeSheet;const o=$('s-ok');if(o)o.onclick=()=>completeAsn(id)};
+  wire();
+  if(STEPS[id]===undefined){
+    try{
+      const r=await sb.from('assignment_steps').select('id,step,completed,sequence').eq('assignment_id',id).order('sequence');
+      if(r.error)throw r.error;STEPS[id]=r.data||[];
+    }catch(e){STEPS[id]=[]}
+    if($('sheet').style.display==='block'){$('sheet').innerHTML=body();wire()}
+  }
+}
+async function completeAsn(id){
+  const a=ASN.find(x=>x.id===id);if(!a)return;
+  const left=(STEPS[id]||[]).filter(s=>!s.completed).length;
+  const msg=left?left+(left===1?' step is':' steps are')+' not ticked. Mark "'+a.title+'" complete anyway?':'Mark "'+a.title+'" complete?';
+  if(!confirm(msg))return;
+  const b=$('s-ok');if(b)b.disabled=true;
+  const row={status:'Complete',completed_date:disp(new Date()),completed_by:me.name,updated_at:new Date().toISOString()};
+  const x=await sb.from('assignments').update(row).eq('id',id).select('id,status,completed_date,completed_by').single();
+  if(x.error){if(b)b.disabled=false;return fail(x.error,'Could not save')}
+  Object.assign(a,x.data);
+  toast('Marked complete');closeSheet();render();
+}
+
+/* ---------- start ---------- */
+async function start(){
+  const p=await Tutin.ready();
+  me={name:p.name,email:p.email,role:p.role};
+  $('who').textContent=me.name;
+  await loadAll();
+  render();
+  document.addEventListener('visibilitychange',async()=>{
+    if(document.hidden||Date.now()-lastLoad<60000)return;
+    if($('sheet').style.display==='block')return;
+    try{await loadAll();render()}catch(e){}
+  });
+}
+start().catch(e=>{console.error(e);$('view').innerHTML='<div class="empty">Could not load. '+esc((e&&e.message)||e)+'<br><br><button class="btn" onclick="location.reload()">Try again</button></div>'});
+</script>
+</body></html>
