@@ -48,8 +48,8 @@ th{font-size:11px;text-transform:uppercase;color:#6b7280}
 <div id="v1">
   <div class="pad" style="padding-bottom:0;display:flex;gap:16px;align-items:center;flex-wrap:wrap">
     <span class="tabs"><button id="vt" class="on">To do</button><button id="vp2">Processed</button></span>
-    <label>Client: <select id="fsel" style="min-width:260px"></select></label>
-    <label>Batch: <select id="bsel" style="min-width:380px"></select></label></div>
+    <label>Batch: <select id="bsel" style="min-width:380px"></select></label>
+    <label>Search: <input id="qs" type="search" placeholder="Supplier, bill no, amount, file" style="width:230px"></label></div>
   <div id="bhead"></div>
   <div class="wrap"><div class="lines" id="lines"><div class="pad">Choose a batch.</div></div>
     <div class="prev"><div class="none" id="pnone">Click View on a line to see its document here.</div><iframe id="pf" hidden title="Document"></iframe>
@@ -66,7 +66,7 @@ th{font-size:11px;text-transform:uppercase;color:#6b7280}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const R=n=>'R'+Number(n||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const LBL={review:'In review',reopened:'Re-opened',exported:'Exported'};
-let view='todo',cf='',batches=[],batch=null,lines=[],coa=[],sel=null,clients=[],others=[];
+let q='',view='todo',cf='',batches=[],batch=null,lines=[],coa=[],sel=null,clients=[],others=[];
 
 function msg(t,c){const m=document.getElementById('msg');m.textContent=t||'';m.className=c||''}
 async function call(body){
@@ -99,11 +99,7 @@ async function loadBatches(keep){
 const inView=b=>view==='done'?b.status==='exported':b.status!=='exported';
 function drawFilters(keep){
   document.getElementById('vt').className=view==='todo'?'on':'';document.getElementById('vp2').className=view==='done'?'on':'';
-  const f=document.getElementById('fsel'),seen={};
-  batches.filter(inView).forEach(b=>{seen[b.client_id]=(b.clients&&b.clients.name)||'?'});
-  const ids=Object.keys(seen).sort((a,b)=>seen[a].localeCompare(seen[b]));
-  if(cf&&!seen[cf])cf='';
-  f.innerHTML='<option value="">All clients</option>'+ids.map(i=>'<option value="'+i+'">'+esc(seen[i])+'</option>').join('');f.value=cf;
+  cf=(Tutin.currentClientId&&Tutin.currentClientId())||'';
   const list=batches.filter(b=>inView(b)&&(!cf||b.client_id===cf));
   const s=document.getElementById('bsel');
   s.innerHTML=list.length?list.map(b=>'<option value="'+b.id+'">'+esc((b.clients&&b.clients.name)||'?')+' — '+esc(LBL[b.status]||b.status)+' — '+esc((b.created_at||'').slice(0,10))+(b.assignment_ref?' — '+esc(b.assignment_ref):'')+'</option>').join(''):'<option value="">'+(view==='done'?'No processed batches':'Nothing to do')+'</option>';
@@ -112,7 +108,7 @@ function drawFilters(keep){
 }
 document.getElementById('vt').onclick=()=>{view='todo';drawFilters()};
 document.getElementById('vp2').onclick=()=>{view='done';drawFilters()};
-document.getElementById('fsel').onchange=e=>{cf=e.target.value;drawFilters()};
+try{Tutin.onClientChange(()=>drawFilters())}catch(e){}
 async function openBatch(id){
   batch=batches.find(b=>b.id===id)||null;sel=null;showDoc(null);
   if(!batch){lines=[];draw();return}
@@ -122,9 +118,10 @@ async function openBatch(id){
   if(l.error){msg('Could not load lines: '+l.error.message,'bad');return}
   lines=l.data;coa=(c.data||[]).map(x=>x.account_name);others=[];
   const ob=batches.filter(b=>b.client_id===batch.client_id&&b.id!==id).map(b=>b.id);
-  if(ob.length){const o=await Tutin.sb.from('bill_lines').select('id,batch_id,supplier,bill_no,bill_date,amount_incl,status').in('batch_id',ob).neq('status','excluded');if(!o.error)others=o.data||[]}
+  if(ob.length){const o=await Tutin.sb.from('bill_lines').select('id,batch_id,seq,supplier,bill_no,bill_date,amount_incl,status,doc_name').in('batch_id',ob).neq('status','excluded');if(!o.error)others=o.data||[]}
   draw();
 }
+document.getElementById('qs').oninput=e=>{q=e.target.value;draw()};
 document.getElementById('bsel').onchange=e=>openBatch(e.target.value);
 
 function locked(){return !batch||batch.status==='exported'}
@@ -142,15 +139,19 @@ function draw(){
     (coa.length?'':'<span class="bad">No chart of accounts for this client. Add it on the Chart of accounts tab.</span>')+
     '<span style="flex:1"></span>'+
     (batch.status==='exported'?'<button class="g" id="reopen">Re-open batch</button>':'<button class="b" id="csv"'+(c.p||!c.a?' disabled':'')+'>Create CSV</button>')+'</div>';
-  box.innerHTML=lines.map(lineHtml).join('')||'<div class="pad">This batch has no lines.</div>';
+  const qq=q.trim().toLowerCase(),shown=qq?lines.filter(x=>[x.supplier,x.bill_no,x.description,x.doc_name,x.account,x.amount_incl,x.bill_date,x.exclude_reason].join(' ').toLowerCase().includes(qq)):lines;
+  box.innerHTML=(qq?'<div class="pad">Showing '+shown.length+' of '+lines.length+' lines matching "'+esc(q)+'"</div>':'')+shown.map(lineHtml).join('')||'<div class="pad">This batch has no lines.</div>';
   const cb=document.getElementById('csv');if(cb)cb.onclick=makeCsv;
   const rb=document.getElementById('reopen');if(rb)rb.onclick=reopen;
 }
 function dupNote(l){
   const sup=String(l.supplier||'').trim().toLowerCase();if(!sup)return '';
   const same=x=>String(x.supplier||'').trim().toLowerCase()===sup&&((l.bill_no&&x.bill_no&&String(x.bill_no).trim()===String(l.bill_no).trim())||(l.bill_date&&x.bill_date===l.bill_date&&Number(x.amount_incl)===Number(l.amount_incl)));
-  if(lines.some(x=>x.id!==l.id&&x.status!=='excluded'&&same(x)))return 'Possible duplicate: another line in this batch has the same supplier and bill number, or the same date and amount.';
-  if(others.some(same))return 'Possible duplicate: this supplier and bill number, or date and amount, is already in an earlier batch for this client.';
+  const dsc=x=>'line '+x.seq+': '+(x.supplier||'')+', bill '+(x.bill_no||'none')+', '+(x.bill_date||'no date')+', '+R(Number(x.amount_incl))+(x.doc_name?', file '+x.doc_name:'');
+  const a=lines.find(x=>x.id!==l.id&&x.status!=='excluded'&&same(x)&&!(l.doc_name&&x.doc_name===l.doc_name));
+  if(a)return 'Possible duplicate of '+dsc(a)+' (this batch).';
+  const o=others.find(x=>same(x)&&!(l.doc_name&&x.doc_name===l.doc_name));
+  if(o){const b=batches.find(y=>y.id===o.batch_id);return 'Possible duplicate of '+dsc(o)+' (earlier batch'+(b?': '+(b.assignment_ref||'')+' '+(b.note||''):'')+').'}
   return '';
 }
 function lineHtml(l){
@@ -187,8 +188,14 @@ document.getElementById('lines').addEventListener('change',e=>{
     if(v&&!coa.includes(v)){const cur=lines.find(x=>x.id===t.dataset.id);t.value=(cur&&cur.account)||'';msg('Choose an account from the client\'s chart: type a few letters and pick from the list.','bad');return}
     t.value=v;save(t.dataset.id,'account',v||null);return;
   }
+  if(t.dataset.k==='tax_code'&&(t.value==='Zero Rated'||t.value==='Disallowed Input'||t.value==='NVI')){
+    await0(t.dataset.id,t.value);return;
+  }
   save(t.dataset.id,t.dataset.k,t.value);
 });
+async function await0(id,code){
+  await save(id,'tax_code',code);await save(id,'tax_amount',0);draw();
+}
 document.getElementById('lines').addEventListener('click',async e=>{
   const b=e.target.closest('button');
   if(b&&b.dataset.view){sel=b.dataset.view;draw();showDoc(b.dataset.view);return}
