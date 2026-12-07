@@ -161,7 +161,7 @@ function lineHtml(l){
    '<span style="flex:1"></span><button class="g" data-view="'+l.id+'">View'+(l.doc_name?' '+esc(l.doc_name.length>28?l.doc_name.slice(0,26)+'…':l.doc_name):'')+'</button></div>'+
    '<div class="row"><label>Account'+(l.account&&!coa.includes(l.account)?' (not in chart)':'')+'<input list="coalist" data-id="'+l.id+'" data-k="account" style="width:250px" placeholder="Type to search the chart" onfocus="this.select()" value="'+esc(l.account)+'"'+dis+'></label>'+
    f('description','Description','text',230)+f('amount_incl','Amount incl VAT','number',110)+
-   '<label>VAT code<select data-id="'+l.id+'" data-k="tax_code"'+dis+'>'+['Standard','Zero Rated','NVI'].map(t=>'<option'+(t===l.tax_code?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
+   '<label>VAT code<select data-id="'+l.id+'" data-k="tax_code"'+dis+'>'+['Standard','Zero Rated','NVI','Disallowed Input'].map(t=>'<option'+(t===l.tax_code?' selected':'')+'>'+t+'</option>').join('')+'</select></label>'+
    f('tax_amount','VAT amount','number',90)+'</div>'+
    (dupNote(l)?'<div class="bad" style="margin-bottom:8px">'+esc(dupNote(l))+'</div>':'')+
    '<div class="row" style="margin:0">'+
