@@ -500,6 +500,9 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
     <button onclick="showView('tbimport',this)">
       <span class="nav-icon">📥</span>TB Import
     </button>
+    <button onclick="showView('qboimport',this)">
+      <span class="nav-icon">🔄</span>Import QBO Transactions
+    </button>
 
     <div class="nav-group-label">CASHBOOK</div>
     <button onclick="showView('cashbook',this)">
@@ -1313,6 +1316,28 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
         </table>
       </div>
       <div id="gl-empty" style="padding:24px;text-align:center;color:var(--ink-light);font-size:13px;display:none">No transactions in this range.</div>
+    </div>
+  </div>
+
+  <!-- QBO Transactions import view -->
+  <div class="view" id="view-qboimport">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title">Import QBO Transactions</div>
+      <p style="font-size:13px;color:var(--ink-light);margin-bottom:6px">
+        Load the QuickBooks <strong>Journal</strong> report (Reports → Journal, Accrual basis, export to CSV). Each QuickBooks transaction is posted as a double-entry journal and identified by its QuickBooks ID,
+        so loading the report again for an overlapping period replaces those transactions instead of duplicating them. Manual journals and TB imports are never touched.
+      </p>
+      <p id="qboj-fy" style="font-size:12px;color:var(--ink-light);margin-bottom:14px;font-weight:600"></p>
+      <div style="margin-bottom:16px">
+        <button class="btn btn-ghost" onclick="document.getElementById('qboj-file').click()">📂 Load Journal CSV</button>
+        <input type="file" id="qboj-file" accept=".csv" style="display:none" onchange="loadQBOJFile(event)">
+      </div>
+      <div id="qboj-summary"></div>
+      <div id="qboj-map" style="margin-bottom:14px"></div>
+      <div id="qboj-actions" style="display:none">
+        <button class="btn btn-primary" id="qboj-post" onclick="postQBOJournal()">Post QuickBooks transactions</button>
+        <span id="qboj-status" style="font-size:12px;color:var(--ink-light);margin-left:10px"></span>
+      </div>
     </div>
   </div>
 
@@ -2554,6 +2579,7 @@ function showView(id,btn){
   if(id==='afs') populateAFSForm();
   if(id==='settings') populateSettingsForm();
   if(id==='tbimport') renderTBImport();
+  if(id==='qboimport') renderQBOImport();
   if(id==='cashbook') renderCashbookView();
   if(id==='cashbook-lines') renderCashbookLines();
   if(id==='contacts'){ ensureClient(); openContactsAs(document.getElementById('ct-type-filter')?.value||''); }
@@ -5867,7 +5893,6 @@ function renderShareholdersNote(note, i, container){
   // Auto-generated narrative
   const autoNarrative = _shlGenerateNarrative(rows);
   const override = note.narrativeOverride||'';
-
   html += `<div style="margin-top:12px">
     <div style="font-size:11px;color:var(--ink-light);margin-bottom:4px;font-weight:600" class="no-print">
       Auto-generated disclosure (edit override below to customise):
@@ -8235,6 +8260,7 @@ function renderMappingTable(slot){
   }
 
   document.getElementById('tbi-mapping-'+slot).innerHTML = html;
+  enhanceAccountSelects(document.getElementById('tbi-mapping-'+slot));
   document.getElementById('tbi-action-'+slot).style.display='block';
   updateTBIEntryStatus(slot);
 }
@@ -8411,6 +8437,320 @@ function generateImportEntry(slot){
   alert('✓ Import entry posted for '+(fy||slot)+' ('+(useBase?'Base Year — raw balances':'Movement against '+(fy?fy-1:'prior year'))+') with '+lines.length+' line(s).\n\nRemember to Save JSON to persist this.');
 }
 
+
+// ── Account search picker ──────────────────────────────────────────────────
+// Turns a plain <select> into a search box that finds an account by ANY part of
+// its name (all words typed must appear). The original <select> stays in the page
+// (hidden) so existing handlers (onchange, .value) keep working.
+(function(){
+  let pop=null, cur=null;
+  function accountNames(){ return (state.accounts||[]).map(a=>a.name).sort((a,b)=>a.localeCompare(b)); }
+  function ensurePop(){
+    if(pop) return pop;
+    pop=document.createElement('div');
+    pop.style.cssText='position:fixed;z-index:99999;background:#fff;border:1px solid var(--rule);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.18);max-height:280px;overflow:auto;display:none;font-size:12px;min-width:260px';
+    document.body.appendChild(pop);
+    pop.addEventListener('mousedown',e=>{
+      e.preventDefault();
+      const it=e.target.closest('[data-i]');
+      if(it&&cur) choose(cur.items[parseInt(it.dataset.i,10)]);
+    });
+    window.addEventListener('scroll',e=>{ if(cur&&e.target!==pop&&!pop.contains(e.target)) closePop(true); },true);
+    window.addEventListener('resize',()=>closePop(true));
+    return pop;
+  }
+  function closePop(reset){
+    if(pop) pop.style.display='none';
+    if(cur&&reset) cur.input.value=cur.sel.value||'';
+    cur=null;
+  }
+  function build(){
+    const q=cur.input.value.trim().toLowerCase();
+    const tokens=q.split(/\s+/).filter(Boolean);
+    let items=[];
+    if(!cur.sel.dataset.noignore) items.push('');
+    const all=accountNames();
+    const hits=all.filter(n=>{ const l=n.toLowerCase(); return tokens.every(t=>l.indexOf(t)>=0); });
+    if(tokens.length){
+      const t0=tokens[0];
+      hits.sort((a,b)=>{
+        const sa=a.toLowerCase().indexOf(t0)===0?0:1, sb=b.toLowerCase().indexOf(t0)===0?0:1;
+        return sa-sb || a.localeCompare(b);
+      });
+    }
+    items=items.concat(hits.slice(0,100));
+    cur.items=items;
+    cur.idx=items.length>(cur.sel.dataset.noignore?0:1)&&tokens.length?(cur.sel.dataset.noignore?0:1):-1;
+    if(!tokens.length){
+      const v=cur.sel.value; const k=items.indexOf(v); cur.idx=k>=0?k:-1;
+    }
+    paint();
+  }
+  function paint(){
+    pop.innerHTML='';
+    cur.items.forEach((n,i)=>{
+      const d=document.createElement('div');
+      d.dataset.i=i;
+      d.textContent=n===''?'— Ignore —':n;
+      d.style.cssText='padding:6px 10px;cursor:pointer;border-bottom:1px solid #f1f1f1;'+(i===cur.idx?'background:var(--accent-dim,#e8f0fe);font-weight:600':'');
+      pop.appendChild(d);
+    });
+    if(cur.items.length===0||(cur.items.length===1&&cur.items[0]==='')&&cur.input.value.trim()){
+      const d=document.createElement('div'); d.textContent='No account matches'; d.style.cssText='padding:8px 10px;color:var(--ink-light)'; pop.appendChild(d);
+    }
+    const r=cur.input.getBoundingClientRect();
+    const spaceBelow=window.innerHeight-r.bottom;
+    pop.style.left=r.left+'px'; pop.style.width=Math.max(r.width,320)+'px';
+    if(spaceBelow<200&&r.top>spaceBelow){ pop.style.top='auto'; pop.style.bottom=(window.innerHeight-r.top)+'px'; }
+    else { pop.style.bottom='auto'; pop.style.top=r.bottom+'px'; }
+    pop.style.display='block';
+    const a=pop.children[cur.idx]; if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest'});
+  }
+  function choose(v){
+    if(!cur) return;
+    const sel=cur.sel, inp=cur.input;
+    if(v!==''&&![...sel.options].some(o=>o.value===v)){ const o=document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o); }
+    sel.value=v;
+    inp.value=v;
+    pop.style.display='none'; cur=null;
+    sel.dispatchEvent(new Event('change',{bubbles:true}));
+    inp.blur();
+  }
+  window.enhanceAccountSelects=function(root){
+    ensurePop();
+    root.querySelectorAll('select[data-slot], select.acp-src').forEach(sel=>{
+      if(sel._acp) return;
+      sel._acp=true;
+      sel.style.display='none';
+      const inp=document.createElement('input');
+      inp.type='text'; inp.autocomplete='off'; inp.spellcheck=false;
+      inp.style.cssText='width:100%;height:30px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;font-size:12px;font-family:inherit;box-sizing:border-box';
+      inp.placeholder=sel.dataset.noignore?'Search accounts…':'— Ignore —  (type to search)';
+      inp.value=sel.value||'';
+      sel.parentNode.insertBefore(inp,sel);
+      inp.addEventListener('focus',()=>{ cur={sel,input:inp,items:[],idx:-1}; ensurePop(); inp.select(); cur.input.value=''; build(); cur.input.value=sel.value||''; inp.select(); });
+      inp.addEventListener('input',()=>{ if(!cur||cur.input!==inp) cur={sel,input:inp,items:[],idx:-1}; build(); });
+      inp.addEventListener('keydown',e=>{
+        if(!cur||cur.input!==inp) return;
+        if(e.key==='ArrowDown'){ e.preventDefault(); cur.idx=Math.min(cur.items.length-1,cur.idx+1); paint(); }
+        else if(e.key==='ArrowUp'){ e.preventDefault(); cur.idx=Math.max(0,cur.idx-1); paint(); }
+        else if(e.key==='Enter'){ e.preventDefault(); if(cur.idx>=0) choose(cur.items[cur.idx]); }
+        else if(e.key==='Escape'){ e.preventDefault(); closePop(true); inp.blur(); }
+      });
+      inp.addEventListener('blur',()=>{ setTimeout(()=>{ if(cur&&cur.input===inp) closePop(true); },0); });
+    });
+  };
+})();
+
+// ── Import QBO Transactions (QuickBooks "Journal" report, CSV) ─────────────
+let qboj={parsed:null,fileName:'',map:{}};
+
+function qbojParseCSV(text){
+  if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
+  const rows=[]; let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){ f+='"'; i++; } else q=false; }
+      else f+=c;
+    } else if(c==='"') q=true;
+    else if(c===','){ row.push(f); f=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(f); rows.push(row); row=[]; f=''; }
+    else f+=c;
+  }
+  if(f!==''||row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+function qbojNum(s){ s=String(s||'').replace(/[R,\s]/g,''); return s===''?0:(parseFloat(s)||0); }
+function qbojISO(d){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(d||'').trim()); return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''; }
+const QBOJ_MONTHS={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+function qbojPeriod(text){
+  const m=/(\d{1,2})\s+([A-Za-z]+)(?:,?\s*(\d{4}))?\s*-\s*(\d{1,2})\s+([A-Za-z]+),?\s*(\d{4})/.exec(String(text||''));
+  if(!m) return null;
+  const m1=QBOJ_MONTHS[m[2].toLowerCase()], m2=QBOJ_MONTHS[m[5].toLowerCase()];
+  if(!m1||!m2) return null;
+  const y2=parseInt(m[6],10), y1=m[3]?parseInt(m[3],10):(m1>m2?y2-1:y2);
+  const p=n=>String(n).padStart(2,'0');
+  return {from:y1+'-'+p(m1)+'-'+p(m[1]), to:y2+'-'+p(m2)+'-'+p(m[4])};
+}
+function qbojParse(text){
+  const rows=qbojParseCSV(text);
+  let hi=rows.findIndex(r=>r[1]==='Transaction date'&&r[2]==='Transaction type');
+  if(hi<0||!/journal/i.test((rows[1]||[])[0]||'')) throw new Error('This does not look like a QuickBooks Journal report. In QuickBooks open Reports → Journal, set the period and Accrual basis, then export to CSV.');
+  const col={}; rows[hi].forEach((h,i)=>{ col[h]=i; });
+  ['Number','Name','Description','Account Name','Debit','Credit'].forEach(k=>{ if(col[k]===undefined) throw new Error('Column "'+k+'" is missing from the Journal report.'); });
+  const period=qbojPeriod((rows[2]||[])[0]);
+  const txns=[]; let cur=null, zeroLines=0;
+  for(let i=hi+1;i<rows.length;i++){
+    const r=rows[i];
+    if(!r.some(c=>c!=='')) continue;
+    const c0=(r[0]||'').trim();
+    if(c0&&/^\d+$/.test(c0)&&!r[1]){ cur={id:c0,date:'',type:'',num:'',name:'',desc:'',lines:[]}; txns.push(cur); continue; }
+    if(c0){ cur=null; continue; }
+    if(!cur||!r[1]) continue;
+    const dr=qbojNum(r[col['Debit']]), cr=qbojNum(r[col['Credit']]);
+    const acct=(r[col['Account Name']]||'').trim();
+    if(!cur.date){ cur.date=qbojISO(r[1]); cur.type=r[2]||''; cur.num=r[col['Number']]||''; cur.name=r[col['Name']]||''; }
+    if(!cur.desc&&r[col['Description']]) cur.desc=r[col['Description']];
+    if(!acct||(dr===0&&cr===0)){ zeroLines++; continue; }
+    cur.lines.push({acct,dr,cr});
+  }
+  const good=txns.filter(t=>t.lines.length&&t.date);
+  const dates=good.map(t=>t.date).sort();
+  const P=period||(dates.length?{from:dates[0],to:dates[dates.length-1]}:null);
+  let dr=0,cr=0,nl=0; const accts={};
+  good.forEach(t=>t.lines.forEach(l=>{ dr+=l.dr; cr+=l.cr; nl++; const a=accts[l.acct]||(accts[l.acct]={dr:0,cr:0,n:0}); a.dr+=l.dr; a.cr+=l.cr; a.n++; }));
+  const unbalanced=good.filter(t=>Math.abs(t.lines.reduce((s,l)=>s+l.dr-l.cr,0))>0.005).map(t=>t.id);
+  return {period:P,periodFromFile:!!period,txns:good,zeroLines,totals:{dr,cr,lines:nl},accts,unbalanced};
+}
+
+function qbojSavedMap(){ const y=getSelectedCY(); return (((state.tbImports||{})[y])||{}).jMapping||{}; }
+function qbojResolve(name){
+  const saved=qbojSavedMap();
+  if(saved[name]!==undefined&&saved[name]!=='') return saved[name];
+  const names=new Set((state.accounts||[]).map(a=>a.name));
+  const leaf=name.split(':').pop();
+  const maps=[];
+  Object.keys(state.tbImports||{}).forEach(y=>{ const m=state.tbImports[y]&&state.tbImports[y].mapping; if(m) maps.push(m); });
+  maps.push(state.qboMappingCY||{},state.qboMappingPY||{});
+  for(const key of [name,leaf]) for(const m of maps) if(m[key]&&names.has(m[key])) return m[key];
+  const low=s=>s.toLowerCase();
+  const hit=(state.accounts||[]).find(a=>low(a.name)===low(name)||low(a.name)===low(leaf));
+  return hit?hit.name:'';
+}
+
+function renderQBOImport(){
+  const cy=getSelectedCY();
+  const el=document.getElementById('qboj-fy');
+  if(el) el.textContent=cy?('Posting into FY'+cy+' book'):'';
+  if(qboj.parsed) renderQBOJPreview();
+}
+function loadQBOJFile(e){
+  const file=e.target.files[0];
+  if(!file) return;
+  const rd=new FileReader();
+  rd.onload=ev=>{
+    try{
+      qboj.parsed=qbojParse(String(ev.target.result));
+      qboj.fileName=file.name;
+      qboj.map={};
+      Object.keys(qboj.parsed.accts).forEach(a=>{ qboj.map[a]=qbojResolve(a); });
+      renderQBOJPreview();
+    }catch(err){ qboj.parsed=null; document.getElementById('qboj-summary').innerHTML=''; document.getElementById('qboj-map').innerHTML=''; document.getElementById('qboj-actions').style.display='none'; alert(err.message); }
+  };
+  rd.readAsText(file);
+  e.target.value='';
+}
+function qbojPlan(){
+  const P=qboj.parsed; if(!P||!P.period) return {add:0,upd:0,rem:0};
+  const incoming=new Set(P.txns.map(t=>'qbj_'+t.id));
+  const existing=state.transactions.filter(t=>t.source==='qbo_journal'&&t.date>=P.period.from&&t.date<=P.period.to);
+  const exIds=new Set(existing.map(t=>t.id));
+  let add=0,upd=0; incoming.forEach(id=>{ if(exIds.has(id)) upd++; else add++; });
+  const rem=existing.filter(t=>!incoming.has(t.id)).length;
+  return {add,upd,rem};
+}
+function renderQBOJPreview(){
+  const P=qboj.parsed; if(!P) return;
+  const fy=getSelectedCY(), em=getFYEndMonth();
+  const outside=P.txns.filter(t=>fyFromDate(t.date,em)!==fy).length;
+  const names=Object.keys(P.accts);
+  const unm=names.filter(a=>!qboj.map[a]).length;
+  const plan=qbojPlan();
+  const fmt=n=>fmtAmt2(n);
+  let h='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px">';
+  const box=(l,v)=>'<div style="border:1px solid var(--rule);border-radius:6px;padding:8px 12px"><div style="font-size:11px;color:var(--ink-light);text-transform:uppercase;font-weight:600">'+l+'</div><div style="font-size:15px;font-weight:600;margin-top:2px">'+v+'</div></div>';
+  h+=box('File',qboj.fileName.replace(/[<>&]/g,''));
+  h+=box('Period',P.period?fmtDate(P.period.from)+' – '+fmtDate(P.period.to):'unknown');
+  h+=box('Transactions',P.txns.length.toLocaleString('en-ZA'));
+  h+=box('Lines posted',P.totals.lines.toLocaleString('en-ZA')+' <span style="font-size:11px;font-weight:400;color:var(--ink-light)">('+P.zeroLines.toLocaleString('en-ZA')+' zero lines skipped)</span>');
+  h+=box('Total debits',fmt(P.totals.dr));
+  h+=box('Total credits',fmt(P.totals.cr));
+  h+='</div>';
+  const w=[];
+  if(!P.period) w.push('The report period could not be read, so nothing can be replaced safely. Re-export the report.');
+  if(P.unbalanced.length) w.push(P.unbalanced.length+' transaction(s) do not balance: '+P.unbalanced.slice(0,8).join(', ')+(P.unbalanced.length>8?' …':''));
+  if(Math.abs(P.totals.dr-P.totals.cr)>0.005) w.push('Total debits and credits differ by '+fmt(Math.abs(P.totals.dr-P.totals.cr)));
+  if(outside) w.push(outside.toLocaleString('en-ZA')+' transaction(s) are dated outside FY'+fy+'. They will post to the financial year of their own date.');
+  if(w.length) h+='<div style="font-size:12px;color:var(--amber);font-weight:600;margin-bottom:10px;padding:8px 12px;background:var(--amber-dim);border-radius:var(--radius)">⚠ '+w.map(s=>s.replace(/[<>&]/g,'')).join('<br>⚠ ')+'</div>';
+  h+='<div id="qboj-plan" style="font-size:13px;margin-bottom:6px"></div>';
+  document.getElementById('qboj-summary').innerHTML=h;
+
+  const order=names.slice().sort((a,b)=>{ const ua=qboj.map[a]?1:0, ub=qboj.map[b]?1:0; return ua-ub||a.localeCompare(b); });
+  const wrap=document.getElementById('qboj-map');
+  wrap.innerHTML='<div id="qboj-warn" style="font-size:12px;color:var(--amber);font-weight:600;margin-bottom:8px"></div>';
+  const tbl=document.createElement('table');
+  tbl.style.cssText='width:100%;border-collapse:collapse;font-size:13px';
+  tbl.innerHTML='<thead><tr><th style="text-align:left;padding:6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-light);border-bottom:2px solid var(--rule)">QuickBooks account</th><th style="text-align:right;padding:6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-light);border-bottom:2px solid var(--rule);width:110px">Debit</th><th style="text-align:right;padding:6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-light);border-bottom:2px solid var(--rule);width:110px">Credit</th><th style="padding:6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-light);border-bottom:2px solid var(--rule);width:34%">→ TutinBooks account</th></tr></thead>';
+  const tb=document.createElement('tbody');
+  order.forEach(a=>{
+    const v=P.accts[a];
+    const tr=document.createElement('tr');
+    if(!qboj.map[a]) tr.style.background='var(--accent-dim)';
+    const td0=document.createElement('td'); td0.style.cssText='padding:5px 8px;border-bottom:1px solid var(--rule)'; td0.textContent=a;
+    const td1=document.createElement('td'); td1.style.cssText='padding:5px 8px;border-bottom:1px solid var(--rule);text-align:right;font-family:var(--mono);font-size:12px'; td1.textContent=v.dr?fmt(v.dr):'';
+    const td2=document.createElement('td'); td2.style.cssText=td1.style.cssText; td2.textContent=v.cr?fmt(v.cr):'';
+    const td3=document.createElement('td'); td3.style.cssText='padding:5px 8px;border-bottom:1px solid var(--rule)';
+    const sel=document.createElement('select'); sel.className='acp-src'; sel.dataset.noignore='1'; sel.dataset.qb=a;
+    const o0=document.createElement('option'); o0.value=''; o0.textContent=''; sel.appendChild(o0);
+    if(qboj.map[a]){ const o=document.createElement('option'); o.value=qboj.map[a]; o.textContent=qboj.map[a]; sel.appendChild(o); sel.value=qboj.map[a]; }
+    sel.addEventListener('change',()=>{ qboj.map[a]=sel.value; tr.style.background=sel.value?'':'var(--accent-dim)'; qbojStatus(); });
+    td3.appendChild(sel);
+    tr.append(td0,td1,td2,td3); tb.appendChild(tr);
+  });
+  tbl.appendChild(tb); wrap.appendChild(tbl);
+  enhanceAccountSelects(wrap);
+  document.getElementById('qboj-actions').style.display='block';
+  qbojStatus();
+}
+function qbojStatus(){
+  const P=qboj.parsed; if(!P) return;
+  const unm=Object.keys(P.accts).filter(a=>!qboj.map[a]).length;
+  const warn=document.getElementById('qboj-warn');
+  if(warn) warn.textContent=unm?('⚠ '+unm+' account'+(unm>1?'s':'')+' not yet mapped (highlighted). Every account must be mapped before posting.'):'';
+  const plan=qbojPlan();
+  const pe=document.getElementById('qboj-plan');
+  if(pe) pe.innerHTML='On posting: <strong>'+plan.add.toLocaleString('en-ZA')+'</strong> new, <strong>'+plan.upd.toLocaleString('en-ZA')+'</strong> replaced, <strong>'+plan.rem.toLocaleString('en-ZA')+'</strong> removed (no longer in QuickBooks). Manual journals and TB imports are never touched.';
+  const btn=document.getElementById('qboj-post');
+  if(btn){ const ok=!unm&&P.period&&!P.unbalanced.length&&Math.abs(P.totals.dr-P.totals.cr)<=0.005&&P.txns.length>0; btn.disabled=!ok; btn.style.opacity=ok?'1':'.5'; }
+}
+function postQBOJournal(){
+  const P=qboj.parsed; if(!P) return;
+  const unm=Object.keys(P.accts).filter(a=>!qboj.map[a]);
+  if(unm.length){ alert('Map every QuickBooks account first ('+unm.length+' not mapped).'); return; }
+  if(!P.period){ alert('The report period could not be read.'); return; }
+  const plan=qbojPlan();
+  if(!confirm('Post '+P.txns.length.toLocaleString('en-ZA')+' QuickBooks transactions ('+fmtDate(P.period.from)+' – '+fmtDate(P.period.to)+')?\n\n'+plan.add+' new, '+plan.upd+' replaced, '+plan.rem+' removed.\n\nManual journals and TB imports are not affected.')) return;
+  const em=getFYEndMonth();
+  const out=[];
+  P.txns.forEach(t=>{
+    const lines=t.lines.map(l=>{
+      const ln={account:qboj.map[l.acct],debit:l.dr,credit:l.cr};
+      if(t.name) ln.payee=t.name;
+      return ln;
+    });
+    const typeRef=(t.type+(t.num?' '+t.num:'')).trim();
+    out.push({
+      id:'qbj_'+t.id,
+      date:t.date,
+      desc:t.desc||typeRef||('QuickBooks '+t.id),
+      ref:typeRef,
+      source:'qbo_journal',
+      fy:fyFromDate(t.date,em)||undefined,
+      payee:t.name||'',
+      lines
+    });
+  });
+  state.transactions=state.transactions.filter(t=>!(t.source==='qbo_journal'&&t.date>=P.period.from&&t.date<=P.period.to)).concat(out);
+  // remember the mapping for this financial year (and for the next import)
+  if(!state.tbImports) state.tbImports={};
+  const cy=getSelectedCY();
+  if(cy){ if(!state.tbImports[cy]) state.tbImports[cy]={}; state.tbImports[cy].jMapping=Object.assign({},state.tbImports[cy].jMapping||{},qboj.map); }
+  const s=document.getElementById('qboj-status');
+  if(s) s.textContent='✓ Posted '+out.length.toLocaleString('en-ZA')+' transactions at '+new Date().toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'})+'. Check the Trial Balance against QuickBooks.';
+  qbojStatus();
+  alert('✓ '+out.length.toLocaleString('en-ZA')+' QuickBooks transactions posted.\n\nCompare the Trial Balance with QuickBooks.');
+}
 
 // ── Cashbook ────────────────────────────────────────────────────────────────
 
