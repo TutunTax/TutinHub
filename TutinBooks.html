@@ -441,6 +441,9 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
     <button onclick="showView('contacts',this);openContactsAs('supplier')" id="nav-creditors" style="border-left:3px solid transparent">
       <span class="nav-icon">🟠</span>Creditors
     </button>
+    <button onclick="showView('budgets',this)">
+      <span class="nav-icon">🎯</span>Budgets
+    </button>
 
     <div class="nav-group-label">TRANSACTIONS</div>
     <button onclick="showView('txn',this)">
@@ -1316,6 +1319,23 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
         </table>
       </div>
       <div id="gl-empty" style="padding:24px;text-align:center;color:var(--ink-light);font-size:13px;display:none">No transactions in this range.</div>
+    </div>
+  </div>
+
+  <!-- Budgets view (client section) -->
+  <div class="view" id="view-budgets">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title">Budgets</div>
+      <p style="font-size:13px;color:var(--ink-light);margin-bottom:6px">Monthly budget per profit and loss account for this book. Used by the management report to compare actual with budget.</p>
+      <p id="bud-fy" style="font-size:12px;color:var(--ink-light);margin-bottom:14px;font-weight:600"></p>
+      <div style="margin-bottom:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-ghost" onclick="document.getElementById('bud-file').click()">📂 Import Management Report JSON</button>
+        <input type="file" id="bud-file" accept=".json" style="display:none" onchange="budLoadFile(event)">
+        <select id="bud-add" class="inline-input" style="width:auto;min-width:240px;max-width:340px"></select>
+        <button class="btn btn-ghost" onclick="budAddLine()">+ Add line</button>
+      </div>
+      <div id="bud-import"></div>
+      <div style="overflow-x:auto"><table id="bud-table" style="width:100%;border-collapse:collapse;font-size:12px"></table></div>
     </div>
   </div>
 
@@ -2580,6 +2600,7 @@ function showView(id,btn){
   if(id==='settings') populateSettingsForm();
   if(id==='tbimport') renderTBImport();
   if(id==='qboimport') renderQBOImport();
+  if(id==='budgets') renderBudgets();
   if(id==='cashbook') renderCashbookView();
   if(id==='cashbook-lines') renderCashbookLines();
   if(id==='contacts'){ ensureClient(); openContactsAs(document.getElementById('ct-type-filter')?.value||''); }
@@ -8673,6 +8694,139 @@ function qbojResolve(name){
   const low=s=>s.toLowerCase();
   const hit=(state.accounts||[]).find(a=>low(a.name)===low(name)||low(a.name)===low(leaf));
   return hit?hit.name:'';
+}
+
+/* ───────── Budgets (client section) ───────── */
+const BUD_CATS=['Income','Cost of Sales','Other Income','Expense','Other Expense'];
+const bud={plan:null,src:null,fileName:''};
+function budMonths(){
+  const cy=getSelectedCY(); if(!cy) return [];
+  const em=parseInt(getFYEndMonth()||2,10);
+  let m=em%12+1, y=em===12?cy:cy-1; const out=[];
+  for(let i=0;i<12;i++){ out.push(y+'-'+String(m).padStart(2,'0')); m++; if(m>12){m=1;y++;} }
+  return out;
+}
+function budMonthLabel(k){ const [y,m]=k.split('-'); return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+m-1]+' '+y.slice(2); }
+function budAcctList(){ return (state.accounts||[]).filter(a=>BUD_CATS.includes(a.cat)); }
+function budEsc(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function renderBudgets(){
+  const cy=getSelectedCY(), months=budMonths(), B=state.budgets||{};
+  const fy=document.getElementById('bud-fy'); if(fy) fy.textContent=cy?('Budget for the FY'+cy+' book ('+(months.length?budMonthLabel(months[0])+' to '+budMonthLabel(months[11]):'')+')'):'';
+  const accts=budAcctList(), byName={}; accts.forEach((a,i)=>{byName[a.name]=i});
+  const names=Object.keys(B).filter(n=>byName[n]!==undefined).sort((a,b)=>BUD_CATS.indexOf(accts[byName[a]].cat)-BUD_CATS.indexOf(accts[byName[b]].cat)||byName[a]-byName[b]);
+  const sel=document.getElementById('bud-add');
+  if(sel) sel.innerHTML='<option value="">Add an account…</option>'+accts.filter(a=>B[a.name]===undefined).map(a=>'<option value="'+budEsc(a.name)+'">'+budEsc(a.name)+' ('+budEsc(a.cat)+')</option>').join('');
+  const t=document.getElementById('bud-table'); if(!t) return;
+  const cell='padding:4px 6px;border-bottom:1px solid var(--rule);';
+  let h='<thead><tr><th style="'+cell+'text-align:left">Account</th>'+months.map(m=>'<th style="'+cell+'text-align:right;white-space:nowrap">'+budMonthLabel(m)+'</th>').join('')+'<th style="'+cell+'text-align:right">Total</th><th style="'+cell+'"></th></tr></thead><tbody>';
+  if(!names.length) h+='<tr><td colspan="15" style="padding:18px;color:var(--ink-light)">No budget loaded yet. Import a Management Report JSON file, or add an account above.</td></tr>';
+  let last='';
+  names.forEach(n=>{
+    const cat=accts[byName[n]].cat;
+    if(cat!==last){ last=cat; h+='<tr><td colspan="15" style="padding:8px 6px 3px;font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-light)">'+budEsc(cat)+'</td></tr>'; }
+    const row=B[n]||{}; let tot=0;
+    h+='<tr><td style="'+cell+'white-space:nowrap">'+budEsc(n)+'</td>'+months.map(m=>{ const v=row[m]; if(v) tot+=v; return '<td style="'+cell+'text-align:right"><input type="number" step="any" value="'+(v?v:'')+'" data-n="'+byName[n]+'" data-m="'+m+'" onchange="budSet(this)" style="width:74px;text-align:right;border:1px solid transparent;background:transparent;font-size:12px"></td>'; }).join('')
+      +'<td style="'+cell+'text-align:right;font-weight:600" id="bud-tot-'+byName[n]+'">'+fmt(Math.round(tot))+'</td><td style="'+cell+'"><button class="btn btn-ghost" style="height:22px;padding:0 6px;font-size:11px" onclick="budRemove('+byName[n]+')">✕</button></td></tr>';
+  });
+  t.innerHTML=h+'</tbody>';
+}
+function budSet(inp){
+  const a=budAcctList()[+inp.dataset.n]; if(!a) return;
+  if(!state.budgets) state.budgets={};
+  if(!state.budgets[a.name]) state.budgets[a.name]={};
+  const v=parseFloat(inp.value);
+  if(isNaN(v)||v===0) delete state.budgets[a.name][inp.dataset.m]; else state.budgets[a.name][inp.dataset.m]=v;
+  const tot=budMonths().reduce((s,m)=>s+(state.budgets[a.name][m]||0),0);
+  const c=document.getElementById('bud-tot-'+inp.dataset.n); if(c) c.textContent=fmt(Math.round(tot));
+}
+function budAddLine(){ const s=document.getElementById('bud-add'); if(!s||!s.value) return; if(!state.budgets) state.budgets={}; state.budgets[s.value]={}; renderBudgets(); }
+function budRemove(i){ const a=budAcctList()[i]; if(!a||!state.budgets) return; if(!confirm('Remove the budget for '+a.name+'?')) return; delete state.budgets[a.name]; renderBudgets(); }
+
+/* ── Import a Management Report JSON file ── */
+function budLeafMap(){
+  const saved=qbojSavedMap(), leaf={};
+  Object.keys(saved).forEach(k=>{ const l=k.split(':').pop(); if(saved[k]&&leaf[l]===undefined) leaf[l]=saved[k]; });
+  return {saved,leaf};
+}
+function budPlan(d){
+  const names=new Set((state.accounts||[]).map(a=>a.name));
+  const low=s=>String(s||'').trim().toLowerCase();
+  const byLow={}; (state.accounts||[]).forEach(a=>{ if(BUD_CATS.includes(a.cat)) byLow[low(a.name)]=a.name; });
+  const {saved,leaf}=budLeafMap();
+  const coa={}, kids={}; (d.reportingCOA||[]).forEach(c=>{ coa[c.id]=c; if(c.parentId) (kids[c.parentId]=kids[c.parentId]||[]).push(c.id); });
+  const q={}; Object.keys(d.mappings||{}).forEach(n=>{ (q[d.mappings[n]]=q[d.mappings[n]]||[]).push(n); });
+  const rows=[], skipped=[];
+  Object.keys(d.budgets||{}).forEach(id=>{
+    const c=coa[id]||{id,name:id,type:''}; const m=d.budgets[id]||{};
+    const total=Object.values(m).reduce((s,v)=>s+(+v||0),0);
+    if(total===0){ return; }
+    if(c.hidden){ skipped.push({name:c.name,total,why:'hidden line in the Management Report (duplicate)'}); return; }
+    if((kids[id]||[]).length&&!(q[id]||[]).length){ skipped.push({name:c.name,total,why:'group heading; its lines are imported separately'}); return; }
+    const cand={};
+    (q[id]||[]).forEach(n=>{ const t=saved[n]!==undefined&&saved[n]!==''?saved[n]:(leaf[n]||qbojResolve(n)); if(t&&names.has(t)) cand[t]=(cand[t]||0)+1; });
+    let target='', how='';
+    const ck=Object.keys(cand);
+    if(ck.length){ ck.sort((a,b)=>cand[b]-cand[a]); target=ck[0]; how=ck.length>1?'mapped QuickBooks accounts point to '+ck.length+' accounts':'via QuickBooks mapping'; }
+    else if(byLow[low(c.name)]){ target=byLow[low(c.name)]; how='same name'; }
+    rows.push({id,name:c.name,type:c.type,total,months:m,target,how,viaQbo:!!ck.length});
+  });
+  // lines that land on the same account: a name-only line is dropped when a QuickBooks-mapped line already feeds it
+  const feeds={}; rows.forEach(r=>{ if(r.target&&r.viaQbo) feeds[r.target]=true; });
+  rows.forEach(r=>{ if(r.target&&!r.viaQbo&&feeds[r.target]){ r.dup=r.target; r.target=''; r.how='another line already feeds '+r.dup+' — skipped'; } });
+  const cnt={}; rows.forEach(r=>{ if(r.target) cnt[r.target]=(cnt[r.target]||0)+1; });
+  rows.forEach(r=>{ if(r.target&&cnt[r.target]>1) r.how+=' · amounts added together with '+(cnt[r.target]-1)+' other line(s)'; });
+  return {rows,skipped};
+}
+function budLoadFile(e){
+  const f=e.target.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=ev=>{
+    try{
+      const d=JSON.parse(String(ev.target.result));
+      if(!d||!d.budgets||!d.reportingCOA) throw new Error('This does not look like a Management Report file.');
+      bud.src=d; bud.fileName=f.name; bud.plan=budPlan(d); budRenderImport();
+    }catch(err){ bud.plan=null; bud.src=null; document.getElementById('bud-import').innerHTML='<div style="color:#b91c1c;font-size:13px;margin-bottom:12px">Could not read the file: '+budEsc(err.message)+'</div>'; }
+  };
+  rd.readAsText(f); e.target.value='';
+}
+function budRenderImport(){
+  const el=document.getElementById('bud-import'); if(!bud.plan){ el.innerHTML=''; return; }
+  const {rows,skipped}=bud.plan, d=bud.src, accts=budAcctList();
+  const opts=t=>'<option value="">— skip —</option>'+accts.map(a=>'<option value="'+budEsc(a.name)+'"'+(a.name===t?' selected':'')+'>'+budEsc(a.name)+'</option>').join('');
+  const un=rows.filter(r=>!r.target).length;
+  const nNotes=(d.notes||[]).length, nDeb=Object.keys(d.debtorNotes||{}).length, nCred=Object.keys(d.creditorNotes||{}).length;
+  let h='<div style="border:1px solid var(--rule);border-radius:8px;padding:14px;margin-bottom:16px;background:var(--surface)">'
+   +'<div style="font-weight:700;margin-bottom:4px">Import from '+budEsc(bud.fileName)+'</div>'
+   +'<div style="font-size:12px;color:var(--ink-light);margin-bottom:10px">'+rows.length+' budget lines with amounts. '+(un?('<strong style="color:#b45309">'+un+' not matched to a TutinBooks account yet — choose one or skip.</strong>'):'All matched.')+' Choose the TutinBooks account for each line, then click Import.</div>'
+   +'<table style="width:100%;border-collapse:collapse;font-size:12px"><thead><tr><th style="text-align:left;padding:4px 6px">Management Report line</th><th style="text-align:right;padding:4px 6px">Year total</th><th style="text-align:left;padding:4px 6px">TutinBooks account</th><th style="text-align:left;padding:4px 6px">Matched</th></tr></thead><tbody>'
+   +rows.map((r,i)=>'<tr style="border-top:1px solid var(--rule)"><td style="padding:4px 6px">'+budEsc(r.name)+'</td><td style="padding:4px 6px;text-align:right">'+fmt(Math.round(r.total))+'</td><td style="padding:4px 6px"><select data-i="'+i+'" onchange="bud.plan.rows[+this.dataset.i].target=this.value;budRenderImport()" style="max-width:300px;font-size:12px'+(r.target?'':';border-color:#b45309')+'">'+opts(r.target)+'</select></td><td style="padding:4px 6px;color:var(--ink-light)">'+budEsc(r.target?r.how:(r.how||'no match'))+'</td></tr>').join('')
+   +'</tbody></table>';
+  if(skipped.length) h+='<div style="font-size:12px;color:var(--ink-light);margin-top:10px">Not imported: '+skipped.map(s=>budEsc(s.name)+' ('+fmt(Math.round(s.total))+' — '+s.why+')').join('; ')+'.</div>';
+  h+='<div style="margin-top:12px;font-size:13px"><label style="display:block;margin-bottom:4px"><input type="checkbox" id="bud-inc-extra" checked> Also bring across the report notes ('+nNotes+'), debtor notes ('+nDeb+'), creditor notes ('+nCred+'), KPI benchmarks and the narrative</label>'
+   +'<span style="color:var(--ink-light);font-size:12px">Existing budget amounts for the accounts imported here are replaced. Other accounts are left as they are.</span></div>'
+   +'<div style="margin-top:12px"><button class="btn btn-primary" onclick="budImport()">Import</button> <button class="btn btn-ghost" onclick="bud.plan=null;budRenderImport()">Cancel</button></div></div>';
+  el.innerHTML=h;
+}
+function budImport(){
+  if(!bud.plan) return;
+  const add={};
+  bud.plan.rows.forEach(r=>{ if(!r.target) return; const o=add[r.target]||(add[r.target]={}); Object.keys(r.months).forEach(m=>{ const v=+r.months[m]||0; if(v) o[m]=Math.round(((o[m]||0)+v)*100)/100; }); });
+  const n=Object.keys(add).length;
+  if(!n){ alert('Nothing to import: no line is matched to an account.'); return; }
+  if(!state.budgets) state.budgets={};
+  Object.keys(add).forEach(a=>{ state.budgets[a]=add[a]; });
+  let extra='';
+  if(document.getElementById('bud-inc-extra').checked){
+    const d=bud.src;
+    state.mgmt=Object.assign({},state.mgmt||{},{
+      notes:d.notes||[], noteRefs:d.reportNoteRefs||{}, debtorNotes:d.debtorNotes||{}, creditorNotes:d.creditorNotes||{},
+      kpiBenchmarks:d.kpiBenchmarks||{}, kpiComments:d.kpiComments||{}, narrative:(d.kpiManual&&d.kpiManual.narrative)||'',
+      importedFrom:bud.fileName, importedAt:new Date().toISOString(), sourceReportMonth:(d.settings&&d.settings.reportMonth)||''
+    });
+    extra=' Notes, KPI benchmarks and the narrative were brought across.';
+  }
+  bud.plan=null; budRenderImport(); renderBudgets();
+  alert('Imported budgets for '+n+' TutinBooks accounts.'+extra+' Remember to save the book.');
 }
 
 function renderQBOImport(){
