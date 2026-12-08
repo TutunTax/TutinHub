@@ -382,7 +382,22 @@
   }
   .tax-inv-print{position:fixed;top:0;left:0;width:100%;padding:30px 40px;font-family:'Inter',sans-serif;font-size:13px;background:#fff;z-index:9999;}
   html.print-invoice .tax-inv-print{display:block !important;}
+
+/* ── inside the Hub: the Hub's left menu is the only menu ── */
+html.in-hub .sidebar{display:none !important}
+html.in-hub .main-wrap{margin-left:0 !important}
+html.in-hub .top-bar{left:0 !important}
+html.in-hub .hub-tools{display:flex;align-items:center;gap:8px;margin-left:auto}
+html.in-hub .hub-tools .sidebar-io{display:flex !important;flex-direction:row !important;align-items:center;gap:6px;padding:0;margin:0;border:0}
+html.in-hub .hub-tools .sidebar-io-row{display:flex;gap:6px}
+html.in-hub .hub-tools .btn{height:28px;width:auto;font-size:12px;padding:0 10px;white-space:nowrap}
+html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block !important}
+.hub-more{position:relative}
+.hub-more .hub-menu{display:none;position:absolute;right:0;top:32px;background:#fff;border:1px solid var(--rule);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.15);padding:6px;z-index:200;min-width:210px;flex-direction:column;gap:4px}
+.hub-more.open .hub-menu{display:flex}
+.hub-more .hub-menu .btn{width:100%;justify-content:flex-start}
 </style>
+<script>try{if(window.parent!==window)document.documentElement.classList.add('in-hub')}catch(e){}</script>
 </head>
 <body>
 <div class="draft-watermark" id="draft-watermark">DRAFT</div>
@@ -396,13 +411,13 @@
   </div>
 
   <div class="sidebar-file">
-    <span class="file-name" id="file-label">No file loaded</span>
+    <span class="file-name" id="file-label">No book open</span>
     <div class="sidebar-io">
       <div class="sidebar-io-row">
-        <button class="btn btn-ghost" onclick="openFileJSON()" title="Open JSON">📂 Open</button>
-        <button class="btn btn-secondary" onclick="saveFileJSON()" title="Save">💾 Save</button>
+        <button class="btn btn-ghost" onclick="openFileJSON()" title="Back to this client's list of books">📚 Books</button>
+        
       </div>
-      <button class="btn btn-ghost" onclick="saveAsFileJSON()">Save As…</button>
+      <button class="btn btn-ghost" onclick="saveAsFileJSON()">Save a copy…</button>
       <span id="save-state" style="font-size:10px;color:var(--ink-light);font-family:var(--mono);display:block;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></span>
     </div>
   </div>
@@ -485,6 +500,9 @@
     <button onclick="showView('tbimport',this)">
       <span class="nav-icon">📥</span>TB Import
     </button>
+    <button onclick="showView('qboimport',this)">
+      <span class="nav-icon">🔄</span>Import QBO Transactions
+    </button>
 
     <div class="nav-group-label">CASHBOOK</div>
     <button onclick="showView('cashbook',this)">
@@ -509,7 +527,7 @@
 
 <div class="main-wrap">
 <div class="top-bar no-print">
-  <span class="top-bar-filename no-file" id="top-bar-filename">No file loaded</span>
+  <span class="top-bar-filename no-file" id="top-bar-filename">No book open</span>
   <span style="font-size:11px;color:var(--ink-light);font-family:var(--mono);margin-left:10px;white-space:nowrap">v13.0.10.0</span>
 </div>
 <main>
@@ -560,7 +578,7 @@
         </div>
       </div>
       <table>
-        <thead><tr><th>Account Name</th><th>Category</th><th>Cash Flow Tag</th><th class="no-print" style="width:60px"></th></tr></thead>
+        <thead><tr><th>Account Name</th><th>Category</th><th>Cash Flow Tag</th><th id="coa-th-stream" style="display:none;width:190px">Default Income Stream</th><th class="no-print" style="width:60px"></th></tr></thead>
         <tbody id="coa-body"></tbody>
       </table>
     </div>
@@ -1298,6 +1316,28 @@
         </table>
       </div>
       <div id="gl-empty" style="padding:24px;text-align:center;color:var(--ink-light);font-size:13px;display:none">No transactions in this range.</div>
+    </div>
+  </div>
+
+  <!-- QBO Transactions import view -->
+  <div class="view" id="view-qboimport">
+    <div class="card" style="margin-bottom:0">
+      <div class="card-title">Import QBO Transactions</div>
+      <p style="font-size:13px;color:var(--ink-light);margin-bottom:6px">
+        Load the QuickBooks <strong>Journal</strong> report (Reports → Journal, Accrual basis, export to CSV). Each QuickBooks transaction is posted as a double-entry journal and identified by its QuickBooks ID,
+        so loading the report again for an overlapping period replaces those transactions instead of duplicating them. Manual journals and TB imports are never touched.
+      </p>
+      <p id="qboj-fy" style="font-size:12px;color:var(--ink-light);margin-bottom:14px;font-weight:600"></p>
+      <div style="margin-bottom:16px">
+        <button class="btn btn-ghost" onclick="document.getElementById('qboj-file').click()">📂 Load Journal CSV</button>
+        <input type="file" id="qboj-file" accept=".csv" style="display:none" onchange="loadQBOJFile(event)">
+      </div>
+      <div id="qboj-summary"></div>
+      <div id="qboj-map" style="margin-bottom:14px"></div>
+      <div id="qboj-actions" style="display:none">
+        <button class="btn btn-primary" id="qboj-post" onclick="postQBOJournal()">Post QuickBooks transactions</button>
+        <span id="qboj-status" style="font-size:12px;color:var(--ink-light);margin-left:10px"></span>
+      </div>
     </div>
   </div>
 
@@ -2372,6 +2412,9 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-data.js"></script>
+<script src="books-db.js"></script>
 <script>
 let state = {
   client: {name:"", reg:"", reportDate:"", reportDateManual:false, priorYearDate:"", periodStart:"", priorPeriodStart:"", multiClass:false, classes:[], defaultClassId:""},
@@ -2536,6 +2579,7 @@ function showView(id,btn){
   if(id==='afs') populateAFSForm();
   if(id==='settings') populateSettingsForm();
   if(id==='tbimport') renderTBImport();
+  if(id==='qboimport') renderQBOImport();
   if(id==='cashbook') renderCashbookView();
   if(id==='cashbook-lines') renderCashbookLines();
   if(id==='contacts'){ ensureClient(); openContactsAs(document.getElementById('ct-type-filter')?.value||''); }
@@ -2803,9 +2847,20 @@ function renderCOA(){
   const filtered = q ? allSorted.filter(a=>a.name.toLowerCase().includes(q)||a.cat.toLowerCase().includes(q)) : allSorted;
   const countEl = document.getElementById('coa-count');
   if(countEl) countEl.textContent = q ? `${filtered.length} of ${allSorted.length} accounts` : `${allSorted.length} accounts`;
+  ensureClient();
+  const streamsOn=!!(state.client.multiClass&&(state.client.classes||[]).length);
+  const thStream=document.getElementById('coa-th-stream'); if(thStream) thStream.style.display=streamsOn?'':'none';
+  const PL_STREAM_CATS=['Income','Cost of Sales','Other Income','Expense','Other Expense'];
   filtered.forEach((acc,i)=>{
     const idx=state.accounts.indexOf(acc);
     const tr=document.createElement('tr');
+    const streamCell=!streamsOn?'':(PL_STREAM_CATS.includes(acc.cat)
+      ?`<td><select class="inline-input" onchange="setAcctDefaultClass(${idx},this.value)"
+        style="width:100%;border:1px solid transparent;background:transparent;font-size:12px;"
+        onfocus="this.style.borderColor='var(--rule)';this.style.background='var(--white)'"
+        onblur="this.style.borderColor='transparent';this.style.background='transparent'">
+        <option value="">— none —</option>${state.client.classes.map(c=>`<option value="${c.id}" ${c.id===(acc.defaultClassId||'')?'selected':''}>${c.name}</option>`).join('')}</select></td>`
+      :'<td></td>');
     tr.innerHTML=`
       <td><input class="inline-input" value="${acc.name.replace(/"/g,'&quot;')}"
         onchange="renameCOA(${idx},this.value)"
@@ -2822,11 +2877,17 @@ function renderCOA(){
         onfocus="this.style.borderColor='var(--rule)';this.style.background='var(--white)'"
         onblur="this.style.borderColor='transparent';this.style.background='transparent'">
         ${cfTagOptions(acc.cfTag)}</select></td>
+      ${streamCell}
       <td class="no-print" style="text-align:right;width:36px">
         <button class="del-btn" onclick="delAccount(${idx})">×</button>
       </td>`;
     tbody.appendChild(tr);
   });
+}
+
+function setAcctDefaultClass(idx,classId){
+  const a=state.accounts[idx]; if(!a) return;
+  if(classId) a.defaultClassId=classId; else delete a.defaultClassId;
 }
 
 function renameCOA(idx,newName){
@@ -3222,7 +3283,7 @@ function getBalancesSplit(overrideDate){
     if(_selCY && txnFYNum > parseInt(_selCY,10)) return;
     // Skip journals that fall in no relevant window (but keep pre-PY for BS accumulation)
     if(!isCY && !isPY && !isPrePY) return;
-    if(cyDate && txn.date > cyDate && !txn.fy) return; // legacy date cutoff
+    if(cyDate && txn.date > cyDate) return; // report date cut-off (applies to all journals)
     txn.lines.forEach(l=>{
       if(!py[l.account]) return;
       const acct = state.accounts.find(a=>a.name===l.account);
@@ -3582,6 +3643,7 @@ function getBalancesSplitByClass(classId){
   const _selCY2 = getSelectedCY();
   const _selPY2 = getSelectedPY();
   const _endMonth2 = getFYEndMonth();
+  const _acctDefCls={}; state.accounts.forEach(a=>{ if(a.defaultClassId) _acctDefCls[a.name]=a.defaultClassId; });
   state.transactions.forEach(txn=>{
     // All journals treated identically — P&L exact FY, no import special cases.
     const txnFY2 = txn.fy || (_selCY2&&_endMonth2 ? fyFromDate(txn.date,_endMonth2) : null);
@@ -3590,10 +3652,10 @@ function getBalancesSplitByClass(classId){
     const isCY2 = _selCY2 ? txnFYNum2 === parseInt(_selCY2,10) : (!pyDate||txn.date>pyDate);
     const isPY2 = _selPY2 ? txnFYNum2 === parseInt(_selPY2,10) : (pyDate&&txn.date<=pyDate);
     if(!isCY2 && !isPY2) return;
-    if(cyDate && txn.date > cyDate && !txn.fy) return;
+    if(cyDate && txn.date > cyDate) return;
     txn.lines.forEach(l=>{
       if(!PL_CATS.has((state.accounts.find(a=>a.name===l.account)||{}).cat)) return;
-      if((l.classId||txn.classId||'') !== classId) return; // filter by class
+      if((l.classId||txn.classId||_acctDefCls[l.account]||'') !== classId) return; // filter by class (line, then transaction, then the account's default stream)
       if(isPY2){ py[l.account].dr+=l.debit||0; py[l.account].cr+=l.credit||0; }
       else if(isCY2){ cy[l.account].dr+=l.debit||0; cy[l.account].cr+=l.credit||0; }
     });
@@ -3602,6 +3664,34 @@ function getBalancesSplitByClass(classId){
 }
 
 let _plActiveClass = null; // null = combined (all classes)
+
+// ── Stream P&L: share of costs that have no stream, split by each stream's gross profit ──
+// Report-level only: nothing is posted. Applies to Expense and Other Expense accounts with no stream
+// (Income Tax Expense is left out). A stream with a gross loss gets no share.
+function _plStreamGP(classId){
+  const {py,cy}=getBalancesSplitByClass(classId);
+  const g={cy:0,py:0};
+  state.accounts.forEach(a=>{
+    if(a.cat==='Income'){ g.cy+=cy[a.name].cr-cy[a.name].dr; g.py+=py[a.name].cr-py[a.name].dr; }
+    else if(a.cat==='Cost of Sales'){ g.cy-=cy[a.name].dr-cy[a.name].cr; g.py-=py[a.name].dr-py[a.name].cr; }
+  });
+  return g;
+}
+function _plAllocation(classId){
+  const classes=state.client.classes||[];
+  const w=v=>Math.max(v,0);
+  const gps=classes.map(c=>({id:c.id,gp:_plStreamGP(c.id)}));
+  const totCY=gps.reduce((t,x)=>t+w(x.gp.cy),0), totPY=gps.reduce((t,x)=>t+w(x.gp.py),0);
+  const mine=(gps.find(x=>x.id===classId)||{gp:{cy:0,py:0}}).gp;
+  const shareCY=totCY>0?w(mine.cy)/totCY:0, sharePY=totPY>0?w(mine.py)/totPY:0;
+  const {py,cy}=getBalancesSplitByClass('');
+  let expCY=0,expPY=0,oexCY=0,oexPY=0;
+  state.accounts.forEach(a=>{
+    if(a.cat==='Expense'){ expCY+=cy[a.name].dr-cy[a.name].cr; expPY+=py[a.name].dr-py[a.name].cr; }
+    else if(a.cat==='Other Expense' && a.name!=='Income Tax Expense'){ oexCY+=cy[a.name].dr-cy[a.name].cr; oexPY+=py[a.name].dr-py[a.name].cr; }
+  });
+  return {shareCY,sharePY,expCY:expCY*shareCY,expPY:expPY*sharePY,oexCY:oexCY*shareCY,oexPY:oexPY*sharePY};
+}
 
 function renderPLTabs(){
   ensureClient();
@@ -3786,6 +3876,12 @@ function renderPL(){
 
   // Expenses
   const exp = sectionRows('Expense', false);
+  const _alloc = (_plActiveClass && state.client.multiClass) ? _plAllocation(_plActiveClass) : null;
+  const _allocLabel = what => `Share of unallocated ${what} (${(_alloc.shareCY*100).toFixed(1)}% of gross profit)`;
+  if(_alloc && (Math.round(_alloc.expCY)!==0||Math.round(_alloc.expPY)!==0)){
+    exp.rows += `<tr class="fs-row"><td class="indent">${_allocLabel('expenses')}</td><td class="note-ref"></td>${numCell(_alloc.expCY)}${hasPY?numCell(_alloc.expPY):''}</tr>`;
+    exp.cyTotal += _alloc.expCY; exp.pyTotal += _alloc.expPY;
+  }
   html+=`<tr class="fs-group-header"><td colspan="${cols}">EXPENDITURE</td></tr>`;
   html+=exp.rows;
   if(exp.cyTotal!==0||exp.pyTotal!==0)
@@ -3806,8 +3902,8 @@ function renderPL(){
   });
 
   // Other expenses excluding Income Tax Expense (for the subtotal line)
-  const othExpExTaxCY = othExp.cyTotal - taxCY;
-  const othExpExTaxPY = othExp.pyTotal - taxPY;
+  let othExpExTaxCY = othExp.cyTotal - taxCY;
+  let othExpExTaxPY = othExp.pyTotal - taxPY;
 
   // Re-build Other Expenses rows excluding Income Tax Expense, collapsing PPE depreciation accounts
   // Source of truth for which accounts to collapse: expAcct fields on PPE note rows.
@@ -3846,6 +3942,10 @@ function renderPL(){
     othExpNonTaxRows += `<tr class="fs-row"><td class="indent">Depreciation</td>${deprRef}${numCell(depCY,false,depAcctsList,'Depreciation')}${hasPY?numCell(depPY):''}` + `</tr>`;
   }
 
+  if(_alloc && (Math.round(_alloc.oexCY)!==0||Math.round(_alloc.oexPY)!==0)){
+    othExpNonTaxRows += `<tr class="fs-row"><td class="indent">${_allocLabel('other expenses')}</td><td class="note-ref"></td>${numCell(_alloc.oexCY)}${hasPY?numCell(_alloc.oexPY):''}</tr>`;
+    othExpExTaxCY += _alloc.oexCY; othExpExTaxPY += _alloc.oexPY;
+  }
   if(othExpNonTaxRows){
     html+=`<tr class="fs-group-header"><td colspan="${cols}">OTHER EXPENSES</td></tr>`;
     html+=othExpNonTaxRows;
@@ -5849,7 +5949,6 @@ function renderShareholdersNote(note, i, container){
   // Auto-generated narrative
   const autoNarrative = _shlGenerateNarrative(rows);
   const override = note.narrativeOverride||'';
-
   html += `<div style="margin-top:12px">
     <div style="font-size:11px;color:var(--ink-light);margin-bottom:4px;font-weight:600" class="no-print">
       Auto-generated disclosure (edit override below to customise):
@@ -7687,108 +7786,14 @@ function openSettings(){
   populateSettingsForm();
 }
 
-// ── File IO ────────────────────────────────────────────────────────────────
-const _fsapiSupported = ('showSaveFilePicker' in window);
+// ── Book storage (database) ─────────────────────────────────────────────
+// Opening, saving and copying books is handled by the book list script at the end of this page.
 let _fileHandle = null;
-
-function _defaultFileName(){
-  const name = (state.client&&state.client.name) ? state.client.name.trim() : '';
-  const safe = name ? name.replace(/[^a-z0-9]+/gi,'_').replace(/^_+|_+$/g,'') : '';
-  return 'TutinBooks'+(safe?'_'+safe:'')+'.json';
-}
-
 function _setSaveState(msg){ document.getElementById('save-state').textContent = msg; }
-
-function _legacyDownload(json){
-  const a = document.createElement('a');
-  a.href = 'data:application/json,'+encodeURIComponent(json);
-  a.download = _defaultFileName();
-  a.click();
-  _setSaveState('Downloaded: '+_defaultFileName());
-}
-
-async function saveFileJSON(){
-  const json = JSON.stringify(state,null,2);
-  if(_fsapiSupported){
-    try{
-      if(_fileHandle){
-        const writable = await _fileHandle.createWritable();
-        await writable.write(json);
-        await writable.close();
-        _setSaveState('✓ Saved: '+_fileHandle.name);
-        return;
-      }
-      _fileHandle = await window.showSaveFilePicker({
-        suggestedName: _defaultFileName(),
-        types:[{description:'JSON File',accept:{'application/json':['.json']}}]
-      });
-      const writable = await _fileHandle.createWritable();
-      await writable.write(json);
-      await writable.close();
-      _setSaveState('✓ Saved: '+_fileHandle.name);
-    } catch(err){
-      if(err.name!=='AbortError') _legacyDownload(json);
-    }
-  } else {
-    _legacyDownload(json);
-  }
-}
-
-function _updateSaveIndicator(){
-  // Show in the header whether a silent save is available or a picker will appear
-  const el = document.getElementById('save-state');
-  if(!el) return;
-  if(_fileHandle) el.style.color='var(--green)';
-  else el.style.color='var(--ink-light)';
-}
-
-async function saveAsFileJSON(){
-  const json = JSON.stringify(state,null,2);
-  if(_fsapiSupported){
-    try{
-      _fileHandle = await window.showSaveFilePicker({
-        suggestedName: _defaultFileName(),
-        types:[{description:'JSON File',accept:{'application/json':['.json']}}]
-      });
-      const writable = await _fileHandle.createWritable();
-      await writable.write(json);
-      await writable.close();
-      _setSaveState('Saved: '+_fileHandle.name+' ✓');
-    } catch(err){
-      if(err.name!=='AbortError') _legacyDownload(json);
-    }
-  } else {
-    _legacyDownload(json);
-  }
-}
-
-async function openFileJSON(){
-  if(_fsapiSupported){
-    try{
-      const [handle] = await window.showOpenFilePicker({
-        types:[{description:'JSON File',accept:{'application/json':['.json']}}],
-        multiple:false
-      });
-      _fileHandle = handle;
-      const file = await handle.getFile();
-      const text = await file.text();
-      _loadStateFromJSON(text, handle.name);
-    } catch(err){
-      if(err.name!=='AbortError') alert('Could not open file: '+err.message);
-    }
-  } else {
-    document.getElementById('file-input').click();
-  }
-}
-
-function loadFile(){ document.getElementById('file-input').click(); }
-
-function onFileLoaded(e){
-  const file = e.target.files[0]; if(!file) return;
-  const reader = new FileReader();
-  reader.onload = ev => { _loadStateFromJSON(ev.target.result, file.name); _fileHandle=null; };
-  reader.readAsText(file);
-}
+async function saveFileJSON(){ if(window.__bookSaveNow) return window.__bookSaveNow(); }
+async function saveAsFileJSON(){ if(window.__bookCopy) return window.__bookCopy(); }
+async function openFileJSON(){ if(window.__bookList) return window.__bookList(); }
+function loadFile(){ return openFileJSON(); }
 
 function migrateDefaultAccounts(){
   // Silently add any account from the default COA that is missing by exact name.
@@ -7911,7 +7916,7 @@ function _loadStateFromJSON(text, filename){
         });
       }
     });
-    _setSaveState('Loaded: '+filename+(_fileHandle?' — Save will overwrite silently':' — Save will prompt for location'));
+    _setSaveState('Opened: '+filename);
     document.getElementById('file-label').textContent = filename;
     const _tbf = document.getElementById('top-bar-filename');
     if(_tbf){ _tbf.textContent = filename; _tbf.classList.remove('no-file'); }
@@ -7922,7 +7927,7 @@ function _loadStateFromJSON(text, filename){
     // Restore mapping tables if rows were persisted
     if(state.qboRowsCY.length>0) renderMappingTable('cy');
     if(state.qboRowsPY.length>0) renderMappingTable('py');
-  } catch(e){ alert('Could not read file.'); }
+  } catch(e){ console.error(e); alert('Could not open this book: '+e.message); throw e; }
 }
 // ── PDF file naming ────────────────────────────────────────────────────────
 // Browsers suggest document.title as the PDF file name, so set it just before printing.
@@ -8311,6 +8316,7 @@ function renderMappingTable(slot){
   }
 
   document.getElementById('tbi-mapping-'+slot).innerHTML = html;
+  enhanceAccountSelects(document.getElementById('tbi-mapping-'+slot));
   document.getElementById('tbi-action-'+slot).style.display='block';
   updateTBIEntryStatus(slot);
 }
@@ -8487,6 +8493,320 @@ function generateImportEntry(slot){
   alert('✓ Import entry posted for '+(fy||slot)+' ('+(useBase?'Base Year — raw balances':'Movement against '+(fy?fy-1:'prior year'))+') with '+lines.length+' line(s).\n\nRemember to Save JSON to persist this.');
 }
 
+
+// ── Account search picker ──────────────────────────────────────────────────
+// Turns a plain <select> into a search box that finds an account by ANY part of
+// its name (all words typed must appear). The original <select> stays in the page
+// (hidden) so existing handlers (onchange, .value) keep working.
+(function(){
+  let pop=null, cur=null;
+  function accountNames(){ return (state.accounts||[]).map(a=>a.name).sort((a,b)=>a.localeCompare(b)); }
+  function ensurePop(){
+    if(pop) return pop;
+    pop=document.createElement('div');
+    pop.style.cssText='position:fixed;z-index:99999;background:#fff;border:1px solid var(--rule);border-radius:6px;box-shadow:0 6px 20px rgba(0,0,0,.18);max-height:280px;overflow:auto;display:none;font-size:12px;min-width:260px';
+    document.body.appendChild(pop);
+    pop.addEventListener('mousedown',e=>{
+      e.preventDefault();
+      const it=e.target.closest('[data-i]');
+      if(it&&cur) choose(cur.items[parseInt(it.dataset.i,10)]);
+    });
+    window.addEventListener('scroll',e=>{ if(cur&&e.target!==pop&&!pop.contains(e.target)) closePop(true); },true);
+    window.addEventListener('resize',()=>closePop(true));
+    return pop;
+  }
+  function closePop(reset){
+    if(pop) pop.style.display='none';
+    if(cur&&reset) cur.input.value=cur.sel.value||'';
+    cur=null;
+  }
+  function build(){
+    const q=cur.input.value.trim().toLowerCase();
+    const tokens=q.split(/\s+/).filter(Boolean);
+    let items=[];
+    if(!cur.sel.dataset.noignore) items.push('');
+    const all=accountNames();
+    const hits=all.filter(n=>{ const l=n.toLowerCase(); return tokens.every(t=>l.indexOf(t)>=0); });
+    if(tokens.length){
+      const t0=tokens[0];
+      hits.sort((a,b)=>{
+        const sa=a.toLowerCase().indexOf(t0)===0?0:1, sb=b.toLowerCase().indexOf(t0)===0?0:1;
+        return sa-sb || a.localeCompare(b);
+      });
+    }
+    items=items.concat(hits.slice(0,100));
+    cur.items=items;
+    cur.idx=items.length>(cur.sel.dataset.noignore?0:1)&&tokens.length?(cur.sel.dataset.noignore?0:1):-1;
+    if(!tokens.length){
+      const v=cur.sel.value; const k=items.indexOf(v); cur.idx=k>=0?k:-1;
+    }
+    paint();
+  }
+  function paint(){
+    pop.innerHTML='';
+    cur.items.forEach((n,i)=>{
+      const d=document.createElement('div');
+      d.dataset.i=i;
+      d.textContent=n===''?'— Ignore —':n;
+      d.style.cssText='padding:6px 10px;cursor:pointer;border-bottom:1px solid #f1f1f1;'+(i===cur.idx?'background:var(--accent-dim,#e8f0fe);font-weight:600':'');
+      pop.appendChild(d);
+    });
+    if(cur.items.length===0||(cur.items.length===1&&cur.items[0]==='')&&cur.input.value.trim()){
+      const d=document.createElement('div'); d.textContent='No account matches'; d.style.cssText='padding:8px 10px;color:var(--ink-light)'; pop.appendChild(d);
+    }
+    const r=cur.input.getBoundingClientRect();
+    const spaceBelow=window.innerHeight-r.bottom;
+    pop.style.left=r.left+'px'; pop.style.width=Math.max(r.width,320)+'px';
+    if(spaceBelow<200&&r.top>spaceBelow){ pop.style.top='auto'; pop.style.bottom=(window.innerHeight-r.top)+'px'; }
+    else { pop.style.bottom='auto'; pop.style.top=r.bottom+'px'; }
+    pop.style.display='block';
+    const a=pop.children[cur.idx]; if(a&&a.scrollIntoView) a.scrollIntoView({block:'nearest'});
+  }
+  function choose(v){
+    if(!cur) return;
+    const sel=cur.sel, inp=cur.input;
+    if(v!==''&&![...sel.options].some(o=>o.value===v)){ const o=document.createElement('option'); o.value=v; o.textContent=v; sel.appendChild(o); }
+    sel.value=v;
+    inp.value=v;
+    pop.style.display='none'; cur=null;
+    sel.dispatchEvent(new Event('change',{bubbles:true}));
+    inp.blur();
+  }
+  window.enhanceAccountSelects=function(root){
+    ensurePop();
+    root.querySelectorAll('select[data-slot], select.acp-src').forEach(sel=>{
+      if(sel._acp) return;
+      sel._acp=true;
+      sel.style.display='none';
+      const inp=document.createElement('input');
+      inp.type='text'; inp.autocomplete='off'; inp.spellcheck=false;
+      inp.style.cssText='width:100%;height:30px;padding:0 8px;border:1px solid var(--rule);border-radius:4px;font-size:12px;font-family:inherit;box-sizing:border-box';
+      inp.placeholder=sel.dataset.noignore?'Search accounts…':'— Ignore —  (type to search)';
+      inp.value=sel.value||'';
+      sel.parentNode.insertBefore(inp,sel);
+      inp.addEventListener('focus',()=>{ cur={sel,input:inp,items:[],idx:-1}; ensurePop(); inp.select(); cur.input.value=''; build(); cur.input.value=sel.value||''; inp.select(); });
+      inp.addEventListener('input',()=>{ if(!cur||cur.input!==inp) cur={sel,input:inp,items:[],idx:-1}; build(); });
+      inp.addEventListener('keydown',e=>{
+        if(!cur||cur.input!==inp) return;
+        if(e.key==='ArrowDown'){ e.preventDefault(); cur.idx=Math.min(cur.items.length-1,cur.idx+1); paint(); }
+        else if(e.key==='ArrowUp'){ e.preventDefault(); cur.idx=Math.max(0,cur.idx-1); paint(); }
+        else if(e.key==='Enter'){ e.preventDefault(); if(cur.idx>=0) choose(cur.items[cur.idx]); }
+        else if(e.key==='Escape'){ e.preventDefault(); closePop(true); inp.blur(); }
+      });
+      inp.addEventListener('blur',()=>{ setTimeout(()=>{ if(cur&&cur.input===inp) closePop(true); },0); });
+    });
+  };
+})();
+
+// ── Import QBO Transactions (QuickBooks "Journal" report, CSV) ─────────────
+let qboj={parsed:null,fileName:'',map:{}};
+
+function qbojParseCSV(text){
+  if(text.charCodeAt(0)===0xFEFF) text=text.slice(1);
+  const rows=[]; let row=[],f='',q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i];
+    if(q){
+      if(c==='"'){ if(text[i+1]==='"'){ f+='"'; i++; } else q=false; }
+      else f+=c;
+    } else if(c==='"') q=true;
+    else if(c===','){ row.push(f); f=''; }
+    else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n') i++; row.push(f); rows.push(row); row=[]; f=''; }
+    else f+=c;
+  }
+  if(f!==''||row.length){ row.push(f); rows.push(row); }
+  return rows;
+}
+function qbojNum(s){ s=String(s||'').replace(/[R,\s]/g,''); return s===''?0:(parseFloat(s)||0); }
+function qbojISO(d){ const m=/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(d||'').trim()); return m?m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0'):''; }
+const QBOJ_MONTHS={january:1,february:2,march:3,april:4,may:5,june:6,july:7,august:8,september:9,october:10,november:11,december:12};
+function qbojPeriod(text){
+  const m=/(\d{1,2})\s+([A-Za-z]+)(?:,?\s*(\d{4}))?\s*-\s*(\d{1,2})\s+([A-Za-z]+),?\s*(\d{4})/.exec(String(text||''));
+  if(!m) return null;
+  const m1=QBOJ_MONTHS[m[2].toLowerCase()], m2=QBOJ_MONTHS[m[5].toLowerCase()];
+  if(!m1||!m2) return null;
+  const y2=parseInt(m[6],10), y1=m[3]?parseInt(m[3],10):(m1>m2?y2-1:y2);
+  const p=n=>String(n).padStart(2,'0');
+  return {from:y1+'-'+p(m1)+'-'+p(m[1]), to:y2+'-'+p(m2)+'-'+p(m[4])};
+}
+function qbojParse(text){
+  const rows=qbojParseCSV(text);
+  let hi=rows.findIndex(r=>r[1]==='Transaction date'&&r[2]==='Transaction type');
+  if(hi<0||!/journal/i.test((rows[1]||[])[0]||'')) throw new Error('This does not look like a QuickBooks Journal report. In QuickBooks open Reports → Journal, set the period and Accrual basis, then export to CSV.');
+  const col={}; rows[hi].forEach((h,i)=>{ col[h]=i; });
+  ['Number','Name','Description','Account Name','Debit','Credit'].forEach(k=>{ if(col[k]===undefined) throw new Error('Column "'+k+'" is missing from the Journal report.'); });
+  const period=qbojPeriod((rows[2]||[])[0]);
+  const txns=[]; let cur=null, zeroLines=0;
+  for(let i=hi+1;i<rows.length;i++){
+    const r=rows[i];
+    if(!r.some(c=>c!=='')) continue;
+    const c0=(r[0]||'').trim();
+    if(c0&&/^\d+$/.test(c0)&&!r[1]){ cur={id:c0,date:'',type:'',num:'',name:'',desc:'',lines:[]}; txns.push(cur); continue; }
+    if(c0){ cur=null; continue; }
+    if(!cur||!r[1]) continue;
+    const dr=qbojNum(r[col['Debit']]), cr=qbojNum(r[col['Credit']]);
+    const acct=(r[col['Account Name']]||'').trim();
+    if(!cur.date){ cur.date=qbojISO(r[1]); cur.type=r[2]||''; cur.num=r[col['Number']]||''; cur.name=r[col['Name']]||''; }
+    if(!cur.desc&&r[col['Description']]) cur.desc=r[col['Description']];
+    if(!acct||(dr===0&&cr===0)){ zeroLines++; continue; }
+    cur.lines.push({acct,dr,cr});
+  }
+  const good=txns.filter(t=>t.lines.length&&t.date);
+  const dates=good.map(t=>t.date).sort();
+  const P=period||(dates.length?{from:dates[0],to:dates[dates.length-1]}:null);
+  let dr=0,cr=0,nl=0; const accts={};
+  good.forEach(t=>t.lines.forEach(l=>{ dr+=l.dr; cr+=l.cr; nl++; const a=accts[l.acct]||(accts[l.acct]={dr:0,cr:0,n:0}); a.dr+=l.dr; a.cr+=l.cr; a.n++; }));
+  const unbalanced=good.filter(t=>Math.abs(t.lines.reduce((s,l)=>s+l.dr-l.cr,0))>0.005).map(t=>t.id);
+  return {period:P,periodFromFile:!!period,txns:good,zeroLines,totals:{dr,cr,lines:nl},accts,unbalanced};
+}
+
+function qbojSavedMap(){ const y=getSelectedCY(); return (((state.tbImports||{})[y])||{}).jMapping||{}; }
+function qbojResolve(name){
+  const saved=qbojSavedMap();
+  if(saved[name]!==undefined&&saved[name]!=='') return saved[name];
+  const names=new Set((state.accounts||[]).map(a=>a.name));
+  const leaf=name.split(':').pop();
+  const maps=[];
+  Object.keys(state.tbImports||{}).forEach(y=>{ const m=state.tbImports[y]&&state.tbImports[y].mapping; if(m) maps.push(m); });
+  maps.push(state.qboMappingCY||{},state.qboMappingPY||{});
+  for(const key of [name,leaf]) for(const m of maps) if(m[key]&&names.has(m[key])) return m[key];
+  const low=s=>s.toLowerCase();
+  const hit=(state.accounts||[]).find(a=>low(a.name)===low(name)||low(a.name)===low(leaf));
+  return hit?hit.name:'';
+}
+
+function renderQBOImport(){
+  const cy=getSelectedCY();
+  const el=document.getElementById('qboj-fy');
+  if(el) el.textContent=cy?('Posting into FY'+cy+' book'):'';
+  if(qboj.parsed) renderQBOJPreview();
+}
+function loadQBOJFile(e){
+  const file=e.target.files[0];
+  if(!file) return;
+  const rd=new FileReader();
+  rd.onload=ev=>{
+    try{
+      qboj.parsed=qbojParse(String(ev.target.result));
+      qboj.fileName=file.name;
+      qboj.map={};
+      Object.keys(qboj.parsed.accts).forEach(a=>{ qboj.map[a]=qbojResolve(a); });
+      renderQBOJPreview();
+    }catch(err){ qboj.parsed=null; document.getElementById('qboj-summary').innerHTML=''; document.getElementById('qboj-map').innerHTML=''; document.getElementById('qboj-actions').style.display='none'; alert(err.message); }
+  };
+  rd.readAsText(file);
+  e.target.value='';
+}
+function qbojPlan(){
+  const P=qboj.parsed; if(!P||!P.period) return {add:0,upd:0,rem:0};
+  const incoming=new Set(P.txns.map(t=>'qbj_'+t.id));
+  const existing=state.transactions.filter(t=>t.source==='qbo_journal'&&t.date>=P.period.from&&t.date<=P.period.to);
+  const exIds=new Set(existing.map(t=>t.id));
+  let add=0,upd=0; incoming.forEach(id=>{ if(exIds.has(id)) upd++; else add++; });
+  const rem=existing.filter(t=>!incoming.has(t.id)).length;
+  return {add,upd,rem};
+}
+function renderQBOJPreview(){
+  const P=qboj.parsed; if(!P) return;
+  const fy=getSelectedCY(), em=getFYEndMonth();
+  const outside=P.txns.filter(t=>fyFromDate(t.date,em)!==fy).length;
+  const names=Object.keys(P.accts);
+  const unm=names.filter(a=>!qboj.map[a]).length;
+  const plan=qbojPlan();
+  const fmt=n=>fmtAmt2(n);
+  let h='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:12px">';
+  const box=(l,v)=>'<div style="border:1px solid var(--rule);border-radius:6px;padding:8px 12px"><div style="font-size:11px;color:var(--ink-light);text-transform:uppercase;font-weight:600">'+l+'</div><div style="font-size:15px;font-weight:600;margin-top:2px">'+v+'</div></div>';
+  h+=box('File',qboj.fileName.replace(/[<>&]/g,''));
+  h+=box('Period',P.period?fmtDate(P.period.from)+' – '+fmtDate(P.period.to):'unknown');
+  h+=box('Transactions',P.txns.length.toLocaleString('en-ZA'));
+  h+=box('Lines posted',P.totals.lines.toLocaleString('en-ZA')+' <span style="font-size:11px;font-weight:400;color:var(--ink-light)">('+P.zeroLines.toLocaleString('en-ZA')+' zero lines skipped)</span>');
+  h+=box('Total debits',fmt(P.totals.dr));
+  h+=box('Total credits',fmt(P.totals.cr));
+  h+='</div>';
+  const w=[];
+  if(!P.period) w.push('The report period could not be read, so nothing can be replaced safely. Re-export the report.');
+  if(P.unbalanced.length) w.push(P.unbalanced.length+' transaction(s) do not balance: '+P.unbalanced.slice(0,8).join(', ')+(P.unbalanced.length>8?' …':''));
+  if(Math.abs(P.totals.dr-P.totals.cr)>0.005) w.push('Total debits and credits differ by '+fmt(Math.abs(P.totals.dr-P.totals.cr)));
+  if(outside) w.push(outside.toLocaleString('en-ZA')+' transaction(s) are dated outside FY'+fy+'. They will post to the financial year of their own date.');
+  if(w.length) h+='<div style="font-size:12px;color:var(--amber);font-weight:600;margin-bottom:10px;padding:8px 12px;background:var(--amber-dim);border-radius:var(--radius)">⚠ '+w.map(s=>s.replace(/[<>&]/g,'')).join('<br>⚠ ')+'</div>';
+  h+='<div id="qboj-plan" style="font-size:13px;margin-bottom:6px"></div>';
+  document.getElementById('qboj-summary').innerHTML=h;
+
+  const order=names.slice().sort((a,b)=>{ const ua=qboj.map[a]?1:0, ub=qboj.map[b]?1:0; return ua-ub||a.localeCompare(b); });
+  const wrap=document.getElementById('qboj-map');
+  wrap.innerHTML='<div id="qboj-warn" style="font-size:12px;color:var(--amber);font-weight:600;margin-bottom:8px"></div>';
+  const tbl=document.createElement('table');
+  tbl.style.cssText='width:100%;border-collapse:collapse;font-size:13px';
+  tbl.innerHTML='<thead><tr><th style="text-align:left;padding:6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-light);border-bottom:2px solid var(--rule)">QuickBooks account</th><th style="text-align:right;padding:6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-light);border-bottom:2px solid var(--rule);width:110px">Debit</th><th style="text-align:right;padding:6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-light);border-bottom:2px solid var(--rule);width:110px">Credit</th><th style="padding:6px 8px;font-size:11px;font-weight:600;text-transform:uppercase;color:var(--ink-light);border-bottom:2px solid var(--rule);width:34%">→ TutinBooks account</th></tr></thead>';
+  const tb=document.createElement('tbody');
+  order.forEach(a=>{
+    const v=P.accts[a];
+    const tr=document.createElement('tr');
+    if(!qboj.map[a]) tr.style.background='var(--accent-dim)';
+    const td0=document.createElement('td'); td0.style.cssText='padding:5px 8px;border-bottom:1px solid var(--rule)'; td0.textContent=a;
+    const td1=document.createElement('td'); td1.style.cssText='padding:5px 8px;border-bottom:1px solid var(--rule);text-align:right;font-family:var(--mono);font-size:12px'; td1.textContent=v.dr?fmt(v.dr):'';
+    const td2=document.createElement('td'); td2.style.cssText=td1.style.cssText; td2.textContent=v.cr?fmt(v.cr):'';
+    const td3=document.createElement('td'); td3.style.cssText='padding:5px 8px;border-bottom:1px solid var(--rule)';
+    const sel=document.createElement('select'); sel.className='acp-src'; sel.dataset.noignore='1'; sel.dataset.qb=a;
+    const o0=document.createElement('option'); o0.value=''; o0.textContent=''; sel.appendChild(o0);
+    if(qboj.map[a]){ const o=document.createElement('option'); o.value=qboj.map[a]; o.textContent=qboj.map[a]; sel.appendChild(o); sel.value=qboj.map[a]; }
+    sel.addEventListener('change',()=>{ qboj.map[a]=sel.value; tr.style.background=sel.value?'':'var(--accent-dim)'; qbojStatus(); });
+    td3.appendChild(sel);
+    tr.append(td0,td1,td2,td3); tb.appendChild(tr);
+  });
+  tbl.appendChild(tb); wrap.appendChild(tbl);
+  enhanceAccountSelects(wrap);
+  document.getElementById('qboj-actions').style.display='block';
+  qbojStatus();
+}
+function qbojStatus(){
+  const P=qboj.parsed; if(!P) return;
+  const unm=Object.keys(P.accts).filter(a=>!qboj.map[a]).length;
+  const warn=document.getElementById('qboj-warn');
+  if(warn) warn.textContent=unm?('⚠ '+unm+' account'+(unm>1?'s':'')+' not yet mapped (highlighted). Every account must be mapped before posting.'):'';
+  const plan=qbojPlan();
+  const pe=document.getElementById('qboj-plan');
+  if(pe) pe.innerHTML='On posting: <strong>'+plan.add.toLocaleString('en-ZA')+'</strong> new, <strong>'+plan.upd.toLocaleString('en-ZA')+'</strong> replaced, <strong>'+plan.rem.toLocaleString('en-ZA')+'</strong> removed (no longer in QuickBooks). Manual journals and TB imports are never touched.';
+  const btn=document.getElementById('qboj-post');
+  if(btn){ const ok=!unm&&P.period&&!P.unbalanced.length&&Math.abs(P.totals.dr-P.totals.cr)<=0.005&&P.txns.length>0; btn.disabled=!ok; btn.style.opacity=ok?'1':'.5'; }
+}
+function postQBOJournal(){
+  const P=qboj.parsed; if(!P) return;
+  const unm=Object.keys(P.accts).filter(a=>!qboj.map[a]);
+  if(unm.length){ alert('Map every QuickBooks account first ('+unm.length+' not mapped).'); return; }
+  if(!P.period){ alert('The report period could not be read.'); return; }
+  const plan=qbojPlan();
+  if(!confirm('Post '+P.txns.length.toLocaleString('en-ZA')+' QuickBooks transactions ('+fmtDate(P.period.from)+' – '+fmtDate(P.period.to)+')?\n\n'+plan.add+' new, '+plan.upd+' replaced, '+plan.rem+' removed.\n\nManual journals and TB imports are not affected.')) return;
+  const em=getFYEndMonth();
+  const out=[];
+  P.txns.forEach(t=>{
+    const lines=t.lines.map(l=>{
+      const ln={account:qboj.map[l.acct],debit:l.dr,credit:l.cr};
+      if(t.name) ln.payee=t.name;
+      return ln;
+    });
+    const typeRef=(t.type+(t.num?' '+t.num:'')).trim();
+    out.push({
+      id:'qbj_'+t.id,
+      date:t.date,
+      desc:t.desc||typeRef||('QuickBooks '+t.id),
+      ref:typeRef,
+      source:'qbo_journal',
+      fy:fyFromDate(t.date,em)||undefined,
+      payee:t.name||'',
+      lines
+    });
+  });
+  state.transactions=state.transactions.filter(t=>!(t.source==='qbo_journal'&&t.date>=P.period.from&&t.date<=P.period.to)).concat(out);
+  // remember the mapping for this financial year (and for the next import)
+  if(!state.tbImports) state.tbImports={};
+  const cy=getSelectedCY();
+  if(cy){ if(!state.tbImports[cy]) state.tbImports[cy]={}; state.tbImports[cy].jMapping=Object.assign({},state.tbImports[cy].jMapping||{},qboj.map); }
+  const s=document.getElementById('qboj-status');
+  if(s) s.textContent='✓ Posted '+out.length.toLocaleString('en-ZA')+' transactions at '+new Date().toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'})+'. Check the Trial Balance against QuickBooks.';
+  qbojStatus();
+  alert('✓ '+out.length.toLocaleString('en-ZA')+' QuickBooks transactions posted.\n\nCompare the Trial Balance with QuickBooks.');
+}
 
 // ── Cashbook ────────────────────────────────────────────────────────────────
 
@@ -8874,6 +9194,7 @@ function deleteClass(id){
   if(!confirm('Delete this class? It will be removed from the list but existing tagged transactions will retain the class ID.')) return;
   state.client.classes = (state.client.classes||[]).filter(c=>c.id!==id);
   if(state.client.defaultClassId===id) state.client.defaultClassId='';
+  (state.accounts||[]).forEach(a=>{ if(a.defaultClassId===id) delete a.defaultClassId; });
   renderClassPanel();
 }
 function saveDefaultClass(){
@@ -12267,6 +12588,202 @@ const _todayIso = new Date().toISOString().split('T')[0];
 _todayEl.value = _todayIso.replace(/-/g,'/');
 _todayEl.dataset.isoDate = _todayIso;
 </script>
+<style>
+#bk-picker{position:fixed;inset:0;z-index:100000;background:#f4f6f8;overflow:auto;display:none;font-family:'Inter','Segoe UI',sans-serif;color:#111827}
+#bk-picker .bk-wrap{max-width:1050px;margin:0 auto;padding:26px 22px}
+#bk-picker h1{font-size:22px;margin:0}#bk-picker .bk-sub{color:#6b7280;margin:2px 0 18px;font-size:13px}
+#bk-picker .bk-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+#bk-picker table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden}
+#bk-picker th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#6b7280;padding:9px 12px;border-bottom:1px solid #e5e7eb;background:#fafafa}
+#bk-picker td{padding:10px 12px;border-bottom:1px solid #f1f5f9;vertical-align:middle;font-size:13.5px}
+#bk-picker tr:last-child td{border-bottom:0}
+#bk-picker .bk-name{font-weight:600}#bk-picker .bk-kid{color:#9ca3af;margin-right:4px}
+#bk-picker .bk-mut{color:#6b7280;font-size:12px}
+#bk-picker .bk-lock{color:#92400e;background:#fef3c7;border-radius:10px;padding:2px 8px;font-size:12px;white-space:nowrap}
+#bk-picker .bk-open{color:#166534;background:#dcfce7;border-radius:10px;padding:2px 8px;font-size:12px}
+#bk-picker button{font:inherit;font-size:13px;cursor:pointer;border-radius:6px;border:1px solid #d1d5db;background:#fff;padding:5px 11px;margin-right:4px}
+#bk-picker button.bk-p{background:#840811;color:#fff;border-color:#840811;font-weight:600}
+#bk-picker .bk-empty{background:#fff;border:1px dashed #d1d5db;border-radius:10px;padding:34px;text-align:center;color:#6b7280}
+</style>
+<div id="bk-picker"><div class="bk-wrap">
+  <div class="bk-top"><div><h1 id="bk-title">TutinBooks</h1><div class="bk-sub" id="bk-sub">Books for the client selected at the top of the Hub</div></div><div id="bk-actions"></div></div>
+  <div id="bk-body"></div>
+</div></div>
+<script>
+// ── Book list, opening, autosave ────────────────────────────────────────
+(function(){
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const DEFAULT_STATE=JSON.parse(JSON.stringify(state));
+let ctx=null,lastSig=null,saving=false,clients=[],isAdmin=false,books=[],lockWarned='';
+
+const curClient=()=>{try{return localStorage.getItem('tutin-client')}catch(e){return null}};
+const fmt=d=>{try{return new Date(d).toLocaleString('en-ZA',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
+
+/* ---------- start ---------- */
+window.onTutinReady=async function(){
+  clients=await tutinLoadClients();
+  try{const p=await sb.from('profiles').select('role').eq('email',_account.username).maybeSingle();isAdmin=!!(p.data&&p.data.role==='admin')}catch(e){}
+  try{ // practice-wide settings (firm details, wording) come from the database
+    const r=await sb.from('app_settings').select('data').eq('app','tutinbooks').maybeSingle();
+    if(r.data&&r.data.data){const loc=loadSettings();localStorage.setItem(SETTINGS_KEY,JSON.stringify(Object.assign({},loc,r.data.data,{fyEndMonth:loc.fyEndMonth,customPPE:loc.customPPE})))}
+  }catch(e){console.warn('settings',e)}
+  showList();
+};
+initAuth();
+
+/* ---------- list of books ---------- */
+async function showList(){
+  await flush();
+  ctx=null;lastSig=null;
+  $('bk-picker').style.display='block';
+  const cid=curClient(),body=$('bk-body'),act=$('bk-actions');
+  act.innerHTML='';
+  if(!cid){$('bk-title').textContent='TutinBooks';$('bk-sub').textContent='';body.innerHTML='<div class="bk-empty">Select a client at the top of the Hub to see their books.</div>';return}
+  const c=clients.find(x=>x._spId===cid);
+  $('bk-title').textContent=c?c.companyName:'TutinBooks';$('bk-sub').textContent='Choose a book to open, or start a new one';
+  act.innerHTML='<button class="bk-p" id="bk-new">+ New book</button>';
+  $('bk-new').onclick=()=>newBook(cid,c&&c.companyName);
+  body.innerHTML='<div class="bk-mut">Loading…</div>';
+  try{books=await BooksDB.listBooks(cid)}catch(e){body.innerHTML='<div class="bk-empty">Could not load books: '+esc(e.message)+'</div>';return}
+  if(!books.length){body.innerHTML='<div class="bk-empty">No books yet for this client.'+(isAdmin?'<br>Use “+ New book”, or import JSON files from Import Books in the menu.':'')+'</div>';return}
+  const ids=new Set(books.map(b=>b.id)),kids={};
+  books.forEach(b=>{if(b.copied_from&&ids.has(b.copied_from))(kids[b.copied_from]=kids[b.copied_from]||[]).push(b)});
+  const rows=[];
+  const walk=(b,d)=>{rows.push([b,d]);(kids[b.id]||[]).forEach(k=>walk(k,d+1))};
+  books.filter(b=>!(b.copied_from&&ids.has(b.copied_from))).forEach(b=>walk(b,0));
+  body.innerHTML='<table><thead><tr><th>Book</th><th>Financial years</th><th>Status</th><th>Last edited</th><th></th></tr></thead><tbody>'+
+   rows.map(([b,d])=>{
+    const cl=(b.settings&&b.settings.client)||{};
+    const fy=cl.selectedCY?('FY'+(cl.selectedPY||(cl.selectedCY-1))+' – FY'+cl.selectedCY):'';
+    const parent=b.copied_from?books.find(x=>x.id===b.copied_from):null;
+    return '<tr><td style="padding-left:'+(12+d*22)+'px"><span class="bk-name">'+(d?'<span class="bk-kid">↳</span>':'')+esc(b.name)+'</span>'+(parent?'<div class="bk-mut">copied from '+esc(parent.name)+'</div>':'')+'</td>'+
+      '<td>'+esc(fy)+'</td>'+
+      '<td>'+(b.locked_through_fy?'<span class="bk-lock">🔒 locked through FY'+b.locked_through_fy+'</span>':'<span class="bk-open">Open</span>')+'</td>'+
+      '<td class="bk-mut">'+esc(fmt(b.updated_at))+'</td>'+
+      '<td style="white-space:nowrap"><button class="bk-p" data-a="open" data-id="'+b.id+'">Open</button><button data-a="copy" data-id="'+b.id+'">Save a copy</button><button data-a="lock" data-id="'+b.id+'">'+(b.locked_through_fy?'Unlock':'Lock a year')+'</button><button data-a="rename" data-id="'+b.id+'">Rename</button>'+(isAdmin?'<button data-a="del" data-id="'+b.id+'">Delete</button>':'')+'</td></tr>';
+   }).join('')+'</tbody></table>';
+}
+$('bk-body').addEventListener('click',async e=>{
+  const t=e.target.closest('button[data-a]');if(!t)return;
+  const b=books.find(x=>x.id===t.dataset.id);if(!b)return;
+  try{
+    if(t.dataset.a==='open')return openBook(b.id);
+    if(t.dataset.a==='copy'){const n=prompt('Name for the copy:',b.name+' (copy)');if(!n)return;t.disabled=true;t.textContent='Copying…';await BooksDB.copyBook(b.id,n.trim());return showList()}
+    if(t.dataset.a==='lock'){
+      if(b.locked_through_fy){if(!confirm('Unlock '+b.name+'? Journals in the locked years can then be changed again.'))return;await BooksDB.setLock(b.id,null)}
+      else{const cl=(b.settings&&b.settings.client)||{};const def=cl.selectedPY||'';const v=prompt('Lock all years up to and including which financial year? (for example 2025)',def);if(!v)return;const n=parseInt(v,10);if(!n)return alert('Enter a year such as 2025.');await BooksDB.setLock(b.id,n)}
+      return showList();
+    }
+    if(t.dataset.a==='rename'){const n=prompt('Book name:',b.name);if(!n||n===b.name)return;await BooksDB.renameBook(b.id,n.trim());return showList()}
+    if(t.dataset.a==='del'){if(!confirm('Delete "'+b.name+'" and everything in it? This cannot be undone.'))return;await BooksDB.deleteBook(b.id);return showList()}
+  }catch(err){alert(err.message);showList()}
+});
+
+async function newBook(cid,cname){
+  const n=prompt('Name for the new book:',(cname||'')+' – FY'+new Date().getFullYear());if(!n)return;
+  const cr=await clientRow(cid);const dm=cr?MONTHS_.indexOf(String(cr.fy_end||'').trim().toLowerCase())+1:0;
+  const m=dm>0?dm:parseInt(prompt('Financial year-end month (1–12, for example 2 for February):','2'),10);
+  if(!(m>=1&&m<=12))return alert('Enter a month number between 1 and 12.');
+  try{
+    const st=JSON.parse(JSON.stringify(DEFAULT_STATE));st.client.name=cname||'';
+    const r=await BooksDB.importState(cid,n.trim(),st,m,_account.username);
+    await openBook(r.bookId);
+  }catch(e){alert('Could not create the book: '+e.message)}
+}
+
+
+/* ---------- client details come from the Clients table (master) ---------- */
+const MONTHS_=['january','february','march','april','may','june','july','august','september','october','november','december'];
+async function clientRow(cid){
+  try{const r=await sb.from('clients').select('name,reg_no,vat_no,business_address,business_tel,entity_type,fy_end').eq('id',cid).maybeSingle();return r.data||null}catch(e){return null}
+}
+function entityFor(t){t=String(t||'').toLowerCase();if(t==='soleprop'||t==='individual')return'sole';if(t==='partnership')return'partnership';return t?'company':''}
+async function applyClientMaster(){
+  if(!ctx)return;
+  const c=await clientRow(ctx.book.client_id);if(!c)return;
+  ensureClient();const cl=state.client;
+  const put=(k,v)=>{v=(v==null?'':String(v)).trim();if(v)cl[k]=v};
+  put('name',c.name);put('reg',c.reg_no);put('vatNo',c.vat_no);put('address',c.business_address);put('phone',c.business_tel);
+  const e=entityFor(c.entity_type);if(e)cl.entityType=e;
+  const m=MONTHS_.indexOf(String(c.fy_end||'').trim().toLowerCase())+1;
+  if(m>0&&m!==ctx.book.fy_end_month){
+    try{await BooksDB.setFyEndMonth(ctx.book.id,m);ctx.book.fy_end_month=m;const s=loadSettings();s.fyEndMonth=String(m);localStorage.setItem(SETTINGS_KEY,JSON.stringify(s))}catch(err){console.warn('fy end',err)}
+  }
+  // these fields are maintained in Clients, so they cannot be typed over here
+  ['client-name','client-reg','client-vatno','client-address','client-phone'].forEach(id=>{const el=document.getElementById(id);if(el){el.readOnly=true;el.style.background='#f3f4f6';el.title='Maintained in Clients'}});
+  const en=document.getElementById('client-entity');if(en){en.disabled=true;en.title='Maintained in Clients'}
+  const v=document.getElementById('view-client-settings');
+  if(v&&!document.getElementById('cl-master-note')){const n=document.createElement('div');n.id='cl-master-note';n.style.cssText='margin:0 0 10px;padding:8px 12px;background:#eef2ff;border-radius:8px;font-size:13px;color:#374151';n.textContent='Name, registration no., entity type, VAT no., address and phone come from the Clients list. Change them there.';v.insertBefore(n,v.firstChild)}
+  try{renderClientDetails()}catch(err){}
+}
+
+/* ---------- open ---------- */
+async function openBook(id){
+  $('bk-body').innerHTML='<div class="bk-mut">Opening…</div>';
+  try{ctx=await BooksDB.load(id)}catch(e){alert('Could not open: '+e.message);return showList()}
+  const s=loadSettings();s.fyEndMonth=String(ctx.book.fy_end_month||2);localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));
+  lastSig=null;lockWarned='';
+  try{_loadStateFromJSON(JSON.stringify(ctx.state),ctx.book.name)}catch(e){ctx=null;return showList()}
+  await applyClientMaster();
+  const lk=ctx.book.locked_through_fy;
+  const label=ctx.book.name+(lk?'  🔒 locked through FY'+lk:'');
+  $('file-label').textContent=label;const tb=$('top-bar-filename');if(tb){tb.textContent=label;tb.classList.remove('no-file')}
+  $('bk-picker').style.display='none';
+  _setSaveState('Opened');
+}
+
+/* ---------- saving ---------- */
+async function flush(){
+  if(!ctx)return;
+  while(saving)await sleep(100);
+  const sig=JSON.stringify(state);
+  if(sig===lastSig)return;
+  saving=true;_setSaveState('Saving…');
+  try{
+    const st=await BooksDB.save(ctx,state,_account&&_account.username);
+    lastSig=sig;
+    _setSaveState('✓ Saved '+new Date().toLocaleTimeString('en-ZA',{hour:'2-digit',minute:'2-digit'}));
+    return st;
+  }catch(e){
+    _setSaveState('⚠ Not saved: '+e.message);
+    if(/locked/i.test(e.message)&&lockWarned!==e.message){lockWarned=e.message;alert(e.message+'\n\nThis year is locked. Unlock it from the list of books if you need to change it.')}
+  }finally{saving=false}
+}
+window.__bookSaveNow=async function(){lastSig=null;await flush()};
+window.__tutinFlush=flush;
+window.__bookList=showList;
+window.__bookCopy=async function(){
+  if(!ctx)return;await flush();
+  const n=prompt('Name for the copy:',ctx.book.name+' (copy)');if(!n)return;
+  try{await BooksDB.copyBook(ctx.book.id,n.trim());alert('Copy saved as "'+n.trim()+'". You will find it in the list of books.')}catch(e){alert(e.message)}
+};
+setInterval(flush,2500);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+window.addEventListener('pagehide',()=>{flush()});
+window.addEventListener('beforeunload',e=>{if(ctx&&JSON.stringify(state)!==lastSig){e.preventDefault();e.returnValue=''}});
+
+/* ---------- settings written back to the database ---------- */
+const _origSaveSettings=window.saveSettings;
+window.saveSettings=function(){
+  _origSaveSettings.apply(this,arguments);
+  (async()=>{
+    try{
+      const s=loadSettings();
+      if(ctx&&s.fyEndMonth&&parseInt(s.fyEndMonth,10)!==ctx.book.fy_end_month){await BooksDB.setFyEndMonth(ctx.book.id,parseInt(s.fyEndMonth,10));ctx.book.fy_end_month=parseInt(s.fyEndMonth,10)}
+      const shared=Object.assign({},s);delete shared.fyEndMonth;delete shared.customPPE;
+      const r=await sb.from('app_settings').upsert({app:'tutinbooks',data:shared,updated_at:new Date().toISOString()},{onConflict:'app'});
+      if(r.error)console.warn('Practice settings not saved to the database (admin only):',r.error.message);
+    }catch(e){console.warn(e)}
+  })();
+};
+
+/* ---------- client changed in the Hub ---------- */
+window.addEventListener('storage',e=>{if(e.key==='tutin-client')showList()});
+})();
+
+</script>
 <!-- ══ CONTACT STATEMENT PRINT AREA ══════════════════════════════════════ -->
 <div class="stmt-print" id="stmt-print-area">
   <div class="stmt-body" id="stmt-body-content"></div>
@@ -12277,5 +12794,24 @@ _todayEl.dataset.isoDate = _todayIso;
   <div class="stmt-body" id="unposted-body-content"></div>
 </div>
 
+<script>
+(function(){
+ if(!document.documentElement.classList.contains('in-hub'))return;
+ function mv(){
+  const bar=document.querySelector('.top-bar'),io=document.querySelector('.sidebar-io'),bot=document.querySelector('.sidebar-bottom');
+  if(!bar||!io||!bot)return;
+  const tools=document.createElement('div');tools.className='hub-tools';
+  tools.appendChild(io);
+  const more=document.createElement('div');more.className='hub-more';
+  more.innerHTML='<button type="button" class="btn btn-ghost">⋯ More</button><div class="hub-menu"></div>';
+  const menu=more.querySelector('.hub-menu');
+  [...bot.querySelectorAll('button')].forEach(b=>menu.appendChild(b));
+  tools.appendChild(more);bar.appendChild(tools);
+  more.firstChild.onclick=e=>{e.stopPropagation();more.classList.toggle('open')};
+  document.addEventListener('click',()=>more.classList.remove('open'));
+ }
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mv);else mv();
+})();
+</script>
 </body>
 </html>
