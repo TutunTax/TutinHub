@@ -24,7 +24,7 @@ small{color:#6b7280}
 <div id="body"></div>
 <script>
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let rows=[],clients=[],linked=new Set(),reqs=[];
+let rows=[],clients=[],linked=new Set(),reqs=[],editing=null;
 function msg(t,cls){const m=document.getElementById('m');if(m){m.textContent=t||'';m.className=cls||''}}
 function norm(v){
   let d=String(v||'').replace(/\D/g,'');
@@ -65,11 +65,32 @@ async function decide(num,action){
   msg(action==='approve'?'Approved. '+(r.data.messaged?'The sender was messaged. ':'The sender could not be messaged. ')+(r.data.filed?r.data.filed+' held file(s) filed.':''):'Rejected.','ok');
   load();
 }
+function clientOptions(sel){
+  return '<option value="">No client (staff)</option>'+clients.map(c=>'<option value="'+c.id+'"'+(c.id===sel?' selected':'')+'>'+esc(c.name)+'</option>').join('');
+}
 function draw(){
-  document.getElementById('list').innerHTML=rows.length?rows.map(x=>
-    '<tr class="'+(x.active?'':'off')+'"><td>'+esc(x.name)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.clients?x.clients.name:'')+'</td><td>'+(x.active?'On':'Off')+
-    '</td><td style="text-align:right"><button class="g" data-t="'+esc(x.number)+'">'+(x.active?'Switch off':'Switch on')+'</button> '+
-    '<button class="g" data-d="'+esc(x.number)+'">Remove</button></td></tr>').join(''):'<tr><td colspan="5">No numbers yet.</td></tr>';
+  document.getElementById('list').innerHTML=rows.length?rows.map(x=>{
+    if(editing===x.number)return '<tr><td><input id="en" value="'+esc(x.name)+'" style="width:130px"></td>'+
+      '<td><input id="enr" value="'+esc(x.number)+'" style="width:130px"></td>'+
+      '<td><select id="ec" style="max-width:220px">'+clientOptions(x.client_id)+'</select><div id="efbox"></div></td>'+
+      '<td>'+(x.active?'On':'Off')+'</td>'+
+      '<td style="text-align:right"><button data-sv="'+esc(x.number)+'">Save</button> <button class="g" data-cn="1">Cancel</button></td></tr>';
+    return '<tr class="'+(x.active?'':'off')+'"><td>'+esc(x.name)+'</td><td>'+esc(x.number)+'</td><td>'+esc(x.clients?x.clients.name:'')+'</td><td>'+(x.active?'On':'Off')+
+    '</td><td style="text-align:right"><button class="g" data-e="'+esc(x.number)+'">Edit</button> <button class="g" data-t="'+esc(x.number)+'">'+(x.active?'Switch off':'Switch on')+'</button> '+
+    '<button class="g" data-d="'+esc(x.number)+'">Remove</button></td></tr>';
+  }).join(''):'<tr><td colspan="5">No numbers yet.</td></tr>';
+  if(editing)refreshEditFolder();
+}
+async function folderPick(cid,box,id){
+  if(!cid||linked.has(cid)){box.innerHTML='';return}
+  const r=await Tutin.sb.rpc('unlinked_folders');
+  if(r.error){box.innerHTML='<small class="bad">'+esc(r.error.message)+'</small>';return}
+  box.innerHTML='<small>No SharePoint folder linked yet. Choose its folder:</small><br><select id="'+id+'"><option value="">Choose the folder</option>'+
+    r.data.map(n=>'<option>'+esc(n)+'</option>').join('')+'</select>';
+}
+function refreshEditFolder(){
+  const c=document.getElementById('ec'),b=document.getElementById('efbox');
+  if(c&&b)folderPick(c.value,b,'efo');
 }
 async function refreshFolderPick(){
   const cid=document.getElementById('cl').value,box=document.getElementById('fbox');
@@ -95,10 +116,30 @@ async function add(){
   document.getElementById('nm').value='';document.getElementById('nr').value='';document.getElementById('cl').value='';document.getElementById('fbox').innerHTML='';
   msg('Added '+name+'.','ok');load();
 }
+async function saveEdit(oldNum){
+  const name=document.getElementById('en').value.trim(),num=norm(document.getElementById('enr').value),cid=document.getElementById('ec').value||null;
+  if(!name){msg('Enter a name.','bad');return}
+  if(!/^[0-9]{9,15}$/.test(num)){msg('That number does not look right. Use for example 0837713357.','bad');return}
+  if(cid&&!linked.has(cid)){
+    const fo=document.getElementById('efo');
+    if(!fo||!fo.value){msg('Choose the SharePoint folder for this client.','bad');return}
+    const l=await Tutin.sb.rpc('link_folder',{p_client:cid,p_folder:fo.value});
+    if(l.error){msg('Could not link the folder: '+l.error.message,'bad');return}
+    linked.add(cid);
+  }
+  const r=await Tutin.sb.from('whatsapp_numbers').update({number:num,name,client_id:cid}).eq('number',oldNum);
+  if(r.error){msg(r.error.code==='23505'?'That number is already in the list.':'Could not save: '+r.error.message,'bad');return}
+  editing=null;msg('Saved '+name+'.','ok');load();
+}
+document.addEventListener('change',e=>{if(e.target.id==='ec')refreshEditFolder()});
 document.addEventListener('click',async e=>{
   const a=e.target.closest('[data-a]'),rj=e.target.closest('[data-r]');
   if(a){decide(a.dataset.a,'approve');return}
   if(rj){decide(rj.dataset.r,'reject');return}
+  const ed=e.target.closest('[data-e]'),sv=e.target.closest('[data-sv]'),cn=e.target.closest('[data-cn]');
+  if(ed){editing=ed.dataset.e;msg('');draw();return}
+  if(cn){editing=null;msg('');draw();return}
+  if(sv){saveEdit(sv.dataset.sv);return}
   const t=e.target.closest('[data-t]'),d=e.target.closest('[data-d]');
   if(t){
     const x=rows.find(r=>r.number===t.dataset.t);

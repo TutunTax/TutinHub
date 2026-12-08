@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>User access</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<style>
+body{font-family:system-ui,Segoe UI,sans-serif;margin:24px;color:#1d2433;max-width:900px}
+h1{font-size:22px;color:#840811;margin:0 0 6px}
+p{color:#4b5563;font-size:14px;margin:0 0 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border-bottom:1px solid #e3e6ec;padding:9px 8px;text-align:left}
+th{font-size:12px;text-transform:uppercase;color:#6b7280}
+input,select{font-size:14px;padding:8px;border:1px solid #cbd5e1;border-radius:6px}
+button{font-size:14px;padding:8px 12px;border:0;border-radius:6px;background:#840811;color:#fff;font-weight:600;cursor:pointer}
+button.g{background:#e5e7eb;color:#1d2433}
+.add{display:flex;gap:8px;margin:18px 0 6px;flex-wrap:wrap;align-items:center}
+#m{min-height:20px;font-size:14px;margin-top:8px}
+.bad{color:#b91c1c}.ok{color:#15803d}
+small{color:#6b7280}
+.note{background:#f6f4f4;border:1px solid #e3e6ec;border-radius:8px;padding:10px 12px;font-size:14px;color:#374151}
+</style></head>
+<body>
+<h1>User access</h1>
+<p>Choose a person, then choose which clients' books they may open in TutinBooks. <b>View</b> lets them open and read a book. <b>Edit</b> lets them change it. Administrators can always open and edit every book.</p>
+<div id="body"></div>
+<script>
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let people=[],clients=[],allClients=[],grants=[],who='';
+function msg(t,cls){const m=document.getElementById('m');if(m){m.textContent=t||'';m.className=cls||''}}
+const cname=id=>{const c=allClients.find(x=>x.id===id);return c?c.name:'(unknown client)'};
+const person=()=>people.find(p=>p.email===who);
+async function load(){
+  const r=await Tutin.sb.from('book_access').select('id,email,client_id,level').order('created_at');
+  if(r.error){msg('Could not load: '+r.error.message,'bad');return}
+  grants=r.data;draw();
+}
+function draw(){
+  const p=person(),box=document.getElementById('grid');if(!box)return;
+  if(!p){box.innerHTML='';return}
+  if(String(p.role).toLowerCase()==='admin'){
+    box.innerHTML='<div class="note">'+esc(p.full_name||p.email)+' is an administrator and can open and edit every book. Nothing to set here.</div>';
+    return;
+  }
+  const mine=grants.filter(g=>g.email.toLowerCase()===p.email.toLowerCase()).sort((a,b)=>cname(a.client_id).localeCompare(cname(b.client_id)));
+  const have=new Set(mine.map(g=>g.client_id));
+  box.innerHTML=
+   '<table><thead><tr><th>Client</th><th>Access</th><th></th></tr></thead><tbody>'+
+   (mine.length?mine.map(g=>'<tr><td>'+esc(cname(g.client_id))+'</td><td><select data-lv="'+g.id+'"><option value="view"'+(g.level==='view'?' selected':'')+'>View</option><option value="edit"'+(g.level==='edit'?' selected':'')+'>Edit</option></select></td>'+
+     '<td style="text-align:right"><button class="g" data-rm="'+g.id+'">Remove</button></td></tr>').join(''):'<tr><td colspan="3">'+esc(p.full_name||p.email)+' cannot open any books yet.</td></tr>')+
+   '</tbody></table>'+
+   '<div class="add"><input id="cq" list="cl" placeholder="Type a client name" style="min-width:300px" autocomplete="off">'+
+   '<datalist id="cl">'+clients.filter(c=>!have.has(c.id)).map(c=>'<option value="'+esc(c.name)+'"></option>').join('')+'</datalist>'+
+   '<select id="lv"><option value="view">View</option><option value="edit">Edit</option></select>'+
+   '<button id="ad">Give access</button></div>';
+}
+async function give(){
+  const p=person(),name=document.getElementById('cq').value.trim(),lv=document.getElementById('lv').value;
+  const c=clients.find(x=>x.name.toLowerCase()===name.toLowerCase());
+  if(!c){msg('Choose a client from the list.','bad');return}
+  const r=await Tutin.sb.from('book_access').insert({email:p.email,client_id:c.id,level:lv});
+  if(r.error){msg(r.error.code==='23505'?'That person already has access to this client.':'Could not save: '+r.error.message,'bad');return}
+  msg('Gave '+(p.full_name||p.email)+' '+lv+' access to '+c.name+'.','ok');load();
+}
+document.addEventListener('click',async e=>{
+  if(e.target.id==='ad'){give();return}
+  const rm=e.target.closest('[data-rm]');
+  if(rm){
+    const g=grants.find(x=>x.id===rm.dataset.rm);
+    if(!confirm('Remove access to '+cname(g.client_id)+'?'))return;
+    const r=await Tutin.sb.from('book_access').delete().eq('id',g.id);
+    if(r.error)msg('Could not remove: '+r.error.message,'bad');else{msg('Removed.','ok');load()}
+  }
+});
+document.addEventListener('change',async e=>{
+  if(e.target.id==='who'){who=e.target.value;msg('');draw();return}
+  const id=e.target.dataset&&e.target.dataset.lv;
+  if(id){
+    const r=await Tutin.sb.from('book_access').update({level:e.target.value}).eq('id',id);
+    if(r.error)msg('Could not change: '+r.error.message,'bad');else{msg('Saved.','ok');load()}
+  }
+});
+Tutin.ready().then(async p=>{
+  const b=document.getElementById('body');
+  if(String(p.role).toLowerCase()!=='admin'){b.innerHTML='<p>This page is for administrators only.</p>';return}
+  allClients=await Tutin.clients();clients=allClients.filter(c=>c.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+  const r=await Tutin.sb.from('profiles').select('email,full_name,role,active').eq('active',true).order('full_name');
+  if(r.error){b.innerHTML='<p class="bad">Could not load users: '+esc(r.error.message)+'</p>';return}
+  people=r.data;
+  b.innerHTML='<div class="add" style="margin-top:0"><label for="who"><b>Person</b></label><select id="who"><option value="">Choose a person</option>'+
+    people.map(x=>'<option value="'+esc(x.email)+'">'+esc(x.full_name||x.email)+(String(x.role).toLowerCase()==='admin'?' (administrator)':'')+'</option>').join('')+'</select></div>'+
+    '<div id="grid"></div><div id="m"></div>';
+  load();
+});
+</script></body></html>
