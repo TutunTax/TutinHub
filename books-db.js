@@ -104,7 +104,21 @@ async function listBooks(clientId){
   return r.data;
 }
 
+/* one request: the database returns the whole book in one go (function bk_load_book); falls back to paging if it is not there */
+async function loadFast(bookId){
+  const r=await sb.rpc('bk_load_book',{p_book:bookId});
+  if(r.error)return undefined;            // function missing or failed: use the paged route
+  const d=r.data;
+  if(!d||!d.book)return null;             // no such book or no access
+  const state=joinState(d.book,d.accounts||[],d.txns||[],d.lines||[],d.contacts||[],d.notes||[],d.cashbooks||[],d.tbs||[]);
+  const txUuid={};(d.txns||[]).forEach(t=>{txUuid[t.legacy_id||t.id]=t.id});
+  return{book:d.book,state,snap:snapshot(state,{tx:txUuid})};
+}
+
 async function load(bookId){
+  const fast=await loadFast(bookId);
+  if(fast)return fast;
+  if(fast===null)throw new Error('Book not found or no access');
   const book=must(await sb.from('bk_books').select('*').eq('id',bookId).maybeSingle()).data;
   if(!book)throw new Error('Book not found or no access');
   async function all(table,order){
