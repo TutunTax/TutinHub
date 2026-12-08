@@ -93,6 +93,9 @@ let ASN=[],STEPS={},CLI=[],USERS=[],TPL=[],TSTEPS={},me={name:'',role:''},tab='o
 const cmap=()=>{const m={};CLI.forEach(c=>m[c.id]=c);return m};
 let CM={};
 const cname=id=>id&&CM[id]?CM[id].name:'—';
+// when a client is chosen at the top of the hub, only that client's assignments show
+const curClient=()=>{try{return (Tutin.currentClientId&&Tutin.currentClientId())||''}catch(e){return ''}};
+const scoped=()=>{const c=curClient();return c?ASN.filter(a=>a.client_id===c):ASN};
 
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',2800)}
 const fail=(e,m)=>{console.error(e);toast((m||'Something went wrong')+': '+(e.message||e))};
@@ -177,8 +180,8 @@ function draw(){
   ({overview:drawOverview,all:drawAll,mine:drawMine,tpl:drawTpl,dep:drawDep})[tab]();
 }
 function drawOverview(){
-  const open=ASN.filter(a=>a.status!=='Complete'),od=open.filter(late),wt=open.filter(a=>a.status==='Waiting');
-  const done=ASN.filter(a=>a.status==='Complete');
+  const SC=scoped(),open=SC.filter(a=>a.status!=='Complete'),od=open.filter(late),wt=open.filter(a=>a.status==='Waiting');
+  const done=SC.filter(a=>a.status==='Complete');
   const wk=new Date(today0());wk.setDate(wk.getDate()+7);
   const week=open.filter(a=>{const d=pdate(a.due_date);return d&&!late(a)&&d<=wk}).sort((a,b)=>dnum(a)-dnum(b));
   $('pane').innerHTML='<div class="cards">'+[['Open',open.length],['Overdue',od.length,1],['Waiting on',wt.length],['Completed',done.length]].map(c=>'<div class="sc'+(c[2]?' red':'')+'"><div class="l">'+c[0]+'</div><div class="n">'+c[1]+'</div></div>').join('')+'</div>'+
@@ -209,8 +212,8 @@ function drawSplit(pre,base){
   const f=()=>{saveFilters(pre);filterList(pre,base())};
   $('pane').querySelectorAll('select,input').forEach(e=>e.addEventListener('input',f));f();
 }
-function drawAll(){drawSplit('all',()=>ASN)}
-function drawMine(){drawSplit('mw',()=>ASN.filter(a=>a.assigned_to===me.name))}
+function drawAll(){drawSplit('all',()=>scoped())}
+function drawMine(){drawSplit('mw',()=>scoped().filter(a=>a.assigned_to===me.name))}
 $('pane').addEventListener('click',e=>{const r=e.target.closest('[data-a]');if(r)openDetail(r.dataset.a)});
 
 // ---------- detail ----------
@@ -492,6 +495,7 @@ async function start(){
   await loadAll();
   drawTabs();draw();consumeHandoff();
 }
+try{Tutin.onClientChange(()=>{if(['overview','all','mine'].includes(tab)&&$('ov').style.display!=='flex')draw()})}catch(e){}
 start().catch(e=>{console.error(e);$('pane').innerHTML='<div class="empty">Could not load assignments. '+esc(e.message||e)+'</div>'});
 </script>
 </body></html>
