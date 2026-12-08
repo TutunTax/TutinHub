@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><title>Bill review</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="tutin-core.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <style>
 *{box-sizing:border-box}
 body{font-family:system-ui,Segoe UI,sans-serif;margin:0;color:#1d2433;font-size:14px}
@@ -109,6 +110,7 @@ function drawFilters(keep){
   const s=document.getElementById('bsel');
   s.innerHTML=list.length?list.map(b=>'<option value="'+b.id+'">'+esc((b.clients&&b.clients.name)||'?')+' — '+esc(LBL[b.status]||b.status)+' — '+esc((b.created_at||'').slice(0,10))+(b.assignment_ref?' — '+esc(b.assignment_ref):'')+'</option>').join(''):'<option value="">'+(view==='done'?'No processed batches':'Nothing to do')+'</option>';
   if(keep&&list.find(b=>b.id===keep))s.value=keep;
+  lastSig=list.map(b=>b.id+b.status).join();
   if(list.length)openBatch(s.value);else{batch=null;lines=[];sel=null;showDoc(null);draw()}
 }
 document.getElementById('vt').onclick=()=>{view='todo';drawFilters()};
@@ -264,16 +266,37 @@ function zby(f,cx,cy){const v=vpe();if(cx==null){cx=v.clientWidth/2;cy=v.clientH
   document.getElementById('zfit').onclick=zfit;
   pim().addEventListener('load',zfit);
 })();
+async function pdfToImage(url){
+  if(!window.pdfjsLib)throw new Error('pdf viewer not loaded');
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({url}).promise;
+  const n=Math.min(pdf.numPages,8),cs=[];let w=0,h=0;
+  for(let i=1;i<=n;i++){
+    const pg=await pdf.getPage(i),vp=pg.getViewport({scale:2}),c=document.createElement('canvas');
+    c.width=vp.width;c.height=vp.height;
+    await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;
+    cs.push(c);w=Math.max(w,c.width);h+=c.height+(i<n?16:0);
+  }
+  const out=document.createElement('canvas');out.width=w;out.height=h;
+  const x=out.getContext('2d');x.fillStyle='#e5e7eb';x.fillRect(0,0,w,h);
+  let y=0;for(const c of cs){x.drawImage(c,0,y);y+=c.height+16}
+  return out.toDataURL('image/jpeg',0.9);
+}
+let docTok=0;
 async function showDoc(id){
-  const f=document.getElementById('pf'),n=document.getElementById('pnone'),v=vpe();
+  const f=document.getElementById('pf'),n=document.getElementById('pnone'),v=vpe(),tok=++docTok;
   if(!id){f.hidden=true;f.removeAttribute('src');v.hidden=true;n.hidden=false;n.textContent='Click View on a line to see its document here.';return}
   n.hidden=false;n.textContent='Loading document…';f.hidden=true;v.hidden=true;
   try{
     const d=await call({action:'doc',line_id:id});
-    if(/\.pdf$/i.test(String(d.name||''))){f.src=d.url;f.hidden=false}
+    if(tok!==docTok)return;
+    if(/\.pdf$/i.test(String(d.name||''))){
+      try{const img=await pdfToImage(d.url);if(tok!==docTok)return;v.hidden=false;pim().src=img}
+      catch(e){if(tok!==docTok)return;f.src=d.url;f.hidden=false}
+    }
     else{v.hidden=false;pim().src=d.url}
     n.hidden=true;
-  }catch(e){n.textContent='Could not show the document: '+e.message}
+  }catch(e){if(tok===docTok)n.textContent='Could not show the document: '+e.message}
 }
 async function makeCsv(){
   const qb=lines.filter(x=>x.status==='excluded'&&x.exclude_reason===QBO);
@@ -397,6 +420,41 @@ async function uploadCoa(cid,existing){
   for(let i=0;i<recs.length;i+=200){const r=await Tutin.sb.from('client_accounts').insert(recs.slice(i,i+200));if(r.error){m.innerHTML='<p class="bad">'+esc(r.error.message)+'</p>';return}}
   await showCoa(cid);document.getElementById('cmsg').innerHTML='<p class="ok">'+recs.length+' accounts saved.</p>';
 }
+
+/* ---------- refresh by itself, so other people's changes show without Ctrl+F5 ---------- */
+let lastSig='';
+const BSEL='id,client_id,status,assignment_ref,created_at,clients(name)';
+const lsig=x=>x.map(a=>[a.id,a.status,a.exclude_reason,a.account,a.supplier,a.bill_no,a.bill_date,a.due_date,a.description,a.amount_incl,a.tax_code,a.tax_amount,a.approved_by].join('|')).join('~');
+async function quietRefresh(){
+  try{
+    if(document.hidden||document.getElementById('v1').hidden||!window.Tutin||!Tutin.sb)return;
+    const ae=document.activeElement;
+    if(ae&&/^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName)&&ae.closest&&ae.closest('#lines'))return;
+    const r=await Tutin.sb.from('bill_batches').select(BSEL).order('created_at',{ascending:false});
+    if(r.error)return;
+    batches=r.data;
+    if(batch){
+      const nb=batches.find(b=>b.id===batch.id);
+      if(nb&&nb.status!==batch.status){await loadBatches(batch.id);return}
+      if(nb)batch=nb;
+    }
+    const list=batches.filter(b=>inView(b)&&(!cf||b.client_id===cf));
+    const sg=list.map(b=>b.id+b.status).join();
+    if(sg!==lastSig){
+      lastSig=sg;
+      const s=document.getElementById('bsel'),cur=s.value;
+      s.innerHTML=list.length?list.map(b=>'<option value="'+b.id+'">'+esc((b.clients&&b.clients.name)||'?')+' — '+esc(LBL[b.status]||b.status)+' — '+esc((b.created_at||'').slice(0,10))+(b.assignment_ref?' — '+esc(b.assignment_ref):'')+'</option>').join(''):'<option value="">'+(view==='done'?'No processed batches':'Nothing to do')+'</option>';
+      if(list.find(b=>b.id===cur))s.value=cur;
+      if(!batch&&list.length){openBatch(s.value);return}
+    }
+    if(!batch)return;
+    const l=await Tutin.sb.from('bill_lines').select('*').eq('batch_id',batch.id).order('seq').order('id');
+    if(l.error)return;
+    if(lsig(l.data)!==lsig(lines)){lines=l.data;draw()}
+  }catch(e){}
+}
+setInterval(quietRefresh,15000);
+window.addEventListener('focus',quietRefresh);
 
 Tutin.ready().then(()=>loadBatches());
 </script></body></html>
