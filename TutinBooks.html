@@ -578,7 +578,7 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
         </div>
       </div>
       <table>
-        <thead><tr><th>Account Name</th><th>Category</th><th>Cash Flow Tag</th><th class="no-print" style="width:60px"></th></tr></thead>
+        <thead><tr><th>Account Name</th><th>Category</th><th>Cash Flow Tag</th><th id="coa-th-stream" style="display:none;width:190px">Default Income Stream</th><th class="no-print" style="width:60px"></th></tr></thead>
         <tbody id="coa-body"></tbody>
       </table>
     </div>
@@ -2847,9 +2847,20 @@ function renderCOA(){
   const filtered = q ? allSorted.filter(a=>a.name.toLowerCase().includes(q)||a.cat.toLowerCase().includes(q)) : allSorted;
   const countEl = document.getElementById('coa-count');
   if(countEl) countEl.textContent = q ? `${filtered.length} of ${allSorted.length} accounts` : `${allSorted.length} accounts`;
+  ensureClient();
+  const streamsOn=!!(state.client.multiClass&&(state.client.classes||[]).length);
+  const thStream=document.getElementById('coa-th-stream'); if(thStream) thStream.style.display=streamsOn?'':'none';
+  const PL_STREAM_CATS=['Income','Cost of Sales','Other Income','Expense','Other Expense'];
   filtered.forEach((acc,i)=>{
     const idx=state.accounts.indexOf(acc);
     const tr=document.createElement('tr');
+    const streamCell=!streamsOn?'':(PL_STREAM_CATS.includes(acc.cat)
+      ?`<td><select class="inline-input" onchange="setAcctDefaultClass(${idx},this.value)"
+        style="width:100%;border:1px solid transparent;background:transparent;font-size:12px;"
+        onfocus="this.style.borderColor='var(--rule)';this.style.background='var(--white)'"
+        onblur="this.style.borderColor='transparent';this.style.background='transparent'">
+        <option value="">— none —</option>${state.client.classes.map(c=>`<option value="${c.id}" ${c.id===(acc.defaultClassId||'')?'selected':''}>${c.name}</option>`).join('')}</select></td>`
+      :'<td></td>');
     tr.innerHTML=`
       <td><input class="inline-input" value="${acc.name.replace(/"/g,'&quot;')}"
         onchange="renameCOA(${idx},this.value)"
@@ -2866,11 +2877,17 @@ function renderCOA(){
         onfocus="this.style.borderColor='var(--rule)';this.style.background='var(--white)'"
         onblur="this.style.borderColor='transparent';this.style.background='transparent'">
         ${cfTagOptions(acc.cfTag)}</select></td>
+      ${streamCell}
       <td class="no-print" style="text-align:right;width:36px">
         <button class="del-btn" onclick="delAccount(${idx})">×</button>
       </td>`;
     tbody.appendChild(tr);
   });
+}
+
+function setAcctDefaultClass(idx,classId){
+  const a=state.accounts[idx]; if(!a) return;
+  if(classId) a.defaultClassId=classId; else delete a.defaultClassId;
 }
 
 function renameCOA(idx,newName){
@@ -3626,6 +3643,7 @@ function getBalancesSplitByClass(classId){
   const _selCY2 = getSelectedCY();
   const _selPY2 = getSelectedPY();
   const _endMonth2 = getFYEndMonth();
+  const _acctDefCls={}; state.accounts.forEach(a=>{ if(a.defaultClassId) _acctDefCls[a.name]=a.defaultClassId; });
   state.transactions.forEach(txn=>{
     // All journals treated identically — P&L exact FY, no import special cases.
     const txnFY2 = txn.fy || (_selCY2&&_endMonth2 ? fyFromDate(txn.date,_endMonth2) : null);
@@ -3637,7 +3655,7 @@ function getBalancesSplitByClass(classId){
     if(cyDate && txn.date > cyDate && !txn.fy) return;
     txn.lines.forEach(l=>{
       if(!PL_CATS.has((state.accounts.find(a=>a.name===l.account)||{}).cat)) return;
-      if((l.classId||txn.classId||'') !== classId) return; // filter by class
+      if((l.classId||txn.classId||_acctDefCls[l.account]||'') !== classId) return; // filter by class (line, then transaction, then the account's default stream)
       if(isPY2){ py[l.account].dr+=l.debit||0; py[l.account].cr+=l.credit||0; }
       else if(isCY2){ cy[l.account].dr+=l.debit||0; cy[l.account].cr+=l.credit||0; }
     });
@@ -3646,6 +3664,34 @@ function getBalancesSplitByClass(classId){
 }
 
 let _plActiveClass = null; // null = combined (all classes)
+
+// ── Stream P&L: share of costs that have no stream, split by each stream's gross profit ──
+// Report-level only: nothing is posted. Applies to Expense and Other Expense accounts with no stream
+// (Income Tax Expense is left out). A stream with a gross loss gets no share.
+function _plStreamGP(classId){
+  const {py,cy}=getBalancesSplitByClass(classId);
+  const g={cy:0,py:0};
+  state.accounts.forEach(a=>{
+    if(a.cat==='Income'){ g.cy+=cy[a.name].cr-cy[a.name].dr; g.py+=py[a.name].cr-py[a.name].dr; }
+    else if(a.cat==='Cost of Sales'){ g.cy-=cy[a.name].dr-cy[a.name].cr; g.py-=py[a.name].dr-py[a.name].cr; }
+  });
+  return g;
+}
+function _plAllocation(classId){
+  const classes=state.client.classes||[];
+  const w=v=>Math.max(v,0);
+  const gps=classes.map(c=>({id:c.id,gp:_plStreamGP(c.id)}));
+  const totCY=gps.reduce((t,x)=>t+w(x.gp.cy),0), totPY=gps.reduce((t,x)=>t+w(x.gp.py),0);
+  const mine=(gps.find(x=>x.id===classId)||{gp:{cy:0,py:0}}).gp;
+  const shareCY=totCY>0?w(mine.cy)/totCY:0, sharePY=totPY>0?w(mine.py)/totPY:0;
+  const {py,cy}=getBalancesSplitByClass('');
+  let expCY=0,expPY=0,oexCY=0,oexPY=0;
+  state.accounts.forEach(a=>{
+    if(a.cat==='Expense'){ expCY+=cy[a.name].dr-cy[a.name].cr; expPY+=py[a.name].dr-py[a.name].cr; }
+    else if(a.cat==='Other Expense' && a.name!=='Income Tax Expense'){ oexCY+=cy[a.name].dr-cy[a.name].cr; oexPY+=py[a.name].dr-py[a.name].cr; }
+  });
+  return {shareCY,sharePY,expCY:expCY*shareCY,expPY:expPY*sharePY,oexCY:oexCY*shareCY,oexPY:oexPY*sharePY};
+}
 
 function renderPLTabs(){
   ensureClient();
@@ -3830,6 +3876,12 @@ function renderPL(){
 
   // Expenses
   const exp = sectionRows('Expense', false);
+  const _alloc = (_plActiveClass && state.client.multiClass) ? _plAllocation(_plActiveClass) : null;
+  const _allocLabel = what => `Share of unallocated ${what} (${(_alloc.shareCY*100).toFixed(1)}% of gross profit)`;
+  if(_alloc && (Math.round(_alloc.expCY)!==0||Math.round(_alloc.expPY)!==0)){
+    exp.rows += `<tr class="fs-row"><td class="indent">${_allocLabel('expenses')}</td><td class="note-ref"></td>${numCell(_alloc.expCY)}${hasPY?numCell(_alloc.expPY):''}</tr>`;
+    exp.cyTotal += _alloc.expCY; exp.pyTotal += _alloc.expPY;
+  }
   html+=`<tr class="fs-group-header"><td colspan="${cols}">EXPENDITURE</td></tr>`;
   html+=exp.rows;
   if(exp.cyTotal!==0||exp.pyTotal!==0)
@@ -3850,8 +3902,8 @@ function renderPL(){
   });
 
   // Other expenses excluding Income Tax Expense (for the subtotal line)
-  const othExpExTaxCY = othExp.cyTotal - taxCY;
-  const othExpExTaxPY = othExp.pyTotal - taxPY;
+  let othExpExTaxCY = othExp.cyTotal - taxCY;
+  let othExpExTaxPY = othExp.pyTotal - taxPY;
 
   // Re-build Other Expenses rows excluding Income Tax Expense, collapsing PPE depreciation accounts
   // Source of truth for which accounts to collapse: expAcct fields on PPE note rows.
@@ -3890,6 +3942,10 @@ function renderPL(){
     othExpNonTaxRows += `<tr class="fs-row"><td class="indent">Depreciation</td>${deprRef}${numCell(depCY,false,depAcctsList,'Depreciation')}${hasPY?numCell(depPY):''}` + `</tr>`;
   }
 
+  if(_alloc && (Math.round(_alloc.oexCY)!==0||Math.round(_alloc.oexPY)!==0)){
+    othExpNonTaxRows += `<tr class="fs-row"><td class="indent">${_allocLabel('other expenses')}</td><td class="note-ref"></td>${numCell(_alloc.oexCY)}${hasPY?numCell(_alloc.oexPY):''}</tr>`;
+    othExpExTaxCY += _alloc.oexCY; othExpExTaxPY += _alloc.oexPY;
+  }
   if(othExpNonTaxRows){
     html+=`<tr class="fs-group-header"><td colspan="${cols}">OTHER EXPENSES</td></tr>`;
     html+=othExpNonTaxRows;
@@ -9138,6 +9194,7 @@ function deleteClass(id){
   if(!confirm('Delete this class? It will be removed from the list but existing tagged transactions will retain the class ID.')) return;
   state.client.classes = (state.client.classes||[]).filter(c=>c.id!==id);
   if(state.client.defaultClassId===id) state.client.defaultClassId='';
+  (state.accounts||[]).forEach(a=>{ if(a.defaultClassId===id) delete a.defaultClassId; });
   renderClassPanel();
 }
 function saveDefaultClass(){
