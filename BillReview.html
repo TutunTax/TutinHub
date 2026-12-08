@@ -63,7 +63,6 @@ th{font-size:11px;text-transform:uppercase;color:#6b7280}
 </div>
 
 <div id="v3" hidden class="pad">
-  <p><label>Client: <select id="qsel" style="min-width:380px"></select></label></p>
   <div id="qbo"></div>
 </div>
 
@@ -91,7 +90,7 @@ function tab(n){
 }
 document.getElementById('t1').onclick=()=>{tab(1);if(batch)openBatch(batch.id)};
 document.getElementById('t2').onclick=()=>{tab(2);if(!document.getElementById('csel').options.length)initCoa()};
-document.getElementById('t3').onclick=()=>{tab(3);if(!document.getElementById('qsel').options.length)initQbo()};
+document.getElementById('t3').onclick=()=>{tab(3);showQbo()};
 
 /* ---------- review ---------- */
 async function loadBatches(keep){
@@ -114,7 +113,7 @@ function drawFilters(keep){
 }
 document.getElementById('vt').onclick=()=>{view='todo';drawFilters()};
 document.getElementById('vp2').onclick=()=>{view='done';drawFilters()};
-try{Tutin.onClientChange(()=>drawFilters())}catch(e){}
+try{Tutin.onClientChange(()=>{drawFilters();if(!document.getElementById('v3').hidden)showQbo()})}catch(e){}
 async function openBatch(id){
   batch=batches.find(b=>b.id===id)||null;sel=null;showDoc(null);
   if(!batch){lines=[];draw();return}
@@ -226,7 +225,7 @@ document.getElementById('lines').addEventListener('click',async e=>{
   if(b&&b.dataset.view){sel=b.dataset.view;draw();showDoc(b.dataset.view);return}
   if(b&&b.dataset.ap)return approve(b.dataset.ap);
   if(b&&b.dataset.ex)return exclude(b.dataset.ex);
-  if(b&&b.dataset.qb)return setStatus(b.dataset.qb,{status:'excluded',exclude_reason:QBO,approved_by:null,approved_at:null});
+    if(b&&b.dataset.qb)return setStatus(b.dataset.qb,{status:'excluded',exclude_reason:QBO,approved_by:null,approved_at:null});
   if(b&&b.dataset.copy)return copyUrl(b.dataset.copy);
   if(b&&b.dataset.un)return setStatus(b.dataset.un,{status:'pending',exclude_reason:null,approved_by:null,approved_at:null});
 });
@@ -277,6 +276,8 @@ async function showDoc(id){
   }catch(e){n.textContent='Could not show the document: '+e.message}
 }
 async function makeCsv(){
+  const qb=lines.filter(x=>x.status==='excluded'&&x.exclude_reason===QBO);
+  if(qb.length&&!confirm('These '+qb.length+' line(s) are marked Already in QuickBooks:\n\n'+qb.map(x=>'- '+(x.supplier||'')+', '+(x.bill_no||'no bill no')+', '+R(Number(x.amount_incl))).join('\n')+'\n\nFor each one, have you attached the supporting document in QuickBooks, or pasted its link in the transaction memo?\n\nThe link is on the line (Copy button). Click OK only if this is done or you will do it now.'))return;
   const b=document.getElementById('csv');b.disabled=true;msg('Creating the CSV and moving the documents…');
   try{
     const d=await call({action:'export',batch_id:batch.id});
@@ -297,18 +298,16 @@ async function reopen(){
 
 /* ---------- QuickBooks data ---------- */
 const fmtD=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'}):'';
-async function initQbo(){
-  await Tutin.ready();clients=await Tutin.clients();
-  const s=document.getElementById('qsel');
-  s.innerHTML='<option value="">Choose a client</option>'+clients.filter(c=>c.active!==false).map(c=>'<option value="'+c.id+'">'+esc(c.name)+'</option>').join('');
-  s.onchange=()=>showQbo(s.value);
-}
-async function showQbo(cid){
+async function showQbo(){
   const box=document.getElementById('qbo');
-  if(!cid){box.innerHTML='';return}
+  await Tutin.ready();
+  const cid=(Tutin.currentClientId&&Tutin.currentClientId())||'';
+  if(!cid){box.innerHTML='<p>Choose a client at the bottom of the hub first.</p>';return}
+  if(!clients.length)clients=await Tutin.clients();
+  const cl=clients.find(c=>c.id===cid);
   const r=await Tutin.sb.from('qbo_loads').select('date_from,date_to,row_count,file_name,loaded_by,loaded_at').eq('client_id',cid).order('loaded_at',{ascending:false}).limit(5);
   if(r.error){box.innerHTML='<p class="bad">'+esc(r.error.message)+'</p>';return}
-  box.innerHTML=(r.data.length?'<p>Latest load: <b>'+fmtD(r.data[0].date_from)+' to '+fmtD(r.data[0].date_to)+'</b>, '+r.data[0].row_count+' expenses and bills, loaded '+fmtD((r.data[0].loaded_at||'').slice(0,10))+(r.data[0].loaded_by?' by '+esc(r.data[0].loaded_by):'')+'.</p>':'<p>No QuickBooks data has been loaded for this client.</p>')+
+  box.innerHTML='<p><b>'+esc(cl?cl.name:'')+'</b></p>'+(r.data.length?'<p>Latest load:<b>'+fmtD(r.data[0].date_from)+' to '+fmtD(r.data[0].date_to)+'</b>, '+r.data[0].row_count+' expenses and bills, loaded '+fmtD((r.data[0].loaded_at||'').slice(0,10))+(r.data[0].loaded_by?' by '+esc(r.data[0].loaded_by):'')+'.</p>':'<p>No QuickBooks data has been loaded for this client.</p>')+
    '<p>In QuickBooks run the <b>Transaction List by Date</b> report for the period you want, export it to Excel, then choose that file here. It replaces the stored expenses and bills for the dates the report covers. Other dates are kept.<br><input type="file" id="qf" accept=".xlsx"> <button class="b" id="qgo">Load QuickBooks export</button></p><div id="qmsg"></div>';
   document.getElementById('qgo').onclick=()=>uploadQbo(cid);
 }
