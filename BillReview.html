@@ -66,6 +66,7 @@ th{font-size:11px;text-transform:uppercase;color:#6b7280}
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const R=n=>'R'+Number(n||0).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
 const LBL={review:'In review',reopened:'Re-opened',exported:'Exported'};
+const QBO='Already in QuickBooks',urls={};
 let q='',view='todo',cf='',batches=[],batch=null,lines=[],coa=[],sel=null,clients=[],others=[];
 
 function msg(t,c){const m=document.getElementById('msg');m.textContent=t||'';m.className=c||''}
@@ -143,6 +144,19 @@ function draw(){
   box.innerHTML=(qq?'<div class="pad">Showing '+shown.length+' of '+lines.length+' lines matching "'+esc(q)+'"</div>':'')+shown.map(lineHtml).join('')||'<div class="pad">This batch has no lines.</div>';
   const cb=document.getElementById('csv');if(cb)cb.onclick=makeCsv;
   const rb=document.getElementById('reopen');if(rb)rb.onclick=reopen;
+  loadUrls();
+}
+async function loadUrls(){
+  for(const l of lines.filter(x=>x.status==='excluded'&&x.exclude_reason===QBO&&!urls[x.id])){
+    urls[l.id]='Loading…';
+    try{const d=await call({action:'link',line_id:l.id});urls[l.id]=d.url}catch(e){urls[l.id]='Could not get the link: '+e.message}
+    const el=document.getElementById('u'+l.id);if(el)el.value=urls[l.id];
+  }
+}
+async function copyUrl(id){
+  const u=urls[id];if(!u||!/^https:/.test(u)){msg('The link is not ready yet.','bad');return}
+  try{await navigator.clipboard.writeText(u)}catch(e){const el=document.getElementById('u'+id);el.select();document.execCommand('copy')}
+  msg('Link copied.','ok');
 }
 function dupNote(l){
   const sup=String(l.supplier||'').trim().toLowerCase();if(!sup)return '';
@@ -167,11 +181,13 @@ function lineHtml(l){
    (dupNote(l)?'<div class="bad" style="margin-bottom:8px">'+esc(dupNote(l))+'</div>':'')+
    (l._err&&l.status==='pending'?'<div class="bad" style="margin-bottom:8px">'+esc(l._err)+'</div>':'')+
    '<div class="row" style="margin:0">'+
-   (l.status==='pending'&&!locked()?'<button class="b" data-ap="'+l.id+'">Approve</button><button class="g" data-ex="'+l.id+'">Exclude</button>':'')+
+   (l.status==='pending'&&!locked()?'<button class="b" data-ap="'+l.id+'">Approve</button><button class="g" data-qb="'+l.id+'">Already in QuickBooks</button><button class="g" data-ex="'+l.id+'">Exclude</button>':'')+
    (l.status!=='pending'&&!locked()?'<button class="g" data-un="'+l.id+'">Undo</button>':'')+
    (l.status==='approved'?'<span class="ok">Approved'+(l.approved_by?' by '+esc(l.approved_by):'')+'</span>':'')+
    (l.status==='excluded'?'<span>Excluded'+(l.exclude_reason?': '+esc(l.exclude_reason):'')+'</span>':'')+
-   '</div></div>';
+   '</div>'+
+   (l.status==='excluded'&&l.exclude_reason===QBO?'<div class="row" style="margin:8px 0 0"><label>Document link for the QuickBooks memo (works once the CSV is created)<input readonly id="u'+l.id+'" style="width:420px" value="'+esc(urls[l.id]||'Loading…')+'"></label><button class="g" data-copy="'+l.id+'">Copy</button></div>':'')+
+   '</div>';
 }
 async function save(id,k,v){
   const l=lines.find(x=>x.id===id);if(!l)return;
@@ -202,6 +218,8 @@ document.getElementById('lines').addEventListener('click',async e=>{
   if(b&&b.dataset.view){sel=b.dataset.view;draw();showDoc(b.dataset.view);return}
   if(b&&b.dataset.ap)return approve(b.dataset.ap);
   if(b&&b.dataset.ex)return exclude(b.dataset.ex);
+  if(b&&b.dataset.qb)return setStatus(b.dataset.qb,{status:'excluded',exclude_reason:QBO,approved_by:null,approved_at:null});
+  if(b&&b.dataset.copy)return copyUrl(b.dataset.copy);
   if(b&&b.dataset.un)return setStatus(b.dataset.un,{status:'pending',exclude_reason:null,approved_by:null,approved_at:null});
 });
 async function setStatus(id,patch){
@@ -256,7 +274,7 @@ async function makeCsv(){
     const d=await call({action:'export',batch_id:batch.id});
     const url=URL.createObjectURL(new Blob([d.csv],{type:'text/csv'}));
     const a=document.createElement('a');a.href=url;a.download=d.csv_name;document.body.appendChild(a);a.click();a.remove();
-    msg(d.bills+' lines exported'+(d.links!=null?' ('+d.links+' document link(s) added to the descriptions)':'')+'. The CSV is saved in the client\'s To Do folder and downloaded. '+d.moved+' document(s) moved to Processed'+(d.move_failed?' ('+d.move_failed+' could not be moved)':'')+'.','ok');
+    msg(d.bills+' lines exported'+(d.links!=null?' ('+d.links+' document link(s) added to the Memo)':'')+'. The CSV is saved in the client\'s To Do folder and downloaded. '+d.moved+' document(s) moved to Processed'+(d.move_failed?' ('+d.move_failed+' could not be moved)':'')+'.','ok');
     await loadBatches(batch.id);
   }catch(e){
     msg(e.message+(e.problems&&e.problems.length?' '+e.problems.join(' | '):''),'bad');b.disabled=false;
