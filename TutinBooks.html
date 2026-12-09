@@ -52,7 +52,9 @@
   .mr-ni{width:100%;min-width:190px;font:12px/1.4 inherit;border:1px solid var(--rule);border-radius:6px;padding:5px 7px;resize:vertical;font-family:inherit;}
   .mr-po{display:none;white-space:pre-wrap;font-size:11px;} .mr-nd{font-size:10px;color:var(--ink-light);margin-top:2px;}
   .mr-agebar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink-light);margin:0 0 12px;}
-  .mr-age td.nt,.mr-age th.nt{width:30%;text-align:left;vertical-align:top;}
+  .mr-age td.nt,.mr-age th.nt{width:26%;text-align:left;vertical-align:top;}
+  .mr-age td.r,.mr-age th.r{white-space:nowrap;padding-left:5px;padding-right:5px;font-size:11px;}
+  .mr-age td:first-child,.mr-age th:first-child{width:21%;}
   @media print{.mr-po{display:block !important;}}
   .mr-exec .mr-tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px;}
   .mr-exec .mr-tile{padding:9px 10px;} .mr-exec .mr-tile-l{font-size:9.5px;} .mr-exec .mr-tile-v{font-size:16px;margin-top:3px;} .mr-exec .mr-tile-s{font-size:9.5px;}
@@ -8108,8 +8110,12 @@ function setPrintTitle(label, extra){
   parts.push(label);
   if(extra) parts.push(extra);
   parts.push(_fileDate());
-  document.title = _fileSafe(parts.join(' - '));
-  const restore = ()=>{ document.title = orig; window.removeEventListener('afterprint', restore); };
+  const nt = _fileSafe(parts.join(' - '));
+  document.title = nt;
+  // inside the Hub the browser names the PDF after the Hub page, so set that title too
+  let po = null;
+  try{ if(window.parent && window.parent!==window){ po = window.parent.document.title; window.parent.document.title = nt; } }catch(e){ po = null; }
+  const restore = ()=>{ document.title = orig; try{ if(po!==null) window.parent.document.title = po; }catch(e){} window.removeEventListener('afterprint', restore); };
   window.addEventListener('afterprint', restore);
 }
 function _activeViewPrintLabel(){
@@ -8969,7 +8975,7 @@ function budPrint(){
   tbl.querySelectorAll('input').forEach(i=>{ const sp=document.createElement('span'); sp.textContent=i.value?fmt(budNum(i.value)):''; i.replaceWith(sp); });
   tbl.querySelectorAll('button').forEach(b=>{ if(/%$/.test(b.textContent)&&b.textContent!=='%'){ const sp=document.createElement('span'); sp.textContent=' ('+b.textContent+' of income)'; b.replaceWith(sp); } else b.remove(); });
   const w=window.open('','_blank'); if(!w){ alert('Allow pop-ups to print the budget.'); return; }
-  w.document.write('<html><head><title>Budget</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:9px}h2{margin:0 0 8px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:2px 3px;border-bottom:1px solid #ddd;text-align:right;font-size:8.5px}th:first-child,td:first-child{text-align:left;width:120px}tr.bud-sec td{background:#840811;color:#fff;font-weight:bold;text-align:left}tr.bud-sub td,tr.bud-grand td{font-weight:bold;background:#f3f4f6}.bud-cell{display:block}</style></head><body><h2>'+budEsc((state.client&&state.client.name)||'')+' &ndash; Budget FY'+cy+'</h2>'+tbl.outerHTML+'</body></html>');
+  w.document.write('<html><head><title>'+budEsc(_fileSafe(((state.client&&state.client.name)||'TutinBooks')+' - Budget FY'+cy+' - '+_fileDate()))+'</title><style>@page{size:landscape;margin:10mm}body{font-family:Arial,sans-serif;font-size:9px}h2{margin:0 0 8px}table{width:100%;border-collapse:collapse;table-layout:fixed}th,td{padding:2px 3px;border-bottom:1px solid #ddd;text-align:right;font-size:8.5px}th:first-child,td:first-child{text-align:left;width:120px}tr.bud-sec td{background:#840811;color:#fff;font-weight:bold;text-align:left}tr.bud-sub td,tr.bud-grand td{font-weight:bold;background:#f3f4f6}.bud-cell{display:block}</style></head><body><h2>'+budEsc((state.client&&state.client.name)||'')+' &ndash; Budget FY'+cy+'</h2>'+tbl.outerHTML+'</body></html>');
   w.document.close(); w.focus(); setTimeout(()=>w.print(),300);
 }
 
