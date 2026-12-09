@@ -49,6 +49,11 @@
   .mr-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
   .mr-bar h2{font-size:20px;font-weight:700;} .mr-bar .mr-sub{font-size:13px;color:var(--ink-light);margin-top:2px;}
   .mr-fs{width:100%;} .mr-fs table{width:100%;} .mr-ro{font:inherit;}
+  .mr-ni{width:100%;min-width:190px;font:12px/1.4 inherit;border:1px solid var(--rule);border-radius:6px;padding:5px 7px;resize:vertical;font-family:inherit;}
+  .mr-po{display:none;white-space:pre-wrap;font-size:11px;} .mr-nd{font-size:10px;color:var(--ink-light);margin-top:2px;}
+  .mr-agebar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink-light);margin:0 0 12px;}
+  .mr-age td.nt,.mr-age th.nt{width:30%;text-align:left;vertical-align:top;}
+  @media print{.mr-po{display:block !important;}}
   .mr-page{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:26px 30px;margin-bottom:18px;}
   .mr-title{font-size:18px;font-weight:700;color:var(--accent);padding-bottom:6px;border-bottom:2px solid var(--accent);}
   .mr-subtitle{font-size:12px;color:var(--ink-light);margin:6px 0 14px;}
@@ -1440,7 +1445,7 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
   <!-- Internal management report view -->
   <div class="view" id="view-mgmtint">
     <div class="mr-bar no-print"><div><h2>Management Report (Internal)</h2><div class="mr-sub" id="mgmtint-sub"></div></div>
-      <div style="display:flex;gap:8px"><button class="btn btn-ghost" onclick="renderMgmtInt()">&#8635; Refresh</button><button class="btn btn-primary" onclick="mrPrint()">&#128424; Print / PDF</button></div></div>
+      <div style="display:flex;gap:8px"><button class="btn btn-ghost" onclick="document.getElementById('mr-age-ar').click()">Load A/R ageing</button><button class="btn btn-ghost" onclick="document.getElementById('mr-age-ap').click()">Load A/P ageing</button><input type="file" id="mr-age-ar" accept=".xlsx,.xls,.csv" style="display:none" onchange="mrAgeLoad('ar',event)"><input type="file" id="mr-age-ap" accept=".xlsx,.xls,.csv" style="display:none" onchange="mrAgeLoad('ap',event)"><button class="btn btn-ghost" onclick="renderMgmtInt()">&#8635; Refresh</button><button class="btn btn-primary" onclick="mrPrint()">&#128424; Print / PDF</button></div></div>
     <div id="mgmtint-body"></div>
   </div>
 
@@ -9416,6 +9421,102 @@ function mrNotesHtml(){
   w.querySelectorAll('[data-placeholder],.note-body-input').forEach(e=>{ if(!(e.textContent||'').trim()) e.remove(); });
   return w.outerHTML;
 }
+/* ───────── Debtors and creditors ageing, imported from QuickBooks ───────── */
+const MR_AGE={
+  ar:{key:'ageAR',notes:'debtorNotes',dates:'debtorNoteDates',hide:'arHideNeg',title:'Accounts Receivable (Debtors)',tag:'A/R',who:'Customer',hideLbl:'Hide credit balances',hidTxt:'Credit balances hidden'},
+  ap:{key:'ageAP',notes:'creditorNotes',dates:'creditorNoteDates',hide:'apHideNeg',title:'Accounts Payable (Creditors)',tag:'A/P',who:'Supplier',hideLbl:'Hide debit balances',hidTxt:'Debit balances hidden'}
+};
+const MR_MON3={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+function mrAgeParse(rows){
+  let hi=-1;
+  for(let i=0;i<rows.length;i++){ if(rows[i]&&rows[i].some(c=>String(c==null?'':c).trim().toUpperCase()==='CURRENT')){ hi=i; break; } }
+  if(hi<0) throw new Error('This does not look like a QuickBooks Ageing Summary report: the CURRENT column was not found.');
+  const head=rows[hi].map(c=>String(c==null?'':c).trim().toUpperCase());
+  const f=re=>head.findIndex(h=>re.test(h));
+  const cc={cur:f(/^CURRENT$/),d30:f(/^1\s*-\s*30$/),d60:f(/^31\s*-\s*60$/),d90:f(/^61\s*-\s*90$/),d91:f(/^91/),tot:f(/^TOTAL$/)};
+  if(Object.values(cc).some(v=>v<0)) throw new Error('The ageing columns (Current, 1-30, 31-60, 61-90, 91 and over, Total) were not all found.');
+  const top=rows.slice(0,hi).map(r=>(r||[]).join(' ')).join(' ');
+  const dm=/as of\s+(\d{1,2})\s+([A-Za-z]+)\.?,?\s+(\d{4})/i.exec(top);
+  const mo=dm?MR_MON3[dm[2].slice(0,3).toLowerCase()]:0;
+  const asAt=(dm&&mo)?dm[3]+'-'+String(mo).padStart(2,'0')+'-'+String(dm[1]).padStart(2,'0'):'';
+  const kind=/A\/R|receivable/i.test(top)?'ar':(/A\/P|payable/i.test(top)?'ap':'');
+  const n=x=>typeof x==='number'?x:qbojNum(x);
+  const out=[]; let total=null;
+  for(let i=hi+1;i<rows.length;i++){
+    const r=rows[i]||[]; const name=String(r[0]==null?'':r[0]).trim(); if(!name) continue;
+    const vals=[cc.cur,cc.d30,cc.d60,cc.d90,cc.d91,cc.tot].map(k=>n(r[k]));
+    if(name.toUpperCase()==='TOTAL'){ total=vals[5]; continue; }
+    if(!r.slice(1).some(v=>v!==null&&v!==''&&!isNaN(parseFloat(String(v).replace(/,/g,''))))) continue;
+    out.push({name,cur:vals[0],d30:vals[1],d60:vals[2],d90:vals[3],d91:vals[4],total:vals[5]});
+  }
+  if(!out.length) throw new Error('No customers or suppliers were found in this report.');
+  const sum=Math.round(out.reduce((t,r)=>t+r.total,0)*100)/100;
+  if(total!==null&&Math.abs(sum-total)>0.01) throw new Error('The lines add up to '+fmtAmt2(sum)+' but the report total is '+fmtAmt2(total)+'. The file was not loaded.');
+  return {asAt,kind,rows:out,total:total===null?sum:total};
+}
+function mrWithXLSX(cb){
+  if(typeof XLSX!=='undefined') return cb();
+  const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+  s.onload=cb; s.onerror=()=>alert('The Excel reader could not be loaded. Check the internet connection, or export the report from QuickBooks as CSV.');
+  document.head.appendChild(s);
+}
+function mrAgeLoad(which,e){
+  const file=e.target.files[0]; e.target.value=''; if(!file) return;
+  const c=MR_AGE[which];
+  const done=rows=>{
+    try{
+      const P=mrAgeParse(rows);
+      if(P.kind&&P.kind!==which) throw new Error('This is the '+(P.kind==='ar'?'A/R':'A/P')+' Ageing Summary. Use the "Load '+(P.kind==='ar'?'A/R':'A/P')+' ageing" button for it.');
+      mrM()[c.key]={asAt:P.asAt,file:file.name,rows:P.rows,total:P.total,loaded:new Date().toISOString()};
+      renderMgmtInt();
+    }catch(err){ alert(err.message); }
+  };
+  const r=new FileReader();
+  if(/\.csv$/i.test(file.name)){ r.onload=ev=>done(qbojParseCSV(String(ev.target.result))); r.readAsText(file); }
+  else { r.onload=ev=>mrWithXLSX(()=>{ try{ const wb=XLSX.read(ev.target.result,{type:'array'}); done(XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null})); }catch(err){ alert('The file could not be read: '+err.message); } }); r.readAsArrayBuffer(file); }
+}
+function mrAgeSetNote(which,name,val,el){
+  const c=MR_AGE[which], m=mrM();
+  if(!m[c.notes]) m[c.notes]={}; if(!m[c.dates]) m[c.dates]={};
+  const v=String(val||'').trim();
+  m[c.notes][name]=v;
+  if(v) m[c.dates][name]=new Date().toISOString().slice(0,10); else delete m[c.dates][name];
+  if(el){ const cell=el.closest('.mr-nc'); if(cell){ cell.querySelector('.mr-po').textContent=v; cell.querySelector('.mr-nd').textContent=v?'Reviewed '+fmtReportDate(m[c.dates][name]):''; } }
+}
+function mrAgeToggle(which,on){ mrM()[MR_AGE[which].hide]=!!on; renderMgmtInt(); }
+function mrAgePage(which,BS,rd){
+  const c=MR_AGE[which], m=mrM(), A=m[c.key];
+  if(!A) return '<div class="mr-empty">No ageing has been loaded. Use "Load '+c.tag+' ageing" above to import the QuickBooks '+c.tag+' Ageing Summary report.</div>';
+  const hide=!!m[c.hide], notes=m[c.notes]||{}, dates=m[c.dates]||{};
+  const live=A.rows.filter(r=>[r.cur,r.d30,r.d60,r.d90,r.d91,r.total].some(v=>Math.abs(v)>=0.005));
+  const shown=live.filter(r=>!(hide&&r.total<0)), hidden=live.filter(r=>hide&&r.total<0);
+  const T=rs=>rs.reduce((t,r)=>{ ['cur','d30','d60','d90','d91','total'].forEach(k=>t[k]+=r[k]); return t; },{cur:0,d30:0,d60:0,d90:0,d91:0,total:0});
+  const num=v=>Math.abs(v)<0.005?'':mrMoney(v);
+  const cells=r=>['cur','d30','d60','d90','d91'].map(k=>'<td class="r">'+num(r[k])+'</td>').join('')+'<td class="r"><b>'+mrMoney(r.total)+'</b></td>';
+  let h='<div class="mr-agebar no-print"><label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" '+(hide?'checked ':'')+'onchange="mrAgeToggle(\''+which+'\',this.checked)"> '+c.hideLbl+'</label></div>';
+  const ref=(which==='ar'?BS.ar:BS.ap).cy, ctl=which==='ar'?'Trade Debtors':'Trade Creditors';
+  h+='<div class="mr-agebar"><span>As at <b>'+(A.asAt?fmtReportDate(A.asAt):'unknown date')+'</b></span><span class="no-print">Source: '+mrE(A.file||'')+'</span></div>';
+  if(A.asAt!==rd) h+='<div class="mr-warn" style="margin:0 0 12px">This ageing is as at '+(A.asAt?fmtReportDate(A.asAt):'an unknown date')+', but the report date is '+fmtReportDate(rd)+'. Export the ageing as at the report date and load it again.</div>';
+  else if(isFinite(ref)){
+    const diff=Math.round((A.total-ref)*100)/100;
+    h+=Math.abs(diff)>1
+      ?'<div class="mr-warn" style="margin:0 0 12px">The ageing total of R '+mrMoney(A.total)+' differs from the '+ctl+' balance of R '+mrMoney(ref)+' on the balance sheet by R '+mrMoney(diff)+'.</div>'
+      :'<div class="mr-agebar">Agrees to '+ctl+' on the balance sheet (R '+mrMoney(ref)+').</div>';
+  }
+  h+='<table class="mr-table mr-age"><thead><tr><th>'+c.who+'</th><th class="r">Current</th><th class="r">1 - 30</th><th class="r">31 - 60</th><th class="r">61 - 90</th><th class="r">91 and over</th><th class="r">Total</th><th class="nt">Review note</th></tr></thead><tbody>';
+  shown.forEach(r=>{
+    const nt=String(notes[r.name]||''), dt=nt.trim()&&dates[r.name]?'Reviewed '+fmtReportDate(dates[r.name]):'';
+    h+='<tr><td>'+mrE(r.name)+'</td>'+cells(r)+'<td class="nt mr-nc"><textarea class="mr-ni no-print" rows="1" data-n="'+mrE(r.name)+'" oninput="mrAgeSetNote(\''+which+'\',this.dataset.n,this.value,this)">'+mrE(nt)+'</textarea><div class="mr-po">'+mrE(nt)+'</div><div class="mr-nd">'+dt+'</div></td></tr>';
+  });
+  const S=T(shown);
+  h+='<tr class="mr-grand"><td>Total</td>'+cells(S)+'<td></td></tr>';
+  if(hidden.length){ const H=T(hidden); h+='<tr class="mr-tot"><td>'+c.hidTxt+' ('+hidden.length+')</td>'+cells(H)+'<td></td></tr>'; const Q=T(live); h+='<tr class="mr-tot"><td>Total per QuickBooks</td>'+cells(Q)+'<td></td></tr>'; }
+  h+='</tbody></table>';
+  const names=new Set(live.map(r=>r.name));
+  const orphan=Object.keys(notes).filter(n=>String(notes[n]||'').trim()&&!names.has(n));
+  if(orphan.length) h+='<details class="mr-note no-print"><summary>'+orphan.length+' saved note'+(orphan.length===1?' is':'s are')+' not shown because the account has no balance on this report. They are kept and will show again if a balance returns.</summary><div style="margin-top:8px">'+orphan.map(n=>'<div><b>'+mrE(n)+'</b>: '+mrE(notes[n])+'</div>').join('')+'</div></details>';
+  return h;
+}
 function renderMgmtInt(){
   const host=document.getElementById('mgmtint-body'); if(!host) return;
   autoUpdateReportDate();
@@ -9455,6 +9556,8 @@ function renderMgmtInt(){
   pages+=page('Statement of Financial Position',mrFSHtml());
   const NT=mrNotesHtml();
   if(NT) pages+=page('Notes to the Management Accounts',NT);
+  pages+=page(MR_AGE.ar.title,mrAgePage('ar',BS,D.x.rd));
+  pages+=page(MR_AGE.ap.title,mrAgePage('ap',BS,D.x.rd));
   host.innerHTML=pages;
 }
 function mrPrint(){
