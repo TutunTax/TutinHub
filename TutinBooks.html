@@ -48,6 +48,7 @@
   .mr-empty{padding:30px;text-align:center;color:var(--ink-light);font-size:13px;background:#fff;border:1px dashed var(--rule);border-radius:10px;}
   .mr-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
   .mr-bar h2{font-size:20px;font-weight:700;} .mr-bar .mr-sub{font-size:13px;color:var(--ink-light);margin-top:2px;}
+  .mr-fs{width:100%;} .mr-fs table{width:100%;} .mr-ro{font:inherit;}
   .mr-page{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:26px 30px;margin-bottom:18px;}
   .mr-title{font-size:18px;font-weight:700;color:var(--accent);padding-bottom:6px;border-bottom:2px solid var(--accent);}
   .mr-subtitle{font-size:12px;color:var(--ink-light);margin:6px 0 14px;}
@@ -9388,6 +9389,33 @@ function mrBSTable(BS){
   if(Math.abs(diff)>1) h+='<div class="mr-warn">The balance sheet is out of balance by '+mrMoney(diff)+'. Check the equity accounts and the report date.</div>';
   return h;
 }
+/* The internal report shows the same Statement of Financial Position and notes as the Financial Statements,
+   by drawing them with the existing statement code and copying the result as read-only content. */
+function mrClean(root,dropNoPrint){
+  root.querySelectorAll('[id]').forEach(e=>e.removeAttribute('id'));
+  if(dropNoPrint) root.querySelectorAll('.no-print,button').forEach(e=>e.remove());
+  root.querySelectorAll('input,textarea,select').forEach(e=>{
+    const t=e.tagName==='SELECT'?((e.options[e.selectedIndex]||{}).text||''):(e.value||'');
+    const sp=document.createElement('span'); sp.textContent=t; sp.className='mr-ro'; e.replaceWith(sp); });
+  root.querySelectorAll('[contenteditable]').forEach(e=>e.removeAttribute('contenteditable'));
+  root.querySelectorAll('[oninput],[onblur],[onchange]').forEach(e=>{ e.removeAttribute('oninput'); e.removeAttribute('onblur'); e.removeAttribute('onchange'); });
+  return root;
+}
+function mrFSHtml(){
+  renderBS();
+  const tb=document.querySelector('#view-bs #bs-table'); if(!tb) return '<div class="mr-empty">The Statement of Financial Position is not available.</div>';
+  const w=document.createElement('div'); w.className='mr-fs'; w.appendChild(tb.cloneNode(true));
+  return mrClean(w,false).outerHTML;
+}
+function mrNotesHtml(){
+  if(!(state.notes||[]).length) return '';
+  renderNotes();
+  const body=document.getElementById('notes-body'); if(!body||!body.children.length) return '';
+  const w=document.createElement('div'); w.className='mr-fs mr-notes'; w.innerHTML=body.innerHTML;
+  mrClean(w,true);
+  w.querySelectorAll('[data-placeholder],.note-body-input').forEach(e=>{ if(!(e.textContent||'').trim()) e.remove(); });
+  return w.outerHTML;
+}
 function renderMgmtInt(){
   const host=document.getElementById('mgmtint-body'); if(!host) return;
   autoUpdateReportDate();
@@ -9424,7 +9452,9 @@ function renderMgmtInt(){
   cls.forEach(c=>{ const S=mrStreamData(c.id); if(S.err) return;
     pages+=page('Profit and Loss — '+mrE(c.name),'<div class="mr-note" style="margin:0 0 10px">Shared expenses are apportioned at '+(S.share*100).toFixed(1)+'% of gross profit.</div>'+mrPLTable(S.rows,'bud')); });
   pages+=page('Profit and Loss — Year on Year',D.hasPY?mrPLTable(D.rows,'py'):'<div class="mr-empty">No prior year transactions are loaded for this book. Import the prior year transactions to see this comparison.</div>');
-  pages+=page('Balance Sheet',mrBSTable(BS));
+  pages+=page('Statement of Financial Position',mrFSHtml());
+  const NT=mrNotesHtml();
+  if(NT) pages+=page('Notes to the Management Accounts',NT);
   host.innerHTML=pages;
 }
 function mrPrint(){
