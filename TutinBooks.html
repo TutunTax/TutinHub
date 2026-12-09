@@ -54,6 +54,17 @@
   .mr-agebar{display:flex;gap:18px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--ink-light);margin:0 0 12px;}
   .mr-age td.nt,.mr-age th.nt{width:30%;text-align:left;vertical-align:top;}
   @media print{.mr-po{display:block !important;}}
+  .mr-exec .mr-tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:10px;}
+  .mr-exec .mr-tile{padding:9px 10px;} .mr-exec .mr-tile-l{font-size:9.5px;} .mr-exec .mr-tile-v{font-size:16px;margin-top:3px;} .mr-exec .mr-tile-s{font-size:9.5px;}
+  .mr-exec-grid{display:flex;flex-direction:column;gap:10px;}
+  .mr-col{display:flex;flex-direction:column;gap:12px;min-width:0;}
+  .mr-exec .mr-panel{padding:9px 12px;} .mr-exec .mr-panel-t{margin-bottom:7px;}
+  .mr-exec .mr-ktable td{padding:2.5px 6px;font-size:11px;} .mr-exec .mr-ktable th{padding:3px 6px;}
+  .mr-kpi2{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start;}
+  .mr-narr-s{font-size:10.5px;line-height:1.4;padding:6px 9px;}
+  @media print{#fs-print-wrap .mr-exec-page .mr-title{margin-bottom:2px;} #fs-print-wrap .mr-exec-page .mr-subtitle{margin-bottom:8px;} #fs-print-wrap .mr-exec{zoom:.9;}}
+  .mr-lline{display:inline-block;width:16px !important;height:0 !important;border-top:2px solid #1f2937;border-radius:0 !important;vertical-align:3px;margin-right:5px;}
+  @media print{#fs-print-wrap .mr-exec .mr-panel,#fs-print-wrap .mr-exec .mr-tile{break-inside:avoid;} .mr-exec .mr-tile,.mr-exec .mr-panel{-webkit-print-color-adjust:exact;print-color-adjust:exact;}}
   .mr-page{background:#fff;border:1px solid var(--rule);border-radius:10px;padding:26px 30px;margin-bottom:18px;}
   .mr-title{font-size:18px;font-weight:700;color:var(--accent);padding-bottom:6px;border-bottom:2px solid var(--accent);}
   .mr-subtitle{font-size:12px;color:var(--ink-light);margin:6px 0 14px;}
@@ -140,6 +151,10 @@
   .sidebar-nav{flex:1;padding:8px 0;}
   .nav-group-label{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-light);padding:10px 14px 4px;margin-top:4px;}
   .nav-group-label:first-child{margin-top:0;}
+  .nav-group-label{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between;}
+  .nav-group-label::after{content:'\25BE';font-size:11px;transition:transform .15s;}
+  .nav-group-label.collapsed::after{transform:rotate(-90deg);}
+  .sidebar-nav .nav-hidden{display:none !important;}
   .sidebar-nav button{display:flex;align-items:center;gap:8px;width:100%;background:none;border:none;cursor:pointer;padding:7px 14px;font-size:13px;font-weight:500;font-family:inherit;color:var(--ink-light);text-align:left;transition:background .12s,color .12s;border-radius:0;}
   .sidebar-nav button:hover:not(:disabled){background:var(--surface);color:var(--ink);}
   .sidebar-nav button.active{background:var(--accent-dim);color:var(--accent);font-weight:600;}
@@ -9244,6 +9259,10 @@ function mrBS(){
   out.groups.eq.lines.push({name:'Current year profit / (loss)',cy:pCY,py:pPY,profit:true});
   out.groups.eq.cy+=pCY; out.groups.eq.py+=pPY;
   out.assets={cy:out.groups.nca.cy+out.groups.ca.cy,py:out.groups.nca.py+out.groups.ca.py};
+  { let ca=0,cl=0;   /* ratios: a credit balance in a current asset is a liability, a debit balance in a current liability is an asset */
+    out.groups.ca.lines.forEach(l=>{ if(l.cy>=0) ca+=l.cy; else cl-=l.cy; });
+    out.groups.cl.lines.forEach(l=>{ if(l.cy>=0) cl+=l.cy; else ca-=l.cy; });
+    out.cur={ca,cl}; }
   out.el={cy:out.groups.eq.cy+out.groups.ncl.cy+out.groups.cl.cy,py:out.groups.eq.py+out.groups.ncl.py+out.groups.cl.py};
   const find=names=>{ const a=state.accounts.filter(a=>names.some(n=>a.name===n)); return a; };
   const bal=(names,side)=>{ let c=0,p=0; find(names).forEach(a=>{ const b=cy[a.name]; if(b) c+=side==='dr'?b.dr-b.cr:b.cr-b.dr; const q=py[a.name]; if(q) p+=side==='dr'?q.dr-q.cr:q.cr-q.dr; }); return {cy:c,py:p}; };
@@ -9259,7 +9278,7 @@ function mrBS(){
 function mrKpis(D,BS){
   const m=mrM(), b=m.kpiBenchmarks, C=mrCalc(D.rows), inc=C.T['Income'], cos=C.T['Cost of Sales'];
   const labour=m.kpiLabour.reduce((t,n)=>t+((D.rows[n]||{}).ytd||0),0);
-  const ca=BS.groups.ca.cy, cl=BS.groups.cl.cy;
+  const ca=BS.cur.ca, cl=BS.cur.cl;
   const rev=inc.ytd, k=[];
   const hasPY=D.hasPY&&inc.py;
   if(D.hasPY){
@@ -9292,55 +9311,74 @@ function mrKDot(k,big){
 }
 
 /* ── Dashboard ── */
+function mrExecHtml(D,BS,C,K){
+  const m=mrM(), inc=C.T['Income'];
+  const tile=(l,v,sub,cls)=>'<div class="mr-tile"><div class="mr-tile-l">'+l+'</div><div class="mr-tile-v '+(cls||'')+'">'+v+'</div><div class="mr-tile-s">'+(sub||'&nbsp;')+'</div></div>';
+  const R=v=>'R '+fmtPL(Math.round(v)).replace('-','0');
+  const cr=BS.cur.cl?BS.cur.ca/BS.cur.cl:null, wc=BS.cur.ca-BS.cur.cl;
+  const kp=id=>K.find(k=>k.id===id)||{};
+  const dd=kp('debtor_days'), cd=kp('creditor_days');
+  let h='<div class="mr-exec"><div class="mr-tiles">'
+   +tile('Revenue',R(inc.ytd),'Budget '+R(inc.by)+(inc.by?' · '+mrPct((inc.ytd-inc.by)/Math.abs(inc.by)):''))
+   +tile('Gross profit',R(C.gp.ytd),'GP % '+mrPct(inc.ytd?C.gp.ytd/inc.ytd:null))
+   +tile('Net profit',R(C.np.ytd),'NP % '+mrPct(inc.ytd?C.np.ytd/inc.ytd:null),C.np.ytd<0?'mr-neg':'')
+   +tile('Cash position',R(BS.cash),'At '+fmtReportDate(D.x.rd))
+   +tile('Current ratio',cr==null?'—':cr.toFixed(2),'Target '+(+m.kpiBenchmarks.current_ratio).toFixed(2))
+   +tile('Working capital',R(wc),'Current assets less liabilities',wc<0?'mr-neg':'')
+   +tile('Debtor days',dd.result==null?'—':Math.round(dd.result)+' days','Target '+Math.round(m.kpiBenchmarks.debtor_days)+' days')
+   +tile('Creditor days',cd.result==null?'—':Math.round(cd.result)+' days','Target '+Math.round(m.kpiBenchmarks.creditor_days)+' days')
+   +'</div>';
+  // revenue chart: actual and budget bars, prior year line
+  const mm=D.x.months, B=state.budgets||{}, idx=D.x.idx;
+  const inc$=a=>a.cat==='Income';
+  const act=mm.map((k,i)=>{ let t=0; if(i<=idx) state.accounts.forEach(a=>{ if(inc$(a)&&D.cyM[a.name]) t+=D.cyM[a.name][k]||0; }); return t; });
+  const bud=mm.map(k=>{ let t=0; state.accounts.forEach(a=>{ if(inc$(a)&&B[a.name]) t+=B[a.name][k]||0; }); return t; });
+  const pyv=D.hasPY?mm.map((k,i)=>{ if(i>idx) return null; const pk=D.x.pyMonths[i]; let t=0; state.accounts.forEach(a=>{ if(inc$(a)&&D.pyM[a.name]) t+=D.pyM[a.name][pk]||0; }); return t; }):[];
+  const mx=Math.max(1,...act,...bud,...pyv.map(v=>v||0)), W=640, H=125, pl=48, pb=22, pt=8, bw=(W-pl)/12, ch=H-pt-pb;
+  let svg='<svg viewBox="0 0 '+W+' '+H+'" class="mr-chart" role="img" aria-label="Revenue against budget and prior year by month">';
+  [0,0.5,1].forEach(f=>{ const y=pt+ch*(1-f); svg+='<line x1="'+pl+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#e5e7eb"/><text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="10" fill="#6b7280">'+(mx*f>=1e6?(mx*f/1e6).toFixed(1)+'m':Math.round(mx*f/1000)+'k')+'</text>'; });
+  mm.forEach((k,i)=>{ const x0=pl+i*bw+bw*0.15, w=bw*0.32, ha=ch*act[i]/mx, hb=ch*bud[i]/mx;
+    svg+='<rect x="'+x0+'" y="'+(pt+ch-hb)+'" width="'+w+'" height="'+hb+'" fill="#cbd5e1" rx="2"><title>Budget '+budMonthLabel(k)+': '+mrMoney(bud[i])+'</title></rect>';
+    svg+='<rect x="'+(x0+w+2)+'" y="'+(pt+ch-ha)+'" width="'+w+'" height="'+ha+'" fill="#840811" rx="2"><title>Actual '+budMonthLabel(k)+': '+mrMoney(act[i])+'</title></rect>';
+    svg+='<text x="'+(pl+i*bw+bw/2)+'" y="'+(H-7)+'" text-anchor="middle" font-size="10" fill="#6b7280">'+budMonthLabel(k).split(' ')[0]+'</text>'; });
+  if(D.hasPY){ const pts=[]; pyv.forEach((v,i)=>{ if(v!==null) pts.push([pl+i*bw+bw/2,pt+ch*(1-v/mx),v,mm[i]]); });
+    if(pts.length){ svg+='<polyline points="'+pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')+'" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
+      pts.forEach(q=>{ svg+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="3" fill="#fff" stroke="#1f2937" stroke-width="1.6"><title>Prior year '+budMonthLabel(q[3]).split(' ')[0]+': '+mrMoney(q[2])+'</title></circle>'; }); } }
+  svg+='</svg>';
+  const legend='<div class="mr-legend"><span><i style="background:#840811"></i>Actual</span><span><i style="background:#cbd5e1"></i>Budget</span>'+(D.hasPY?'<span><i class="mr-lline"></i>Prior year</span>':'')+'</div>';
+  const chart='<div class="mr-panel"><div class="mr-panel-t">Revenue by month</div>'+legend+svg+'</div>';
+  // streams
+  let streams=''; const cls=state.client.multiClass?(state.client.classes||[]):[];
+  if(cls.length){ let sr='';
+    cls.forEach(c=>{ const S=mrStreamData(c.id); if(S.err) return; const sc=mrCalc(S.rows), si=sc.T['Income'];
+      sr+='<tr><td>'+mrE(c.name)+'</td><td class="r">'+mrMoney(si.ytd)+'</td><td class="r">'+mrMoney(sc.gp.ytd)+'</td><td class="r">'+mrPct(si.ytd?sc.gp.ytd/si.ytd:null)+'</td><td class="r">'+mrPct(S.share)+'</td></tr>'; });
+    if(sr) streams='<div class="mr-panel"><div class="mr-panel-t">Revenue streams, year to date</div><table class="mr-ktable"><thead><tr><th>Stream</th><th class="r">Revenue</th><th class="r">Gross profit</th><th class="r">GP %</th><th class="r">Share of shared costs</th></tr></thead><tbody>'+sr+'</tbody></table></div>'; }
+  const narr=(m.narrative||'').trim()?'<div class="mr-panel"><div class="mr-panel-t">Commentary</div><div class="mr-narr mr-narr-s">'+mrE(m.narrative)+'</div></div>':'';
+  // KPI table: two side-by-side blocks inside one full-width panel
+  const blocks=[]; let cur=null;
+  const addRow=(cat,html)=>{ if(!cur||cur.cat!==cat){ cur={cat,rows:[]}; blocks.push(cur); } cur.rows.push(html); };
+  K.forEach(k=>{
+    const d=MR_KPI_DEF.find(x=>x.id===k.id), lab=d?d.label:k.label;
+    addRow(k.cat,'<tr><td>'+lab+'</td><td class="r"><b>'+mrKFmt(k.result,k.fmt)+'</b></td><td class="r mr-muted">'+mrKFmt(k.bench,k.fmt)+'</td><td class="c">'+mrKDot(k)+'</td></tr>');
+    if(k.id==='vat_rate'){
+      addRow('Compliance and governance','<tr><td>Tax clearance status</td><td></td><td></td><td class="c"><span class="mr-dot" style="background:'+(m.kpiManual.tax_clearance?'#16a34a':'#dc2626')+'"></span></td></tr>');
+      addRow('Compliance and governance','<tr><td>CIPC annual return month</td><td class="r"><b>'+mrE(m.kpiManual.cipc_month||'—')+'</b></td><td></td><td></td></tr>'); } });
+  const nrows=b=>b.rows.length+1, tot=blocks.reduce((a,b)=>a+nrows(b),0);
+  let sp=1, bestD=1e9, run=0;
+  for(let q=1;q<blocks.length;q++){ run+=nrows(blocks[q-1]); const d=Math.abs(tot-2*run); if(d<bestD){ bestD=d; sp=q; } }
+  const tbl=bs=>'<table class="mr-ktable"><thead><tr><th>Measure</th><th class="r">Result</th><th class="r">Target</th><th class="c"></th></tr></thead><tbody>'+bs.map(b=>'<tr class="mr-kcat"><td colspan="4">'+b.cat+'</td></tr>'+b.rows.join('')).join('')+'</tbody></table>';
+  const kpi='<div class="mr-panel"><div class="mr-panel-t">KPI scorecard</div><div class="mr-kpi2">'+tbl(blocks.slice(0,sp))+tbl(blocks.slice(sp))+'</div></div>';
+  h+='<div class="mr-exec-grid">'+chart+kpi+streams+narr+'</div>';
+  if(!D.hasPY) h+='<div class="mr-note">No prior year transactions are loaded, so growth KPIs and the prior year line are left out.</div>';
+  return h+'</div>';
+}
 function renderMgmtDash(){
   const host=document.getElementById('mgmtdash-body'); if(!host) return;
   const D=mrData(null);
   if(D.err){ host.innerHTML='<div class="mr-empty">'+mrE(D.err)+'</div>'; return; }
-  const BS=mrBS(), C=mrCalc(D.rows), K=mrKpis(D,BS), inc=C.T['Income'];
+  const BS=mrBS(), C=mrCalc(D.rows), K=mrKpis(D,BS);
   document.getElementById('mgmtdash-sub').textContent=(state.client.name||'')+' · '+mrMonthName(D.x.rm)+' · year to date';
-  const tile=(l,v,s,cls)=>'<div class="mr-tile"><div class="mr-tile-l">'+l+'</div><div class="mr-tile-v '+(cls||'')+'">'+v+'</div><div class="mr-tile-s">'+(s||'')+'</div></div>';
-  const R=v=>'R '+fmtPL(Math.round(v)).replace('-','0');
-  const cr=BS.groups.cl.cy?BS.groups.ca.cy/BS.groups.cl.cy:null, wc=BS.groups.ca.cy-BS.groups.cl.cy;
-  const kp=id=>K.find(k=>k.id===id)||{};
-  const dd=kp('debtor_days'), cd=kp('creditor_days');
-  let h='<div class="mr-tiles">'
-   +tile('Revenue',R(inc.ytd),'Budget '+R(inc.by)+(inc.by?' · '+mrPct((inc.ytd-inc.by)/Math.abs(inc.by))+' vs budget':''))
-   +tile('Gross profit',R(C.gp.ytd),'GP % '+mrPct(inc.ytd?C.gp.ytd/inc.ytd:null))
-   +tile('Net profit',R(C.np.ytd),'NP % '+mrPct(inc.ytd?C.np.ytd/inc.ytd:null),C.np.ytd<0?'mr-neg':'')
-   +tile('Cash position',R(BS.cash),'Bank and cash at '+fmtReportDate(D.x.rd))
-   +tile('Current ratio',cr==null?'—':cr.toFixed(2),'Target at least '+(+mrM().kpiBenchmarks.current_ratio).toFixed(2))
-   +tile('Working capital',R(wc),'Current assets less current liabilities',wc<0?'mr-neg':'')
-   +tile('Debtor days',dd.result==null?'—':Math.round(dd.result)+' days','Target at most '+Math.round(mrM().kpiBenchmarks.debtor_days)+' days')
-   +tile('Creditor days',cd.result==null?'—':Math.round(cd.result)+' days','Target at most '+Math.round(mrM().kpiBenchmarks.creditor_days)+' days')
-   +'</div>';
-  // chart: revenue actual vs budget by month
-  const mm=D.x.months, B=state.budgets||{};
-  const act=mm.map(k=>{ let t=0; state.accounts.forEach(a=>{ if(a.cat==='Income'&&D.cyM[a.name]) t+=D.cyM[a.name][k]||0; }); return k<=D.x.rm?t:0; });
-  const bud=mm.map(k=>{ let t=0; state.accounts.forEach(a=>{ if(a.cat==='Income'&&B[a.name]) t+=B[a.name][k]||0; }); return t; });
-  const mx=Math.max(1,...act,...bud), W=720, H=220, pl=54, pb=26, pt=10, bw=(W-pl)/12;
-  let svg='<svg viewBox="0 0 '+W+' '+H+'" class="mr-chart" role="img" aria-label="Revenue against budget by month">';
-  [0,0.5,1].forEach(f=>{ const y=pt+(H-pt-pb)*(1-f); svg+='<line x1="'+pl+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#e5e7eb"/><text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="10" fill="#6b7280">'+(mx*f>=1e6?(mx*f/1e6).toFixed(1)+'m':Math.round(mx*f/1000)+'k')+'</text>'; });
-  mm.forEach((k,i)=>{ const x0=pl+i*bw+bw*0.15, w=bw*0.32, ch=H-pt-pb;
-    const ha=ch*act[i]/mx, hb=ch*bud[i]/mx;
-    svg+='<rect x="'+x0+'" y="'+(pt+ch-hb)+'" width="'+w+'" height="'+hb+'" fill="#cbd5e1" rx="2"><title>Budget '+budMonthLabel(k)+': '+mrMoney(bud[i])+'</title></rect>';
-    svg+='<rect x="'+(x0+w+2)+'" y="'+(pt+ch-ha)+'" width="'+w+'" height="'+ha+'" fill="#840811" rx="2"><title>Actual '+budMonthLabel(k)+': '+mrMoney(act[i])+'</title></rect>';
-    svg+='<text x="'+(pl+i*bw+bw/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="10" fill="#6b7280">'+budMonthLabel(k).split(' ')[0]+'</text>'; });
-  svg+='</svg>';
-  h+='<div class="mr-two"><div class="mr-panel"><div class="mr-panel-t">Revenue against budget</div><div class="mr-legend"><span><i style="background:#840811"></i>Actual</span><span><i style="background:#cbd5e1"></i>Budget</span></div>'+svg+'</div>';
-  let kr=''; let lastc='';
-  K.forEach(k=>{ if(k.cat!==lastc){ lastc=k.cat; kr+='<tr class="mr-kcat"><td colspan="4">'+k.cat+'</td></tr>'; }
-    kr+='<tr><td>'+k.label+'</td><td class="r"><b>'+mrKFmt(k.result,k.fmt)+'</b></td><td class="r mr-muted">'+mrKFmt(k.bench,k.fmt)+'</td><td class="c">'+mrKDot(k)+'</td></tr>'; });
-  h+='<div class="mr-panel"><div class="mr-panel-t">KPI scorecard</div><table class="mr-ktable"><thead><tr><th>Measure</th><th class="r">Result</th><th class="r">Target</th><th class="c"></th></tr></thead><tbody>'+kr+'</tbody></table></div></div>';
-  // streams
-  const cls=state.client.multiClass?(state.client.classes||[]):[];
-  if(cls.length){
-    let sr='';
-    cls.forEach(c=>{ const S=mrStreamData(c.id); if(S.err) return; const sc=mrCalc(S.rows), si=sc.T['Income'];
-      sr+='<tr><td>'+mrE(c.name)+'</td><td class="r">'+mrMoney(si.ytd)+'</td><td class="r">'+mrMoney(sc.gp.ytd)+'</td><td class="r">'+mrPct(si.ytd?sc.gp.ytd/si.ytd:null)+'</td><td class="r">'+mrPct(S.share)+'</td></tr>'; });
-    h+='<div class="mr-panel" style="margin-top:16px"><div class="mr-panel-t">Revenue streams, year to date</div><table class="mr-ktable"><thead><tr><th>Stream</th><th class="r">Revenue</th><th class="r">Gross profit</th><th class="r">GP %</th><th class="r">Share of shared costs</th></tr></thead><tbody>'+sr+'</tbody></table></div>';
-  }
-  if(!D.hasPY) h+='<div class="mr-note">No prior year transactions are loaded, so growth KPIs and year-on-year columns are left out.</div>';
-  host.innerHTML=h;
+  host.innerHTML=mrExecHtml(D,BS,C,K);
 }
 
 /* ── Internal management report ── */
@@ -9532,22 +9570,8 @@ function renderMgmtInt(){
   pages+=page('', '<div class="mr-cover">'+(logo?'<img src="'+logo+'" class="mr-logo" alt="">':'')+'<div class="mr-cover-t">Monthly Management Report</div><div class="mr-cover-c">'+mrE(state.client.name||'')+'</div>'
     +'<div class="mr-cover-m">Reporting period: <b>'+mrMonthName(D.x.rm)+'</b><br>Report date: <b>'+rdl+'</b><br>'+((s.compilerName||s.practiceName)?'Prepared by: <b>'+mrE(s.compilerName||s.practiceName)+'</b><br>':'')+'Date prepared: <b>'+fmtReportDate(new Date().toISOString().slice(0,10))+'</b></div>'
     +'<div class="mr-cover-f">Unreviewed management information prepared for internal use. It is not Annual Financial Statements.</div></div>','mr-cover-page');
-  // executive summary
-  const R=v=>'R '+fmtPL(Math.round(v)).replace('-','0');
-  const cr=BS.groups.cl.cy?BS.groups.ca.cy/BS.groups.cl.cy:0, wc=BS.groups.ca.cy-BS.groups.cl.cy;
-  const kp=id=>K.find(k=>k.id===id)||{};
-  const tiles='<div class="mr-tiles mr-tiles-s">'
-    +[['Revenue YTD',R(inc.ytd)],['Gross profit %',mrPct(inc.ytd?C.gp.ytd/inc.ytd:0)],['Net profit %',mrPct(inc.ytd?C.np.ytd/inc.ytd:0)],['Current ratio',cr.toFixed(2)],['Cash position',R(BS.cash)],['Working capital',R(wc)],['Debtor days',kp('debtor_days').result==null?'—':Math.round(kp('debtor_days').result)+' days'],['Creditor days',kp('creditor_days').result==null?'—':Math.round(kp('creditor_days').result)+' days']]
-      .map(t=>'<div class="mr-tile"><div class="mr-tile-l">'+t[0]+'</div><div class="mr-tile-v">'+t[1]+'</div></div>').join('')+'</div>';
-  let kr='', lastc='';
-  K.forEach(k=>{ if(k.cat!==lastc){ lastc=k.cat; kr+='<tr class="mr-sec"><td colspan="4">'+k.cat+'</td></tr>'; }
-    kr+='<tr><td style="padding-left:16px">'+k.label+'</td><td class="r"><b>'+mrKFmt(k.result,k.fmt)+'</b></td><td class="r mr-muted">'+mrKFmt(k.bench,k.fmt)+'</td><td class="c">'+mrKDot(k,true)+'</td></tr>';
-    if(k.id==='vat_rate'){
-      kr+='<tr class="mr-sec"><td colspan="4">COMPLIANCE AND GOVERNANCE</td></tr>'
-        +'<tr><td style="padding-left:16px">Tax clearance status</td><td></td><td></td><td class="c"><span class="mr-dot mr-dot-l" style="background:'+(m.kpiManual.tax_clearance?'#16a34a':'#dc2626')+'"></span></td></tr>'
-        +'<tr><td style="padding-left:16px">CIPC annual return month</td><td class="r"><b>'+mrE(m.kpiManual.cipc_month||'—')+'</b></td><td></td><td></td></tr>'; } });
-  const narr=(m.narrative||'').trim()?'<div class="mr-narr-t">Key observations and monthly commentary</div><div class="mr-narr">'+mrE(m.narrative)+'</div>':'';
-  pages+=page('Executive Summary',tiles+'<table class="mr-table mr-kt"><thead><tr><th>KPI</th><th>Result</th><th>Target</th><th style="text-align:center">Status</th></tr></thead><tbody>'+kr+'</tbody></table>'+narr);
+  // executive summary: the same page as the Dashboard
+  pages+=page('Executive Summary',mrExecHtml(D,BS,C,K),'mr-exec-page');
   pages+=page('Profit and Loss',mrPLTable(D.rows,'bud'));
   const cls=state.client.multiClass?(state.client.classes||[]):[];
   cls.forEach(c=>{ const S=mrStreamData(c.id); if(S.err) return;
@@ -9886,6 +9910,33 @@ let _cblCashbookId = null;  // which cashbook is open in the lines view
 let _cblEditLineId = null;  // line being edited in the line modal
 let _cblSplitLineId = null; // line being edited in the split modal
 
+
+// ── Collapsible left menu sections ──
+(function(){
+  const KEY='tb_nav_collapsed';
+  function load(){ try{ return JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){ return []; } }
+  function save(a){ try{ localStorage.setItem(KEY,JSON.stringify(a)); }catch(e){} }
+  function items(lbl){ const out=[]; let n=lbl.nextElementSibling; while(n&&!n.classList.contains('nav-group-label')){ out.push(n); n=n.nextElementSibling; } return out; }
+  function apply(lbl,collapsed){ lbl.classList.toggle('collapsed',collapsed); items(lbl).forEach(el=>el.classList.toggle('nav-hidden',collapsed)); }
+  function init(){
+    const nav=document.querySelector('.sidebar-nav'); if(!nav||nav._colInit) return; nav._colInit=true;
+    const closed=load();
+    nav.querySelectorAll('.nav-group-label').forEach(lbl=>{
+      const name=lbl.textContent.trim();
+      lbl.title='Click to collapse or expand';
+      apply(lbl,closed.includes(name));
+      lbl.addEventListener('click',()=>{
+        const c=!lbl.classList.contains('collapsed'); apply(lbl,c);
+        const cur=load().filter(x=>x!==name); if(c) cur.push(name); save(cur);
+      });
+    });
+    // a section opens by itself when one of its pages becomes active
+    new MutationObserver(ms=>{ ms.forEach(m=>{ const b=m.target; if(b.classList&&b.classList.contains('active')&&b.classList.contains('nav-hidden')){
+      let n=b.previousElementSibling; while(n&&!n.classList.contains('nav-group-label')) n=n.previousElementSibling; if(n) apply(n,false); } }); })
+      .observe(nav,{subtree:true,attributes:true,attributeFilter:['class']});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
 // ── Navigation ──
 function openCashbookLines(cbId){
   _cblCashbookId = cbId;
