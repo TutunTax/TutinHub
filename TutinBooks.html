@@ -4961,14 +4961,14 @@ function renderBS(){
       g.ncpNames.forEach(n=>{
         if(!cy[n]||allLinkedNames.has(n)) return;
         allLinkedNames.add(n);
-        borrowNcpCYTot+=Math.abs(cy[n].cr-cy[n].dr);
-        borrowNcpPYTot+=Math.abs(py[n].cr-py[n].dr);
+        borrowNcpCYTot+=Math.max(0,cy[n].cr-cy[n].dr);
+        borrowNcpPYTot+=Math.max(0,py[n].cr-py[n].dr);
       });
       g.cpNames.forEach(n=>{
         if(!cy[n]||allLinkedNames.has(n)) return;
         allLinkedNames.add(n);
-        borrowCpCYTot+=Math.abs(cy[n].cr-cy[n].dr);
-        borrowCpPYTot+=Math.abs(py[n].cr-py[n].dr);
+        borrowCpCYTot+=Math.max(0,cy[n].cr-cy[n].dr);
+        borrowCpPYTot+=Math.max(0,py[n].cr-py[n].dr);
       });
     });
     if(Math.abs(borrowNcpCYTot)>=0.005||Math.abs(borrowNcpPYTot)>=0.005)
