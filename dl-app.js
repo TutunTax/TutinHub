@@ -220,9 +220,14 @@ function tbPostHtml(d) {
   const k = d.l.cfgKey, c = d.cfg; const ms = d.plan.months.filter(m => Math.abs(m.amount) >= 0.005);
   const tot = E.round2(ms.reduce((s, m) => s + m.amount, 0));
   const opts = (c.tbAccts || []).map(a => `<option value="${a.id}"${a.id === c.tbInterestId ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
-  return `<div class="row" style="margin-top:12px"><div>Interest income account in TutinBooks <select data-a="tbint" data-k="${esc(k)}"><option value="">— choose —</option>${opts}</select></div>
+  return `<div class="row" style="margin-top:12px"><button class="btn sec" data-a="tb-sync" data-k="${esc(k)}">Update from TutinBooks</button><div>Interest income account in TutinBooks <select data-a="tbint" data-k="${esc(k)}"><option value="">— choose —</option>${opts}</select></div>
     ${ms.length ? `<button class="btn" data-a="tb-post" data-k="${esc(k)}"${c.tbInterestId ? '' : ' disabled'}>Post ${ms.length} month${ms.length === 1 ? '' : 's'} to TutinBooks</button><span class="muted">Net ${fmt(tot)}. Positive: owed to the shareholder; negative: charged to the shareholder.</span>` : ''}</div>
     ${opts ? '' : '<div class="note warn">There is no Income or Other Income account in the TutinBooks chart of accounts yet. Add one (e.g. Interest on Shareholders Loan) in TutinBooks, save, then reload this page.</div>'}`;
+}
+function tbAdjHtml(d) {
+  const k = d.l.cfgKey, c = d.cfg; const diffs = d.recon.filter(x => Math.abs(x.outstanding) >= 0.005); if (!diffs.length) return '';
+  const set = adjSel[k] || new Set(); const picked = diffs.filter(x => set.has(x.month));
+  return `<div class="row" style="margin-top:10px"><button class="lnk" data-a="adj-all" data-k="${esc(k)}">Tick all differences</button><button class="btn" data-a="tb-adj" data-k="${esc(k)}"${c.tbInterestId ? '' : ' disabled'}>Post ticked adjustments to TutinBooks</button><span class="muted">${picked.length} of ${diffs.length} ticked; each is posted as one adjusting journal dated ${E.dmy(E.eom(E.ym(asAt) + '-01'))}.</span></div>`;
 }
 function vInt() {
   let h = `<div class="card"><div class="row"><div class="grow"><h2>${esc(client.name)} — interest</h2><div class="muted">Compares the interest posted with the interest calculated from the lines you have approved, and adds what is missing as drafts on the statement.</div></div>
@@ -240,6 +245,7 @@ function vInt() {
     } else h += `<div class="muted">No new months to accrue.</div>`;
     if (d.cfg.tbLinked) h += tbPostHtml(d);
     h += `<div class="muted" style="margin-top:8px">Posted vs calculated — last ${d.recon.length} months</div><table class="sm"><tr><th>Month</th><th class="n">Posted</th><th class="n">Drafted</th><th class="n">Calculated</th><th class="n">Still to add</th><th>Adjust</th></tr>${d.recon.map(c => `<tr><td>${E.MONLONG[+c.month.slice(5) - 1].slice(0, 3)} ${c.month.slice(0, 4)}</td><td class="n">${fmt(c.posted)}</td><td class="n">${fmt(c.drafted, true)}</td><td class="n">${fmt(c.calc)}</td><td class="n" style="${Math.abs(c.outstanding) >= 0.005 ? 'color:var(--maroon);font-weight:600' : ''}">${fmt(c.outstanding)}</td><td>${Math.abs(c.outstanding) >= 0.005 ? `<input type="checkbox" data-a="adj" data-k="${esc(d.l.cfgKey)}" data-m="${c.month}" ${set.has(c.month) ? 'checked' : ''}>` : ''}</td></tr>`).join('')}</table></div>`;
+    if (d.cfg.tbLinked) h += tbAdjHtml(d);
     if (diffs.length && !d.cfg.tbLinked) any = true;
   });
   if (canEdit()) h += `<div class="card"><button class="btn" data-a="make-drafts"${any ? '' : ' disabled'}>Create interest entries as drafts</button><span class="muted"> — new months plus the ticked adjustments are added to the statement as drafts; nothing counts until you approve it there.</span></div>`;
@@ -353,6 +359,19 @@ document.addEventListener('click', async e => {
       if (!window.confirm(`Post ${ms.length} monthly interest journal${ms.length === 1 ? '' : 's'} (${E.dmy(ms[0].date)} to ${E.dmy(ms[ms.length - 1].date)}, net ${fmt(E.round2(ms.reduce((s, m) => s + m.amount, 0)))}) into TutinBooks?`)) return;
       busy = 'Posting to TutinBooks…'; render();
       try { const n = await api.postTb(clientId, k, ms.map(m => ({ month: m.month, date: m.date, amount: m.amount, desc: m.desc }))); await api.syncTb(clientId, k); await reloadAccount(k); notes = ['Done — ' + n + ' journal' + (n === 1 ? '' : 's') + ' posted to TutinBooks. Reload TutinBooks to see them.']; }
+      catch (er) { notes = [er.message]; }
+      busy = ''; render();
+    }
+    else if (a === 'adj-all') { const k = t.dataset.k; const d = intData().find(x => x.l.cfgKey === k); adjSel[k] = new Set(d.recon.filter(x => Math.abs(x.outstanding) >= 0.005).map(x => x.month)); render(); }
+    else if (a === 'tb-adj') {
+      const k = t.dataset.k; const d = intData().find(x => x.l.cfgKey === k); if (!d) return;
+      const set = adjSel[k] || new Set(); const ds = d.recon.filter(x => set.has(x.month) && Math.abs(x.outstanding) >= 0.005);
+      if (!ds.length) { notes = ['Tick the months to adjust first.']; render(); return; }
+      const adjMonth = E.ym(asAt), adjDate = E.eom(adjMonth + '-01');
+      const rows = ds.map(x => { const [y, mo] = x.month.split('-'); return { month: x.month, date: adjDate, amount: x.outstanding, suffix: 'adj-' + adjMonth, desc: `Interest adjustment ${E.MONLONG[+mo - 1].slice(0, 3)} ${y} (posted ${fmt(E.round2(x.posted + x.drafted))}, calculated ${fmt(x.calc)}) - ${accLabel(d.l)}` }; });
+      if (!window.confirm(`Post ${rows.length} adjusting journal${rows.length === 1 ? '' : 's'} dated ${E.dmy(adjDate)}, net ${fmt(E.round2(rows.reduce((q, r) => q + r.amount, 0)))}, into TutinBooks?`)) return;
+      busy = 'Posting to TutinBooks…'; render();
+      try { const n = await api.postTb(clientId, k, rows); await api.syncTb(clientId, k); await reloadAccount(k); adjSel[k] = new Set(); notes = ['Done — ' + n + ' adjusting journal' + (n === 1 ? '' : 's') + ' posted to TutinBooks. Reload TutinBooks to see them.']; }
       catch (er) { notes = [er.message]; }
       busy = ''; render();
     }
