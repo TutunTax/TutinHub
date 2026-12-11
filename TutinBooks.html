@@ -6047,6 +6047,21 @@ function _shlGenerateNarrative(rows){
   return rows.filter(r=>r.label||r.acct).map(r=>_shlRowNarrative(r)).join('\n\n');
 }
 
+function _shlMovements(acctName){
+  // Debits and credits posted to the account in the selected financial year (current year only).
+  const selCY=getSelectedCY(), endM=getFYEndMonth(), cyDate=state.client.reportDate||'', pyDate=state.client.priorYearDate||'';
+  let dr=0, cr=0;
+  state.transactions.forEach(txn=>{
+    const fy=txn.fy || (selCY&&endM ? fyFromDate(txn.date,endM) : null);
+    const n=parseInt(fy,10)||0;
+    const isCY = selCY ? n===parseInt(selCY,10) : (!pyDate || txn.date>pyDate);
+    if(!isCY) return;
+    if(cyDate && txn.date>cyDate) return;
+    txn.lines.forEach(l=>{ if(l.account===acctName){ dr+=l.debit||0; cr+=l.credit||0; } });
+  });
+  return {dr,cr};
+}
+
 function renderShareholdersNote(note, i, container){
   const {py, cy} = getBalancesSplit();
   const hasPY = !!state.client.priorYearDate;
@@ -6099,8 +6114,14 @@ function renderShareholdersNote(note, i, container){
   rows.forEach((r,ri)=>{
     const opening  = acctBalance(py, r.acct);
     const closing  = acctBalance(cy, r.acct);
-    const advances   = Math.round(r.advancesCY||0);
-    const repayments = Math.round(r.repaymentsCY||0);
+    let advances   = Math.round(r.advancesCY||0);
+    let repayments = Math.round(r.repaymentsCY||0);
+    const linkedAcct = r.acct ? state.accounts.find(x=>x.name===r.acct) : null;
+    if(linkedAcct){   // advances and repayments come straight from the journals of the year
+      const mv=_shlMovements(r.acct);
+      if(linkedAcct.cat==='Shareholders Loan Asset'){ advances=Math.round(mv.dr); repayments=Math.round(mv.cr); }
+      else { advances=Math.round(mv.cr); repayments=Math.round(mv.dr); }
+    }
     const computed   = opening + advances - repayments;
     const reconOK    = !r.acct || Math.abs(computed - closing) < 2;
     if(r.acct && !reconOK) hasReconError = true;
@@ -6123,13 +6144,13 @@ function renderShareholdersNote(note, i, container){
       <td class="num">${fmtPL(opening)}</td>
       <td class="num">
         <span class="print-only">${advances?fmtAmt(advances):'-'}</span>
-        <input type="number" class="no-print ppe-disp-input" value="${advances}" step="1" min="0"
-          oninput="state.notes[${i}].rows[${ri}].advancesCY=+this.value||0" onblur="renderNotes()" style="width:90px;text-align:right">
+        ${linkedAcct?`<span class="no-print">${advances?fmtAmt(advances):'-'}</span>`:`<input type="number" class="no-print ppe-disp-input" value="${advances}" step="1" min="0"
+          oninput="state.notes[${i}].rows[${ri}].advancesCY=+this.value||0" onblur="renderNotes()" style="width:90px;text-align:right">`}
       </td>
       <td class="num">
         <span class="print-only">${repayments?'('+fmtAmt(repayments)+')':'-'}</span>
-        <input type="number" class="no-print ppe-disp-input" value="${repayments}" step="1" min="0"
-          oninput="state.notes[${i}].rows[${ri}].repaymentsCY=+this.value||0" onblur="renderNotes()" style="width:90px;text-align:right">
+        ${linkedAcct?`<span class="no-print">${repayments?'('+fmtAmt(repayments)+')':'-'}</span>`:`<input type="number" class="no-print ppe-disp-input" value="${repayments}" step="1" min="0"
+          oninput="state.notes[${i}].rows[${ri}].repaymentsCY=+this.value||0" onblur="renderNotes()" style="width:90px;text-align:right">`}
       </td>
       <td class="num" style="font-weight:600">${fmtPL(closing)}</td>
     </tr>

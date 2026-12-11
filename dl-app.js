@@ -27,6 +27,7 @@ const api = {
   applyImport: p => ok(sb.rpc('dl_apply_import', p)),
   markExported: (client, ids) => ok(sb.rpc('dl_mark_exported', { p_client: client, p_ids: ids })),
   logRun: row => ok(sb.from('dl_runs').insert(row)),
+  syncTb: (id, key) => ok(sb.rpc('dl_sync_tb', { p_client: id, p_sage_key: key })),
   saveSettings: (id, payload) => ok(sb.rpc('dl_save_settings', { p_client: id, p: payload })),
   savePrime: rows => ok(sb.rpc('dl_save_prime', { p: rows })),
   saveOfficial: rows => ok(sb.rpc('dl_save_official', { p: rows }))
@@ -68,11 +69,11 @@ async function selectClient(id) {
   const [prime, accts, rn, st, off] = await Promise.all([api.prime(), api.accounts(id), api.runs(id), api.settings(id), api.official()]);
   settings = { prime: prime.map(p => ({ from: p.effective_from, rate: +p.rate })), accounts: {}, expenseAccount: (st && st.expense_account) || '', refPrefix: (st && st.ref_prefix) || 'INTJNL', fyeMonth: fyeOf(client) };
   settings.official = off.map(p => ({ from: p.effective_from, rate: +p.rate })); settings.prime.official = settings.official;   // the engine reads Table 3 rates from here
-  accts.forEach(a => { settings.accounts[a.sage_key] = { dbId: a.id, opening: +a.opening_balance || 0, openingDate: a.opening_date, sageName: a.sage_account_name, label: a.label, descPrefix: a.desc_prefix, loanAccount: a.sage_ledger_account, rates: (a.dl_rates || []).map(r => ({ from: r.effective_from, basis: r.basis, value: +r.value })).sort((x, y) => x.from < y.from ? -1 : 1) }; });
+  accts.forEach(a => { settings.accounts[a.sage_key] = { dbId: a.id, opening: +a.opening_balance || 0, openingDate: a.opening_date, sageName: a.sage_account_name, label: a.label, descPrefix: a.desc_prefix, loanAccount: a.sage_ledger_account, twoWay: !!a.charge_debit, tbLinked: !!a.tb_account_id, rates: (a.dl_rates || []).map(r => ({ from: r.effective_from, basis: r.basis, value: +r.value })).sort((x, y) => x.from < y.from ? -1 : 1) }; });
   runs = rn; primeDirty = false; officialDirty = false;
   const imps = await api.lastImports(id); const lastImp = {}; imps.forEach(i => { if (!lastImp[i.account_id]) lastImp[i.account_id] = i; });
   const nl = [];
-  for (const a of accts) { const k = a.sage_key; const ent = await api.entries(a.id); if (ent.length) nl.push(makeLoaded(k, ent, lastImp[a.id])); }
+  for (const a of accts) { const k = a.sage_key; const ent = await api.entries(a.id); if (ent.length || a.tb_account_id) nl.push(makeLoaded(k, ent, lastImp[a.id])); }
   nl.sort((x, y) => x.acct.name.localeCompare(y.acct.name)); loaded = nl;
   acctKey = loaded.length ? loaded[0].cfgKey : null;
 }
@@ -131,6 +132,7 @@ const BADGE = { posted: 'ok', pending: 'todo', draft: 'todo', imported: 'todo', 
 // ---------- the statement ----------
 function vStmt() {
   let h = `<div class="card"><div class="row"><div class="grow"><h2>${esc(client.name)} — statement</h2><div class="muted">Add, edit or delete lines here. Lines that are not approved do not count in the balance or the interest.</div></div></div>
+  ${(curLoaded() && settings.accounts[curLoaded().cfgKey].tbLinked) ? `<div class="row" style="margin-top:12px"><button class="btn" data-a="tb-sync" data-k="${esc(curLoaded().cfgKey)}">Update from TutinBooks</button><span class="muted">Replaces the lines that came from TutinBooks; your interest lines are kept.</span></div>` : ''}
   ${canEdit() ? `<div class="drop" id="drop" data-a="pick" style="margin-top:12px"><b>Import Sage ledger files</b> or drop them here — differences are added as drafts for your approval<input id="fin" type="file" multiple accept=".xls,.xlsx,.html,.htm,.csv" class="hidden"></div>` : ''}${noteHtml()}</div>`;
   Object.keys(reviews).forEach(k => { h += vReview(k); });
   if (!loaded.length) return h + `<div class="note info">No ledgers saved for this client yet. Import the Sage exports above.</div>`;
@@ -330,6 +332,7 @@ document.addEventListener('click', async e => {
     else if (a === 'imp-all') { const rv = reviews[t.dataset.k]; rv.accept = t.dataset.v === '1' ? new Set(rv.diff.toAdd.map((_, i) => i)) : new Set(); render(); }
     else if (a === 'imp-cancel') { delete reviews[t.dataset.k]; render(); }
     else if (a === 'imp-apply') { busy = 'Saving…'; render(); try { await applyReview(t.dataset.k); } catch (er) { notes = [er.message]; } busy = ''; render(); }
+    else if (a === 'tb-sync') { busy = 'Reading TutinBooks…'; render(); try { const n = await api.syncTb(clientId, t.dataset.k); await reloadAccount(t.dataset.k); notes = ['Done — ' + n + ' lines read from TutinBooks.']; } catch (er) { notes = [er.message]; } busy = ''; render(); }
     else if (a === 'add-open') { addOpen = true; editId = null; render(); }
     else if (a === 'line-cancel') { addOpen = false; editId = null; render(); }
     else if (a === 'edit') { editId = +t.dataset.id; addOpen = false; render(); }

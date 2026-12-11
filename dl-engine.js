@@ -103,8 +103,8 @@ const Engine = (() => {
       while (p < ev.length && ev[p][0] <= d - 1) { bal = round2(bal + ev[p][1]); p++; }
       const day = iso(d); const rate = rateOn(day, cfg, prime);
       if (rate == null) { warns.push({ t: 'norate', day }); continue; }
-      const useBal = bal > 0 ? bal : 0;
-      if (bal < 0 && !warns.some(w => w.t === 'debit')) warns.push({ t: 'debit', day, bal });
+      const useBal = (bal > 0 || cfg.twoWay) ? bal : 0;   // twoWay: a debit balance (the shareholder owes the company) is charged too, as a negative amount
+      if (bal < 0 && !cfg.twoWay && !warns.some(w => w.t === 'debit')) warns.push({ t: 'debit', day, bal });
       const amt = useBal * rate / 100 / 365;
       const last = segs[segs.length - 1];
       if (last && last.bal === useBal && last.rate === rate && last.toN === d - 1) { last.to = day; last.toN = d; last.days++; last.interest += amt; }
