@@ -17,7 +17,7 @@ const api = {
   accounts: id => ok(sb.from('dl_accounts').select('*, dl_rates(effective_from,basis,value)').eq('client_id', id).order('label')),
   coa: id => ok(sb.from('client_accounts').select('account_name').eq('client_id', id).order('account_name')),
   settings: id => ok(sb.from('dl_settings').select('*').eq('client_id', id).maybeSingle()),
-  runs: id => ok(sb.from('dl_runs').select('reference,journal_date,total,created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(10)),
+  runs: id => ok(sb.from('dl_runs').select('reference,journal_date,total,created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(60)),
   entries: async accId => { const out = []; for (let from = 0; ; from += 1000) { const r = await ok(sb.from('dl_entries').select('id,seq,entry_date,entity,ref,entry_type,description,debit,credit,balance,in_sage,origin,approved,removed,sage_original,exported_at').eq('account_id', accId).order('entry_date').order('seq').range(from, from + 999)); out.push(...r); if (r.length < 1000) break; } return out; },
   lastImports: id => ok(sb.from('dl_imports').select('account_id,file_name,imported_at,row_count').eq('client_id', id).order('imported_at', { ascending: false }).limit(200)),
   saveEntry: p => ok(sb.rpc('dl_save_entry', p)),
@@ -243,16 +243,25 @@ function qboHtml(d) {
   const k = d.l.cfgKey, c = d.cfg, dis = canEdit() ? '' : ' disabled'; const { ms, adj } = qboLines(d);
   let h = `<div class="muted">Download a CSV for each month, post it in QuickBooks, then import the QuickBooks journal report into TutinBooks. One date per file. ${qboCoa.length} QuickBooks account${qboCoa.length === 1 ? '' : 's'} loaded from Bill Review.</div>
   <div class="row" style="margin-top:6px"><div>Interest account (debit) ${qboSel('data-a="expacct"', settings.expenseAccount, dis)}</div><div>Loan account (credit) ${qboSel('data-a="loanacct" data-k="' + esc(k) + '"', c.loanAccount || '', dis)}</div></div>`;
-  ms.forEach((m, i) => { h += `<div class="row" style="margin-top:6px"><span class="grow">${esc(E.MONLONG[+m.month.split('-')[1] - 1])} ${m.month.slice(0, 4)} · ${E.dmy(m.date)} · ${fmt(m.amount)}</span><button class="btn" data-a="qbo-month" data-k="${esc(k)}" data-i="${i}">Download QuickBooks CSV</button></div>`; });
-  if (adj.length) h += `<div class="row" style="margin-top:6px"><span class="grow">${adj.length} ticked adjustment${adj.length === 1 ? '' : 's'} · ${E.dmy(E.eom(E.ym(asAt) + '-01'))} · ${fmt(E.round2(adj.reduce((q, x) => q + x.outstanding, 0)))}</span><button class="btn" data-a="qbo-adj" data-k="${esc(k)}">Download QuickBooks CSV</button></div>`;
+  ms.forEach((m, i) => { h += `<div class="row" style="margin-top:6px"><span class="grow">${esc(E.MONLONG[+m.month.split('-')[1] - 1])} ${m.month.slice(0, 4)} · ${E.dmy(m.date)} · ${fmt(m.amount)}</span>${statusTag(E.journalRef(settings.refPrefix, m.month))}<button class="btn" data-a="qbo-month" data-k="${esc(k)}" data-i="${i}">${expStamp(E.journalRef(settings.refPrefix, m.month)) ? 'Download again' : 'Download QuickBooks CSV'}</button></div>`; });
+  if (adj.length) h += `<div class="row" style="margin-top:6px"><span class="grow">${adj.length} ticked adjustment${adj.length === 1 ? '' : 's'} · ${E.dmy(E.eom(E.ym(asAt) + '-01'))} · ${fmt(E.round2(adj.reduce((q, x) => q + x.outstanding, 0)))}</span>${statusTag(E.journalRef(settings.refPrefix, E.ym(asAt)) + 'ADJ')}<button class="btn" data-a="qbo-adj" data-k="${esc(k)}">${expStamp(E.journalRef(settings.refPrefix, E.ym(asAt)) + 'ADJ') ? 'Download again' : 'Download QuickBooks CSV'}</button></div>`;
   else if (!ms.length) h += `<div class="muted" style="margin-top:6px">Nothing to download: every month is posted. Tick differences above to download an adjusting journal.</div>`;
   return sysBox('qbo', h);
 }
-function qboDownload(d, j, fileTag) {
+async function qboDownload(d, j, fileTag) {
   if (!settings.expenseAccount) { notes = ['Fill in the interest account first.']; render(); return; }
   if (!d.cfg.loanAccount) { notes = ['Fill in the loan account first.']; render(); return; }
   save(`${(client.short_name || client.name).replace(/[^\w-]+/g, '_')} QuickBooks interest journal ${fileTag}.csv`, E.qboJournalCsv(j, settings), 'text/csv');
+  if (canEdit()) {
+    try {
+      await api.logRun({ client_id: clientId, created_by: window.Tutin.user.id, as_at: asAt, reference: j.ref, journal_date: j.date, total: E.round2(j.items.reduce((s, x) => s + Math.abs(x.amount), 0)), lines: j.items.map(x => ({ amount: x.amount, description: x.desc })) });
+      runs = await api.runs(clientId); notes = ['Downloaded and recorded: ' + j.ref + '.'];
+    } catch (er) { notes = ['The CSV downloaded, but recording it failed: ' + er.message]; }
+    render();
+  }
 }
+const statusTag = ref => { const t = expStamp(ref); return t ? `<span style="color:#2e7d32;font-weight:600;margin-right:10px">✓ Exported ${esc(t)}</span>` : `<span style="color:#b26a00;margin-right:10px">Not exported</span>`; };
+const expStamp = ref => { const r = runs.find(x => x.reference === ref); return r ? String(r.created_at).slice(0, 16).replace('T', ' ') : ''; };
 function tbAdjHtml(d) {
   const k = d.l.cfgKey, c = d.cfg; const diffs = d.recon.filter(x => Math.abs(x.outstanding) >= 0.005); if (!diffs.length) return '';
   const set = adjSel[k] || new Set(); const picked = diffs.filter(x => set.has(x.month));
@@ -396,12 +405,12 @@ document.addEventListener('click', async e => {
     else if (a === 'qbo-month') {
       const d = intData().find(x => x.l.cfgKey === t.dataset.k); if (!d) return; const m = qboLines(d).ms[+t.dataset.i]; if (!m) return;
       const ref = E.journalRef(settings.refPrefix, m.month);
-      qboDownload(d, { ref, date: m.date, items: [{ amount: m.amount, desc: m.desc, loanAcct: d.cfg.loanAccount }] }, ref);
+      await qboDownload(d, { ref, date: m.date, items: [{ amount: m.amount, desc: m.desc, loanAcct: d.cfg.loanAccount }] }, ref);
     }
     else if (a === 'qbo-adj') {
       const d = intData().find(x => x.l.cfgKey === t.dataset.k); if (!d) return; const { adj } = qboLines(d);
       const adjMonth = E.ym(asAt), adjDate = E.eom(adjMonth + '-01'); const ref = E.journalRef(settings.refPrefix, adjMonth) + 'ADJ';
-      qboDownload(d, { ref, date: adjDate, items: adj.map(x => { const [y, mo] = x.month.split('-'); return { amount: x.outstanding, loanAcct: d.cfg.loanAccount, desc: `Interest adjustment ${E.MONLONG[+mo - 1].slice(0, 3)} ${y} (posted ${fmt(E.round2(x.posted + x.drafted))}, calculated ${fmt(x.calc)}) - ${accLabel(d.l)}` }; }) }, ref);
+      await qboDownload(d, { ref, date: adjDate, items: adj.map(x => { const [y, mo] = x.month.split('-'); return { amount: x.outstanding, loanAcct: d.cfg.loanAccount, desc: `Interest adjustment ${E.MONLONG[+mo - 1].slice(0, 3)} ${y} (posted ${fmt(E.round2(x.posted + x.drafted))}, calculated ${fmt(x.calc)}) - ${accLabel(d.l)}` }; }) }, ref);
     }
     else if (a === 'adj-all') { const k = t.dataset.k; const d = intData().find(x => x.l.cfgKey === k); adjSel[k] = new Set(d.recon.filter(x => Math.abs(x.outstanding) >= 0.005).map(x => x.month)); render(); }
     else if (a === 'tb-adj') {
