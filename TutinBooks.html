@@ -2606,6 +2606,10 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
       <label>Report date</label>
       <input type="date" id="mgmt-date" style="width:100%;font-size:13px;padding:6px 8px;border:1px solid var(--rule);border-radius:var(--radius)">
     </div>
+    <div class="form-group" style="margin-top:14px">
+      <label>Notes to include (the AFS keeps all its notes)</label>
+      <div id="mgmt-notes" style="max-height:180px;overflow:auto;border:1px solid var(--rule);border-radius:var(--radius);padding:6px 10px;font-size:12px"></div>
+    </div>
     <div style="margin-top:14px;padding:10px 14px;background:var(--surface);border-radius:4px;border-left:3px solid var(--amber);font-size:11px;color:var(--ink-light);line-height:1.5">
       These are unreviewed management accounts prepared for internal purposes only and do not constitute Annual Financial Statements.
     </div>
@@ -5574,6 +5578,7 @@ function renderNotes(){
     return;
   }
   state.notes.forEach((note,i)=>{
+    if(window._mgmtExcluded && window._mgmtExcluded.has(note.id)) return;
     if(note.type==='ppe'){renderPPENote(note,i,container);return;}
     if(note.type==='borrowings'){renderBorrowingsNote(note,i,container);return;}
     if(note.type==='cash'){renderCashNote(note,i,container);return;}
@@ -8439,6 +8444,16 @@ function openMgmtModal(){
   } else {
     document.getElementById('mgmt-date').value = new Date().toISOString().split('T')[0];
   }
+  (function(){
+    ensureClient();
+    const box=document.getElementById('mgmt-notes'); if(!box) return;
+    const inc=Array.isArray(state.client.mgmtNotes)?state.client.mgmtNotes:null;
+    const esc2=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+    box.innerHTML=(state.notes||[]).map(n=>{
+      const checked=inc?inc.includes(n.id):(n.type==='ppe'||n.type==='shareholders');
+      return '<label style="display:flex;gap:8px;align-items:center;padding:2px 0"><input type="checkbox" class="mgmt-note-cb" value="'+esc2(n.id)+'"'+(checked?' checked':'')+'> Note '+esc2(n.noteNum||'')+' — '+esc2(n.title||n.type||'')+'</label>';
+    }).join('')||'<span style="color:var(--ink-light)">No notes in this book.</span>';
+  })();
   document.getElementById('mgmt-modal').style.display = 'flex';
 }
 
@@ -8452,6 +8467,24 @@ function printMgmtReport(){
   const cn  = state.client.name||'[Client Name]';
   const reg = state.client.reg||'';
   const pe  = fmtReportDate(mgmtDate);
+  // Labels for this report come from the financial year, not from the stored period dates:
+  // period = day after the last financial year end up to the report date; comparative = the financial year before it.
+  const _fyEm = getFYEndMonth();
+  const _lastDay = yy => new Date(Date.UTC(yy, _fyEm, 0)).toISOString().slice(0,10);
+  let _lastFYEnd = _lastDay(parseInt(mgmtDate.slice(0,4),10));
+  if(_lastFYEnd >= mgmtDate) _lastFYEnd = _lastDay(parseInt(mgmtDate.slice(0,4),10)-1);
+  const _pyStart = new Date(Date.UTC(parseInt(_lastFYEnd.slice(0,4),10)-1, _fyEm, 1)).toISOString().slice(0,10);
+  const _cyStart = new Date(Date.UTC(parseInt(_lastFYEnd.slice(0,4),10), _fyEm-1, parseInt(_lastFYEnd.slice(8,10),10)+1)).toISOString().slice(0,10);
+  const _saved = {py:state.client.priorYearDate, pps:state.client.priorPeriodStart, ps:state.client.periodStart};
+  const _savedNums = (state.notes||[]).map(n=>n.noteNum);
+  // Notes: only the ticked ones print, numbered 1, 2, 3 … in the management report; the AFS numbering is put back afterwards.
+  const _ticked = Array.from(document.querySelectorAll('.mgmt-note-cb')).filter(c=>c.checked).map(c=>c.value);
+  state.client.mgmtNotes = _ticked;
+  let wrap;
+  try{
+  state.client.priorYearDate = _lastFYEnd; state.client.priorPeriodStart = _pyStart; state.client.periodStart = _cyStart;
+  { let k=0; (state.notes||[]).forEach(n=>{ n.noteNum = _ticked.includes(n.id) ? String(++k) : ''; }); }
+  window._mgmtExcluded = new Set((state.notes||[]).filter(n=>!_ticked.includes(n.id)).map(n=>n.id));
   const pyDateRaw = state.client.priorYearDate||'';
   const pye = pyDateRaw ? fmtReportDate(pyDateRaw) : '';
 
@@ -8459,7 +8492,7 @@ function printMgmtReport(){
   const {cy, py} = getBalancesSplit(mgmtDate);
 
   // ── Build print wrapper ──
-  const wrap = document.getElementById('fs-print-wrap');
+  wrap = document.getElementById('fs-print-wrap');
   wrap.innerHTML = '';
 
   function makePage(html){
@@ -8521,6 +8554,23 @@ function printMgmtReport(){
   const notesSrc = document.getElementById('view-notes');
   if(notesSrc){
     makePage(`<div class="print-header"><h2>NOTES TO THE MANAGEMENT ACCOUNTS</h2>${subHd}</div>${notesSrc.querySelector('.card')?.outerHTML||notesSrc.innerHTML}`);
+  }
+
+  // ── Debtors and creditors ageing (loaded in the Internal management report) ──
+  ['ar','ap'].forEach(which=>{
+    try{
+      if(!mrM()[MR_AGE[which].key]) return;
+      state.client.reportDate = mgmtDate;
+      let BS; try{ BS = mrBS(); } finally { state.client.reportDate = savedDate; }
+      if(!BS || BS.err) return;
+      makePage(`<div class="print-header"><h2>${MR_AGE[which].title.toUpperCase()}</h2>${subHd}</div>`+mrAgePage(which,BS,mgmtDate));
+    }catch(e){ console.warn('Ageing page skipped', which, e); }
+  });
+
+  } finally {
+    window._mgmtExcluded = null;
+    (state.notes||[]).forEach((n,i)=>{ n.noteNum = _savedNums[i]; });
+    state.client.priorYearDate = _saved.py; state.client.priorPeriodStart = _saved.pps; state.client.periodStart = _saved.ps;
   }
 
   // Restore correct renders for the screen
