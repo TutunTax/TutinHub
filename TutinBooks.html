@@ -8434,7 +8434,7 @@ function openMgmtModal(){
   if(latest){
     // Last day of that month
     const [y,m] = latest.split('-');
-    const lastDay = new Date(parseInt(y), parseInt(m), 0).toISOString().split('T')[0];
+    const lastDay = y+'-'+String(m).padStart(2,'0')+'-'+String(new Date(parseInt(y), parseInt(m), 0).getDate()).padStart(2,'0');
     document.getElementById('mgmt-date').value = lastDay;
   } else {
     document.getElementById('mgmt-date').value = new Date().toISOString().split('T')[0];

@@ -362,7 +362,7 @@
       <div class="card-body">
         <div class="form-group" style="max-width:280px;margin-bottom:16px;">
           <label>Accounting System</label>
-          <select id="s-accsys">
+          <select id="s-accsys" onchange="_attachTbList()">
             <option value="sage">Sage 200 / Sage One</option>
             <option value="qbo">QuickBooks Online</option>
             <option value="generic">Generic (CSV)</option>
@@ -3294,22 +3294,40 @@ function _grpAccts(gid) {
 }
 async function _attachTbList() {
   try {
+    let dl = document.getElementById('tb-accts');
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'tb-accts'; document.body.appendChild(dl); }
+    const tbl = document.getElementById('s-accounts-table');
+    let hint = document.getElementById('s-tb-hint');
+    if (!hint && tbl) {
+      hint = document.createElement('div'); hint.id = 's-tb-hint';
+      hint.style.cssText = 'font-size:11px;color:var(--text3);margin-top:8px;';
+      tbl.parentNode.appendChild(hint);
+    }
+    const sysSel = document.getElementById('s-accsys');
+    const sys = (sysSel && sysSel.value) || (db.client && db.client.accountingSystem) || 'sage';
+    // QuickBooks clients: take the account names from the QuickBooks chart loaded in Bill Review
+    if (sys === 'qbo') {
+      let list = [];
+      if (curClientId && typeof Tutin !== 'undefined') {
+        const r = await Tutin.sb.from('client_accounts').select('account_name,account_type').eq('client_id', curClientId).order('account_name');
+        if (r.error) throw new Error(r.error.message);
+        list = r.data || [];
+      }
+      dl.innerHTML = list.map(a => `<option value="${_escA(a.account_name)}">${_escA(a.account_type || '')}</option>`).join('');
+      document.querySelectorAll('#s-accounts-body input').forEach(i => i.setAttribute('list', 'tb-accts'));
+      if (hint) hint.textContent = list.length
+        ? 'These boxes take the exact account names from this client\'s QuickBooks chart of accounts (' + list.length + ' accounts, loaded in Bill Review): start typing to pick one.'
+        : 'No QuickBooks chart of accounts is loaded for this client yet. Load it in Bill Review, on the Chart of accounts tab.';
+      return;
+    }
     const fy = parseInt(db.client && db.client.currentYear) || new Date().getFullYear();
     let info = await _tbInfo(fy);
     if (!info || !info.book_id) info = await _tbInfo(fy - 1);
-    if (!info || !info.book_id) return;
-    let dl = document.getElementById('tb-accts');
-    if (!dl) { dl = document.createElement('datalist'); dl.id = 'tb-accts'; document.body.appendChild(dl); }
+    if (!info || !info.book_id) { dl.innerHTML = ''; if (hint) hint.textContent = ''; return; }
     dl.innerHTML = (info.accounts || []).map(a => `<option value="${_escA(a.name)}">${_escA(a.cat)}</option>`).join('');
     document.querySelectorAll('#s-accounts-body input').forEach(i => i.setAttribute('list', 'tb-accts'));
-    const tbl = document.getElementById('s-accounts-table');
-    if (tbl && !document.getElementById('s-tb-hint')) {
-      const h = document.createElement('div'); h.id = 's-tb-hint';
-      h.style.cssText = 'font-size:11px;color:var(--text3);margin-top:8px;';
-      h.textContent = 'These boxes also take the exact account names from TutinBooks (' + (info.book_name || '') + '): start typing to pick one. Posting depreciation to TutinBooks uses the Depreciation Expense and Accumulated Depreciation accounts.';
-      tbl.parentNode.appendChild(h);
-    }
-  } catch (e) { console.warn('TutinBooks account list', e); }
+    if (hint) hint.textContent = 'These boxes also take the exact account names from TutinBooks (' + (info.book_name || '') + '): start typing to pick one. Posting depreciation to TutinBooks uses the Depreciation Expense and Accumulated Depreciation accounts.';
+  } catch (e) { console.warn('Account list', e); }
 }
 
 /** Fill the TutinBooks section of the Post & Lock window. */
