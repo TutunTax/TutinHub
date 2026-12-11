@@ -4664,15 +4664,18 @@ function _arPolicyGet(){
   window._arPol={cid,lines:null};
   Promise.all([
     sb.from('asset_groups').select('id,name,rate,s11e_period').eq('client_id',cid),
-    sb.from('assets').select('group_id,residual,disposed').eq('client_id',cid)
+    sb.from('assets').select('group_id,residual,disposed,acc_rate').eq('client_id',cid)
   ]).then(r=>{
     if(!window._arPol||window._arPol.cid!==cid) return;
     const groups=r[0].data||[], assets=(r[1].data||[]).filter(a=>!a.disposed);
     const used=new Set(assets.map(a=>a.group_id)); const lines=[];
-    groups.filter(g=>used.has(g.id)&&+g.rate>0).sort((a,b)=>a.name.localeCompare(b.name)).forEach(g=>{
-      const rate=Math.round(+g.rate*100)/100, yrs=Math.round(100/(+g.rate)*10)/10;
+    groups.filter(g=>used.has(g.id)).sort((a,b)=>a.name.localeCompare(b.name)).forEach(g=>{
+      const rs=[...new Set(assets.filter(a=>a.group_id===g.id&&+a.acc_rate>0).map(a=>Math.round(+a.acc_rate*100)/100))].sort((a,b)=>a-b);
+      if(!rs.length) rs.push(Math.round(+g.rate*100)/100);
+      const yrs=r=>Math.round(100/r*10)/10;
       const resid=assets.some(a=>a.group_id===g.id&&+a.residual>1);
-      lines.push(`${g.name}: ${rate}% per annum (${yrs} years)${resid?', to residual value':''}`);
+      const txt=rs.length===1?`${rs[0]}% per annum (${yrs(rs[0])} years)`:`${rs[0]}% to ${rs[rs.length-1]}% per annum`;
+      lines.push(`${g.name}: ${txt}${resid?', to residual value':''}`);
     });
     window._arPol.lines=lines; try{ if(typeof renderNotes==='function') renderNotes(); }catch(e){}
   }).catch(()=>{ if(window._arPol&&window._arPol.cid===cid) window._arPol.lines=[]; });
@@ -4885,7 +4888,7 @@ function renderBS(){
         acctList.push({name:a.name,cy:cyN});
       });
       if(Math.abs(shlAssetCY)>=0.005||Math.abs(shlAssetPY)>=0.005)
-        shlAssetLine=`<tr class="fs-row"><td class="indent">Shareholders Loans</td>${shlNoteRef}${numCell(shlAssetCY,false,acctList,'Shareholders Loans')}${hasPY?numCell(shlAssetPY):''}` + `</tr>`;
+        shlAssetLine=`<tr class="fs-row"><td class="indent">Loan to shareholder</td>${shlNoteRef}${numCell(shlAssetCY,false,acctList,'Loan to shareholder')}${hasPY?numCell(shlAssetPY):''}` + `</tr>`;
     }
   }
 
@@ -4898,7 +4901,7 @@ function renderBS(){
       const acctList=state.accounts.filter(a=>a.cat==='Shareholders Loan Asset'&&cy[a.name]).map(a=>({name:a.name,cy:shlCurCY}));
       shlAssetCY-=shlCurCY;
       shlAssetLine=Math.abs(shlAssetCY)>=0.005||Math.abs(shlAssetPY)>=0.005
-        ? `<tr class="fs-row"><td class="indent">Shareholders Loans</td>${shlNoteRef}${numCell(shlAssetCY,false,acctList,'Shareholders Loans')}${hasPY?numCell(shlAssetPY):''}</tr>` : '';
+        ? `<tr class="fs-row"><td class="indent">Loan to shareholder</td>${shlNoteRef}${numCell(shlAssetCY,false,acctList,'Loan to shareholder')}${hasPY?numCell(shlAssetPY):''}</tr>` : '';
       shlCurLine=`<tr class="fs-row"><td class="indent">Current portion of loan to shareholder</td>${shlNoteRef}${numCell(shlCurCY,false,acctList,'Current portion of loan to shareholder')}${hasPY?numCell(0):''}</tr>`;
     }
   }
@@ -4970,7 +4973,7 @@ function renderBS(){
     const pyShow = pyReclassNames.has(name) ? pyDebit : 0;
     if(Math.abs(cyShow)<0.005 && Math.abs(pyShow)<0.005) return;
     reclassCYTot += cyShow; reclassPYTot += pyShow;
-    reclassHtml += `<tr class="fs-row"><td class="indent">${name}</td>${getNoteRef(name)}${numCell(cyShow)}${hasPY?numCell(pyShow):''}` + `</tr>`;
+    reclassHtml += `<tr class="fs-row"><td class="indent">${name.replace(/payable/i,'Receivable')}</td>${getNoteRef(name)}${numCell(cyShow)}${hasPY?numCell(pyShow):''}` + `</tr>`;
   });
 
   // Rebuild assets section including reclassified items.
@@ -5219,6 +5222,13 @@ function renderCF(){
     return `<tr class="fs-group-header"><td class="indent" colspan="${cols}" style="font-size:11px;padding-top:10px">${label}</td></tr>`;
   }
 
+  // Interest credited to the loan to the shareholder is income that was not received in cash: it comes out of operating
+  // and out of the financing movement of the loan, so financing shows the cash advanced and repaid only.
+  const _shlIntAccts=state.accounts.filter(a=>a.cat==='Other Income' && /interest/i.test(a.name) && /loan/i.test(a.name) && /(shareholder|director|member)/i.test(a.name));
+  const _hasShlAsset=state.accounts.some(a=>a.cat==='Shareholders Loan Asset');
+  const cyShlInt=_hasShlAsset?_shlIntAccts.reduce((t,a)=>t+(cy[a.name].cr-cy[a.name].dr),0):0;
+  const pyShlInt=_hasShlAsset?_shlIntAccts.reduce((t,a)=>t+(py[a.name].cr-py[a.name].dr),0):0;
+
   // ── OPERATING ──
   let cyOpTotal=cyNetProfit, pyOpTotal=pyNetProfit;
   html+=sectionHdr('Operating Activities');
@@ -5241,6 +5251,10 @@ function renderCF(){
       rows+=`<tr class="fs-row"><td class="indent">${a.name}</td>${nc(cyAdj)}${pync(pyAdj)}</tr>`;
     });
     if(hasRow){html+=subHdr('Non-Cash Adjustments');html+=rows;}
+  }
+  if(Math.abs(Math.round(cyShlInt))>=1||Math.abs(Math.round(pyShlInt))>=1){
+    cyOpTotal-=cyShlInt; pyOpTotal-=pyShlInt;
+    html+=`<tr class="fs-row"><td class="indent">Interest on loan to shareholder (not received in cash)</td>${nc(-cyShlInt)}${pync(-pyShlInt)}</tr>`;
   }
 
   // Working capital changes
@@ -5382,8 +5396,9 @@ function renderCF(){
   let cyFinTotal=0,pyFinTotal=0,hasFin=false,finRows='';
   tagged['financing'].forEach(a=>{
     const cmv=cyMov(a.name), pmv=pyMov(a.name);
-    const cyAdj=cmv.cr-cmv.dr;
-    const pyAdj=pmv.cr-pmv.dr;
+    const _isShlA=a.cat==='Shareholders Loan Asset';
+    const cyAdj=cmv.cr-cmv.dr+(_isShlA?cyShlInt:0);
+    const pyAdj=pmv.cr-pmv.dr+(_isShlA?pyShlInt:0);
     if(Math.abs(Math.round(cyAdj))<1 && Math.abs(Math.round(pyAdj))<1) return;
     hasFin=true; cyFinTotal+=cyAdj; pyFinTotal+=pyAdj;
     finRows+=`<tr class="fs-row"><td class="indent">${a.name}</td>${nc(cyAdj)}${pync(pyAdj)}</tr>`;
