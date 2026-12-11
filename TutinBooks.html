@@ -3502,10 +3502,11 @@ function getBalances(){
 const BS_CATS = new Set(['Cash and Cash Equivalents','Current Asset','Non-Current Asset','Shareholders Loan Asset','Current Liability','Non-Current Liability','Shareholders Loan Liability','Equity']);
 function getBalancesSplit(overrideDate){
   ensureClient();
-  const py={}, cy={};
+  const py={}, cy={}, pre={};   // pre = balance sheet balances at the start of the prior year (needed for the prior-year cash flow)
   state.accounts.forEach(a=>{
     py[a.name]={dr:0,cr:0,cat:a.cat};
     cy[a.name]={dr:0,cr:0,cat:a.cat};
+    pre[a.name]={dr:0,cr:0,cat:a.cat};
   });
   // Also seed any PPE note account names (costAcct/depAcct) that are not in the COA.
   // This ensures intangible/custom assets linked in the PPE note but absent from state.accounts
@@ -3513,8 +3514,8 @@ function getBalancesSplit(overrideDate){
   // their balances from the import transactions and appear correctly on the BS and PPE note.
   if(state.notes) state.notes.filter(n=>n.type==='ppe'&&n.rows).forEach(n=>{
     n.rows.forEach(r=>{
-      if(r.costAcct && !cy[r.costAcct]){ cy[r.costAcct]={dr:0,cr:0,cat:'Non-Current Asset'}; py[r.costAcct]={dr:0,cr:0,cat:'Non-Current Asset'}; }
-      if(r.depAcct  && !cy[r.depAcct] ){ cy[r.depAcct] ={dr:0,cr:0,cat:'Non-Current Asset'}; py[r.depAcct] ={dr:0,cr:0,cat:'Non-Current Asset'}; }
+      if(r.costAcct && !cy[r.costAcct]){ cy[r.costAcct]={dr:0,cr:0,cat:'Non-Current Asset'}; py[r.costAcct]={dr:0,cr:0,cat:'Non-Current Asset'}; pre[r.costAcct]={dr:0,cr:0,cat:'Non-Current Asset'}; }
+      if(r.depAcct  && !cy[r.depAcct] ){ cy[r.depAcct] ={dr:0,cr:0,cat:'Non-Current Asset'}; py[r.depAcct] ={dr:0,cr:0,cat:'Non-Current Asset'}; pre[r.depAcct] ={dr:0,cr:0,cat:'Non-Current Asset'}; }
     });
   });
   const pyDate = state.client.priorYearDate||'';
@@ -3546,6 +3547,7 @@ function getBalancesSplit(overrideDate){
         // BS accounts accumulate cumulatively — all transactions (imports and manuals)
         // with fy ≤ selectedFY contribute. Only P&L accounts reset per year.
         if(_selPY && txnFYNum <= parseInt(_selPY,10)){ py[l.account].dr+=l.debit||0; py[l.account].cr+=l.credit||0; }
+        if(_selPY && txnFYNum <= parseInt(_selPY,10)-1){ pre[l.account].dr+=l.debit||0; pre[l.account].cr+=l.credit||0; }
         if(_selCY && txnFYNum <= parseInt(_selCY,10)){ cy[l.account].dr+=l.debit||0; cy[l.account].cr+=l.credit||0; }
       } else {
         // P&L: exact FY only
@@ -3554,7 +3556,7 @@ function getBalancesSplit(overrideDate){
       }
     });
   });
-  return {py, cy};
+  return {py, cy, pre};
 }
 function renderTB(){
   const bal=getBalances();
@@ -4819,6 +4821,9 @@ function renderBS(){
         pySub += extraNcaPY;
       }
       // Append the collapsed C&CE line as the last item of Current Asset.
+      if(cat==='Current Asset' && shlCurLine){
+        subRows += shlCurLine; cySub += shlCurCY; pySub += shlCurPY;
+      }
       if(cat==='Current Asset' && _cceLine){
         subRows += _cceLine;
         cySub += _cceCY;
@@ -4881,6 +4886,20 @@ function renderBS(){
       });
       if(Math.abs(shlAssetCY)>=0.005||Math.abs(shlAssetPY)>=0.005)
         shlAssetLine=`<tr class="fs-row"><td class="indent">Shareholders Loans</td>${shlNoteRef}${numCell(shlAssetCY,false,acctList,'Shareholders Loans')}${hasPY?numCell(shlAssetPY):''}` + `</tr>`;
+    }
+  }
+
+  // Current portion of the loan to the shareholder: next twelve months of the agreed monthly repayments (Note: Loans from shareholders).
+  let shlCurLine='', shlCurCY=0, shlCurPY=0;
+  {
+    const mo=_shlMonthlyCY();
+    if(mo>0 && shlAssetCY>0){
+      shlCurCY=Math.min(shlAssetCY, mo*12);
+      const acctList=state.accounts.filter(a=>a.cat==='Shareholders Loan Asset'&&cy[a.name]).map(a=>({name:a.name,cy:shlCurCY}));
+      shlAssetCY-=shlCurCY;
+      shlAssetLine=Math.abs(shlAssetCY)>=0.005||Math.abs(shlAssetPY)>=0.005
+        ? `<tr class="fs-row"><td class="indent">Shareholders Loans</td>${shlNoteRef}${numCell(shlAssetCY,false,acctList,'Shareholders Loans')}${hasPY?numCell(shlAssetPY):''}</tr>` : '';
+      shlCurLine=`<tr class="fs-row"><td class="indent">Current portion of loan to shareholder</td>${shlNoteRef}${numCell(shlCurCY,false,acctList,'Current portion of loan to shareholder')}${hasPY?numCell(0):''}</tr>`;
     }
   }
 
@@ -5142,7 +5161,7 @@ function renderBS(){
 // ── Cash Flow Statement (Indirect Method) ──────────────────────────────────
 function renderCF(){
   ensureClient();
-  const {py, cy} = getBalancesSplit();
+  const {py, cy, pre} = getBalancesSplit();
   const hasPY = !!state.client.priorYearDate;
   const cols = hasPY ? 3 : 2; // name + CY [+ PY]
   const table=document.getElementById('cf-table');
@@ -5166,8 +5185,9 @@ function renderCF(){
 
   // CY movement for a BS account = CY closing minus PY closing (opening of CY)
   function cyMov(nm){ return {dr:(cy[nm]?.dr||0)-(py[nm]?.dr||0), cr:(cy[nm]?.cr||0)-(py[nm]?.cr||0)}; }
-  // PY movement for a BS account = PY closing minus pre-PY (treated as zero — one year of data)
-  function pyMov(nm){ return {dr:(py[nm]?.dr||0), cr:(py[nm]?.cr||0)}; }
+  // PY movement for a BS account = PY closing minus the balance at the start of the prior year
+  // (zero when the book holds no earlier year, i.e. a single year of data).
+  function pyMov(nm){ return {dr:(py[nm]?.dr||0)-(pre[nm]?.dr||0), cr:(py[nm]?.cr||0)-(pre[nm]?.cr||0)}; }
 
   // CY net profit from P&L accounts (period balances)
   let cyInc=0,cyExp=0,pyInc=0,pyExp=0;
@@ -5243,6 +5263,19 @@ function renderCF(){
     });
     if(hasRow){html+=subHdr('Working Capital Changes');html+=rows;}
   }
+  // Equity movements that do not come through profit (e.g. a prior period adjustment posted to retained earnings).
+  // Their other side sits in the working capital lines above, so they must be reversed here for the statement to agree to cash.
+  {
+    let rows='';
+    state.accounts.filter(a=>a.cat==='Equity' && !['financing','investing','op-wc','non-cash','cash'].includes(a.cfTag)).forEach(a=>{
+      const cmv=cyMov(a.name), pmv=pyMov(a.name);
+      const cyAdj=cmv.cr-cmv.dr, pyAdj=pmv.cr-pmv.dr;
+      if(Math.abs(Math.round(cyAdj))<1 && Math.abs(Math.round(pyAdj))<1) return;
+      cyOpTotal+=cyAdj; pyOpTotal+=pyAdj;
+      rows+=`<tr class="fs-row"><td class="indent">${a.name} (adjustment)</td>${nc(cyAdj)}${pync(pyAdj)}</tr>`;
+    });
+    if(rows){ html+=subHdr('Adjustments to equity not passing through profit'); html+=rows; }
+  }
   html+=`<tr class="fs-subtotal"><td><strong>Net Cash from Operating Activities</strong></td>${nc(cyOpTotal,true)}${pync(pyOpTotal,true)}</tr>`;
   html+=`<tr class="fs-spacer"><td colspan="${cols}"></td></tr>`;
 
@@ -5293,16 +5326,38 @@ function renderCF(){
 
     // Disposal proceeds = carrying amount disposed + profit on disposal (or − loss)
     const cyProceeds = cyDispCATotal + cyDispPL;
+    // Prior year: same roll-forward using the balances at the start of the prior year
+    let pyAddsTotal=0, pyDispCATotal=0;
+    ppeRows.forEach(r=>{
+      if(!r.costAcct) return;
+      const costPre=(pre[r.costAcct]?.dr||0)-(pre[r.costAcct]?.cr||0);
+      const depPre =r.depAcct?Math.abs((pre[r.depAcct]?.dr||0)-(pre[r.depAcct]?.cr||0)):0;
+      const costPY2=(py[r.costAcct]?.dr||0)-(py[r.costAcct]?.cr||0);
+      const depPY2 =r.depAcct?Math.abs((py[r.depAcct]?.dr||0)-(py[r.depAcct]?.cr||0)):0;
+      const depChgPY=r.expAcct?Math.abs((py[r.expAcct]?.dr||0)-(py[r.expAcct]?.cr||0)):0;
+      const adds=costPY2-costPre;
+      const dispCA=(costPre-depPre)+adds-depChgPY-(costPY2-depPY2);
+      pyAddsTotal+=adds; pyDispCATotal+=Math.max(dispCA,0);
+    });
+    const pyProceeds = pyDispCATotal + pyDispPL;
 
     if(Math.abs(Math.round(cyAddsTotal))>=1){
       hasInv=true;
-      invRows+=`<tr class="fs-row"><td class="indent">Additions to property, plant and equipment</td>${nc(-cyAddsTotal)}${pync(0)}</tr>`;
-      cyInvTotal+=-cyAddsTotal;
+      invRows+=`<tr class="fs-row"><td class="indent">Additions to property, plant and equipment</td>${nc(-cyAddsTotal)}${pync(-pyAddsTotal)}</tr>`;
+      cyInvTotal+=-cyAddsTotal; pyInvTotal+=-pyAddsTotal;
+    } else if(Math.abs(Math.round(pyAddsTotal))>=1){
+      hasInv=true;
+      invRows+=`<tr class="fs-row"><td class="indent">Additions to property, plant and equipment</td>${nc(0)}${pync(-pyAddsTotal)}</tr>`;
+      pyInvTotal+=-pyAddsTotal;
     }
     if(Math.abs(Math.round(cyProceeds))>=1){
       hasInv=true;
-      invRows+=`<tr class="fs-row"><td class="indent">Proceeds on disposal of property, plant and equipment</td>${nc(cyProceeds)}${pync(0)}</tr>`;
-      cyInvTotal+=cyProceeds;
+      invRows+=`<tr class="fs-row"><td class="indent">Proceeds on disposal of property, plant and equipment</td>${nc(cyProceeds)}${pync(pyProceeds)}</tr>`;
+      cyInvTotal+=cyProceeds; pyInvTotal+=pyProceeds;
+    } else if(Math.abs(Math.round(pyProceeds))>=1){
+      hasInv=true;
+      invRows+=`<tr class="fs-row"><td class="indent">Proceeds on disposal of property, plant and equipment</td>${nc(0)}${pync(pyProceeds)}</tr>`;
+      pyInvTotal+=pyProceeds;
     }
   } else {
     // Fallback: no PPE note — use net cost-account movements
@@ -5350,7 +5405,8 @@ function renderCF(){
     tagged['cash'].forEach(a=>{
       cyOpen +=(py[a.name]?.dr||0)-(py[a.name]?.cr||0);
       cyClose+=cy[a.name].dr-cy[a.name].cr;
-      // PY: opening = pre-PY = zero (single year of data); closing = PY balance
+      // PY: opening = balance at the start of the prior year (zero when the book holds only one year); closing = PY balance
+      pyOpen +=(pre[a.name]?.dr||0)-(pre[a.name]?.cr||0);
       pyClose+=(py[a.name]?.dr||0)-(py[a.name]?.cr||0);
     });
     html+=`<tr class="fs-spacer"><td colspan="${cols}"></td></tr>`;
@@ -6206,6 +6262,19 @@ function _shlInterestPhrase(r, plural){
     : `${bears} interest at ${base}${spread}, which ranged from ${lo}% to ${hi}% per annum during the year`;
 }
 
+// Agreed monthly repayment on the loan to the shareholder (asset accounts only), from the shareholders note.
+function _shlMonthlyCY(){
+  const n=state.notes&&state.notes.find(x=>x.type==='shareholders'); if(!n) return 0;
+  return (n.rows||[]).reduce((t,r)=>{ const a=r.acct&&state.accounts.find(x=>x.name===r.acct&&x.cat==='Shareholders Loan Asset'); return t+(a?(parseFloat(r.monthlyRepayment)||0):0); },0);
+}
+function _shlCurSentence(r){
+  const mo=parseFloat(r.monthlyRepayment)||0; if(!mo) return '';
+  const a=r.acct&&state.accounts.find(x=>x.name===r.acct&&x.cat==='Shareholders Loan Asset'); if(!a) return '';
+  const b=getBalancesSplit().cy[r.acct]; const bal=b?(b.dr-b.cr):0;
+  const cur=Math.min(Math.max(bal,0),mo*12);
+  return ` The monthly repayment is R${mo.toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2}).replace(/\u00a0/g,' ')}. The portion expected to be repaid within twelve months, R${Math.round(cur).toLocaleString('en-ZA').replace(/\u00a0/g,' ')}, is presented as a current asset.`;
+}
+
 function _shlRowNarrative(r){
   // Generate a single sentence for this shareholder row based on their toggle settings.
   const name = r.label || 'The loan';
@@ -6223,7 +6292,7 @@ function _shlRowNarrative(r){
   const subordination = r.isSubordinated
     ? ' The loan has been subordinated in favour of other creditors.'
     : '';
-  return `The loan ${direction} ${name} is ${security}, ${interest} and ${r.repayTerms?r.repayTerms.replace(/\.+$/,''):'has no fixed repayment terms'}.${subordination}`;
+  return `The loan ${direction} ${name} is ${security}, ${interest} and ${r.repayTerms?r.repayTerms.replace(/\.+$/,''):'has no fixed repayment terms'}.${_shlCurSentence(r)}${subordination}`;
 }
 
 function _shlGenerateNarrative(rows){
@@ -6406,6 +6475,9 @@ function renderShareholdersNote(note, i, container){
             onblur="renderNotes()"
             style="width:80px;height:24px;padding:0 6px;border:1px solid var(--rule);border-radius:4px;font-size:12px">
             <span style="font-size:12px;color:var(--ink-light)">% p.a.</span>`:''}
+          ${hasFormal?`<input type="number" step="0.01" placeholder="Monthly repayment R" value="${r.monthlyRepayment||''}" title="Monthly repayment (loan to shareholder): twelve months of it is shown as a current asset"
+            oninput="state.notes[${i}].rows[${ri}].monthlyRepayment=parseFloat(this.value)||0" onblur="renderNotes();renderBS()"
+            style="width:140px;height:24px;padding:0 6px;border:1px solid var(--rule);border-radius:4px;font-size:12px">`:''}
           ${hasFormal?`<input type="text" placeholder="Repayment terms, e.g. is repaid by monthly deductions from remuneration" value="${(r.repayTerms||'').replace(/"/g,'&quot;')}"
             oninput="state.notes[${i}].rows[${ri}].repayTerms=this.value" onblur="renderNotes()"
             style="width:340px;max-width:100%;height:24px;padding:0 6px;border:1px solid var(--rule);border-radius:4px;font-size:12px">`:''}
@@ -14877,7 +14949,7 @@ async function newBook(cid,cname){
 /* ---------- client details come from the Clients table (master) ---------- */
 const MONTHS_=['january','february','march','april','may','june','july','august','september','october','november','december'];
 async function clientRow(cid){
-  try{const r=await sb.from('clients').select('name,reg_no,vat_no,vat_vendor,business_address,business_tel,entity_type,fy_end,bank_details').eq('id',cid).maybeSingle();return r.data||null}catch(e){return null}
+  try{const r=await sb.from('clients').select('name,reg_no,vat_no,vat_vendor,business_address,business_tel,entity_type,fy_end,bank_details,nature_of_business').eq('id',cid).maybeSingle();return r.data||null}catch(e){return null}
 }
 function entityFor(t){t=String(t||'').toLowerCase();if(t==='soleprop'||t==='individual')return'sole';if(t==='partnership')return'partnership';return t?'company':''}
 async function applyClientMaster(){
@@ -14897,7 +14969,31 @@ async function applyClientMaster(){
   const en=document.getElementById('client-entity');if(en&&entityFor(c.entity_type)){en.disabled=true;en.title='Maintained in Clients'}
   const v=document.getElementById('view-client-settings');
   if(v&&!document.getElementById('cl-master-note')){const n=document.createElement('div');n.id='cl-master-note';n.style.cssText='margin:0 0 10px;padding:8px 12px;background:#eef2ff;border-radius:8px;font-size:13px;color:#374151';n.textContent='Name, registration no., entity type, VAT no., address and phone come from the Clients list. Change them there.';v.insertBefore(n,v.firstChild)}
+  try{await applyClientAFSFacts(c)}catch(err){console.warn('afs facts',err)}
   try{renderClientDetails()}catch(err){}
+}
+// Nature of business comes from the client record and the number of shares issued from the share register (both kept in Clients).
+async function applyClientAFSFacts(c){
+  ensureAFS(); const et=getEntityType(), cl=state.client||{};
+  const desc=String(c.nature_of_business||'').trim();
+  if(desc){
+    const d=desc.charAt(0).toLowerCase()+desc.slice(1);
+    const cur=state.afs.nature;
+    if(!cur || migrateNature(cur,et)!==null) state.afs.nature=natureText(et,cl.name||c.name||'',d.replace(/\.+$/,''));
+  }
+  if(et==='company'){
+    const r=await sb.from('client_share_transactions').select('tx_type,shares,tx_date,share_class').eq('client_id',ctx.book.client_id);
+    const end=cl.reportDate||'9999-12-31'; let n=0, any=false;
+    (r.data||[]).forEach(t=>{ if(t.tx_date&&t.tx_date>end) return; const k=+t.shares||0;
+      if(t.tx_type==='Issue'||t.tx_type==='Split / adjustment'){n+=k;any=true;}
+      else if(t.tx_type==='Share Cancellation'||t.tx_type==='Cancellation'){n-=k;any=true;} });
+    if(any&&n>0){
+      const cur=state.afs.sharecap;
+      const txt='The company is authorised to issue ordinary shares with no par value. At the financial year end, '+n+' ordinary shares had been issued and are fully paid up.';
+      if(!cur || /\[X\]/.test(cur) || /^The company is authorised to issue ordinary shares with no par value\. At the financial year end, [\d\s,]+ ordinary shares had been issued and are fully paid up\.\s*$/.test(cur)) state.afs.sharecap=txt;
+    }
+  }
+  try{ if(document.getElementById('afs-nature')) populateAFSForm(); }catch(e){}
 }
 
 /* ---------- open ---------- */
