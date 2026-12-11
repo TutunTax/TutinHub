@@ -6034,6 +6034,68 @@ function shareholdersAcctOptions(selected){
       .map(a=>`<option value="${a.name}" ${a.name===selected?'selected':''}>${a.name} (${a.cat})</option>`).join('');
 }
 
+// Interest basis from the Directors Loan app (dl_accounts / dl_rates / dl_official / dl_prime), read once per client.
+function _dlRatesGet(){
+  const cid=window._tbClientId;
+  if(!cid||typeof sb==='undefined') return null;
+  const c=window._dlRates;
+  if(c&&c.cid===cid) return c.data;
+  window._dlRates={cid,data:null};
+  Promise.all([
+    sb.from('dl_accounts').select('id,sage_ledger_account,sage_account_name').eq('client_id',cid),
+    sb.from('dl_rates').select('account_id,effective_from,basis,value').eq('client_id',cid).order('effective_from'),
+    sb.from('dl_official').select('effective_from,rate').order('effective_from'),
+    sb.from('dl_prime').select('effective_from,rate').order('effective_from')
+  ]).then(r=>{
+    if(!window._dlRates||window._dlRates.cid!==cid) return;
+    window._dlRates.data={acc:(r[0].data||[]),rules:(r[1].data||[]),official:(r[2].data||[]),prime:(r[3].data||[])};
+    try{renderNotes()}catch(e){}
+  }).catch(()=>{ if(window._dlRates&&window._dlRates.cid===cid) window._dlRates.data={acc:[],rules:[],official:[],prime:[]}; });
+  return null;
+}
+// Rate range for a ledger account over the reporting year, or null when the app has nothing.
+function _dlRateInfo(acctName){
+  const d=_dlRatesGet(); if(!d||!acctName) return null;
+  const a=d.acc.find(x=>x.sage_ledger_account===acctName||x.sage_account_name===acctName); if(!a) return null;
+  const rules=d.rules.filter(x=>x.account_id===a.id); if(!rules.length) return null;
+  const end=state.client.reportDate; if(!end) return null;
+  let start=state.client.priorYearDate; if(start){ const t=new Date(start+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()+1); start=t.toISOString().slice(0,10); } else start=end.slice(0,4)+'-01-01';
+  const at=(arr,day)=>{ let v=null; arr.forEach(x=>{ if(x.effective_from<=day) v=+x.rate; }); return v; };
+  const ruleAt=day=>{ let v=null; rules.forEach(x=>{ if(x.effective_from<=day) v=x; }); return v; };
+  const days=new Set([start]);
+  rules.forEach(x=>{ if(x.effective_from>start&&x.effective_from<=end) days.add(x.effective_from); });
+  const basisSet=new Set(); rules.forEach(x=>basisSet.add(x.basis));
+  d.official.forEach(x=>{ if(x.effective_from>start&&x.effective_from<=end) days.add(x.effective_from); });
+  d.prime.forEach(x=>{ if(x.effective_from>start&&x.effective_from<=end) days.add(x.effective_from); });
+  const vals=[]; let basis=null;
+  [...days].sort().forEach(day=>{
+    const r=ruleAt(day); if(!r) return;
+    let v=null;
+    if(r.basis==='fixed') v=+r.value;
+    else if(r.basis==='official'){ const o=at(d.official,day); v=o==null?null:o+(+r.value); }
+    else if(r.basis==='prime'){ const o=at(d.prime,day); v=o==null?null:o+(+r.value); }
+    if(v!=null){ vals.push(v); basis=r; }
+  });
+  if(!vals.length) return null;
+  return {min:Math.min(...vals),max:Math.max(...vals),basis:basis.basis,spread:+basis.value};
+}
+function _fmtPct(n){ return (Math.round(n*100)/100).toString(); }
+// Interest wording for a row: the typed rate wins; otherwise the Directors Loan app's basis.
+function _shlInterestPhrase(r, plural){
+  const bears=plural?'bear':'bears';
+  if(!r.hasInterest) return plural?'bear no interest':'bears no interest';
+  if(r.interestRate) return `${bears} interest at ${r.interestRate}% per annum`;
+  const inf=_dlRateInfo(r.acct);
+  if(!inf) return plural?'bear no interest':'bears no interest';
+  const lo=_fmtPct(inf.min), hi=_fmtPct(inf.max);
+  if(inf.basis==='fixed') return `${bears} interest at ${lo}% per annum`;
+  const base=inf.basis==='official'?'the official rate of interest as set by the South African Revenue Service in terms of the Income Tax Act':'the prime lending rate';
+  const spread=inf.spread?` ${inf.spread>0?'plus':'less'} ${_fmtPct(Math.abs(inf.spread))}%`:'';
+  return inf.min===inf.max
+    ? `${bears} interest at ${lo}% per annum, being ${base}${spread}`
+    : `${bears} interest at ${base}${spread}, which ranged from ${lo}% to ${hi}% per annum during the year`;
+}
+
 function _shlRowNarrative(r){
   // Generate a single sentence for this shareholder row based on their toggle settings.
   const name = r.label || 'The loan';
@@ -6047,9 +6109,7 @@ function _shlRowNarrative(r){
 
   // Formal agreement — build from components
   const security = r.isSecured ? 'secured' : 'unsecured';
-  let interest = r.hasInterest && r.interestRate
-    ? `bears interest at ${r.interestRate}% per annum`
-    : 'bears no interest';
+  let interest = _shlInterestPhrase(r,false);
   const subordination = r.isSubordinated
     ? ' The loan has been subordinated in favour of other creditors.'
     : '';
@@ -6061,7 +6121,7 @@ function _shlGenerateNarrative(rows){
   // Otherwise generate per-row sentences.
   if(!rows||!rows.length) return '';
 
-  const key = r => JSON.stringify([r.hasFormalAgreement,r.isSecured,r.hasInterest,r.interestRate,r.isSubordinated]);
+  const key = r => JSON.stringify([r.hasFormalAgreement,r.isSecured,r.hasInterest,r.interestRate,r.isSubordinated,r.interestRate?'':r.acct]);
   const allSame = rows.every(r=>key(r)===key(rows[0]));
 
   if(allSame && rows.length > 1){
@@ -6075,9 +6135,7 @@ function _shlGenerateNarrative(rows){
       return `The loans are unsecured, bear no interest and have no fixed repayment terms. ${_dirExpect()} repayment within the next twelve months and accordingly the loans are classified as ${classification}.`;
     }
     const security = r0.isSecured ? 'secured' : 'unsecured';
-    const interest = r0.hasInterest && r0.interestRate
-      ? `bear interest at ${r0.interestRate}% per annum`
-      : 'bear no interest';
+    const interest = _shlInterestPhrase(r0,true);
     const subordination = r0.isSubordinated ? ' The loans have been subordinated in favour of other creditors.' : '';
     return `The loans are ${security}, ${interest} and have no fixed repayment terms.${subordination}`;
   }
@@ -6271,6 +6329,13 @@ function renderShareholdersNote(note, i, container){
       Auto-generated disclosure (edit override below to customise):
     </div>
     <div style="font-size:13px;line-height:1.6;color:var(--ink);padding:8px 0" class="print-narrative">${(override||autoNarrative).replace(/\n\n/g,'</p><p style="margin-top:8px">').replace(/^/,'<p>').replace(/$/,'</p>')}</div>
+    ${note.extraText?`<div style="font-size:13px;line-height:1.6;color:var(--ink);padding:0 0 8px" class="print-narrative">${note.extraText.replace(/</g,'&lt;').replace(/\n\n/g,'</p><p style="margin-top:8px">').replace(/^/,'<p>').replace(/$/,'</p>')}</div>`:''}
+    <div class="no-print" style="margin-top:8px">
+      <div style="font-size:11px;color:var(--ink-light);margin-bottom:4px">Additional disclosure, printed after the narrative (e.g. prior period reclassification):</div>
+      <div class="note-body-input" contenteditable="true" data-placeholder="Leave blank for none…"
+        onblur="state.notes[${i}].extraText=this.innerText.trim();renderNotes()"
+        style="min-height:40px">${(note.extraText||'').replace(/</g,'&lt;')}</div>
+    </div>
     <div class="no-print" style="margin-top:8px">
       <div style="font-size:11px;color:var(--ink-light);margin-bottom:4px">Override narrative (leave blank to use auto-generated):</div>
       <div class="note-body-input" contenteditable="true" data-placeholder="Leave blank to use auto-generated text above…"
