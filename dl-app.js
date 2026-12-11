@@ -15,6 +15,7 @@ const api = {
   prime: () => ok(sb.from('dl_prime').select('effective_from,rate').order('effective_from')),
   official: () => ok(sb.from('dl_official').select('effective_from,rate').order('effective_from')),
   accounts: id => ok(sb.from('dl_accounts').select('*, dl_rates(effective_from,basis,value)').eq('client_id', id).order('label')),
+  coa: id => ok(sb.from('client_accounts').select('account_name').eq('client_id', id).order('account_name')),
   settings: id => ok(sb.from('dl_settings').select('*').eq('client_id', id).maybeSingle()),
   runs: id => ok(sb.from('dl_runs').select('reference,journal_date,total,created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(10)),
   entries: async accId => { const out = []; for (let from = 0; ; from += 1000) { const r = await ok(sb.from('dl_entries').select('id,seq,entry_date,entity,ref,entry_type,description,debit,credit,balance,in_sage,origin,approved,removed,sage_original,exported_at').eq('account_id', accId).order('entry_date').order('seq').range(from, from + 999)); out.push(...r); if (r.length < 1000) break; } return out; },
@@ -44,6 +45,8 @@ let tab = 'stmt', saveState = '', primeDirty = false, officialDirty = false;
 let acctKey = null, stmtFrom = null, editId = null, addOpen = false, reviews = {}, adjSel = {};
 const openDet = new Set();
 const dAttr = k => ` data-det="${esc(k)}"${openDet.has(k) ? ' open' : ''}`;
+let qboCoa = [];
+const qboList = () => `<datalist id="qboacc">${qboCoa.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
 function blankSettings() { return { prime: [], official: [], accounts: {}, expenseAccount: '', refPrefix: 'INTJNL', fyeMonth: 2 }; }
 const today = new Date(); const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 const monthEnds = (() => { const out = []; let [y, m] = [today.getFullYear(), today.getMonth() + 1]; for (let i = 0; i < 16; i++) { const e = E.eom(`${y}-${String(m).padStart(2, '0')}-01`); if (e <= todayIso) out.push(e); m--; if (m === 0) { m = 12; y--; } } return out; })();
@@ -68,12 +71,13 @@ async function boot() {
 }
 async function selectClient(id) {
   clientId = id || null; client = clients.find(c => c.id === id) || null; loaded = []; reviews = {}; editId = null; addOpen = false; acctKey = null; stmtFrom = null; adjSel = {}; notes = []; runs = []; saveState = '';
-  if (!client) { settings = blankSettings(); return; }
+  if (!client) { settings = blankSettings(); qboCoa = []; return; }
   const [prime, accts, rn, st, off] = await Promise.all([api.prime(), api.accounts(id), api.runs(id), api.settings(id), api.official()]);
   settings = { prime: prime.map(p => ({ from: p.effective_from, rate: +p.rate })), accounts: {}, expenseAccount: (st && st.expense_account) || '', refPrefix: (st && st.ref_prefix) || 'INTJNL', fyeMonth: fyeOf(client) };
   settings.official = off.map(p => ({ from: p.effective_from, rate: +p.rate })); settings.prime.official = settings.official;   // the engine reads Table 3 rates from here
   accts.forEach(a => { settings.accounts[a.sage_key] = { dbId: a.id, opening: +a.opening_balance || 0, openingDate: a.opening_date, sageName: a.sage_account_name, label: a.label, descPrefix: a.desc_prefix, loanAccount: a.sage_ledger_account, twoWay: !!a.charge_debit, tbLinked: !!a.tb_account_id, tbInterestId: a.tb_interest_account_id || null, tbAccts: [], rates: (a.dl_rates || []).map(r => ({ from: r.effective_from, basis: r.basis, value: +r.value })).sort((x, y) => x.from < y.from ? -1 : 1) }; });
   for (const a of accts) if (a.tb_account_id) settings.accounts[a.sage_key].tbAccts = await api.tbAccounts(id, a.sage_key);
+  try { qboCoa = (await api.coa(id)).map(x => x.account_name); } catch (e) { qboCoa = []; }
   runs = rn; primeDirty = false; officialDirty = false;
   const imps = await api.lastImports(id); const lastImp = {}; imps.forEach(i => { if (!lastImp[i.account_id]) lastImp[i.account_id] = i; });
   const nl = [];
@@ -256,12 +260,14 @@ function exportData() { return Stmt.journalCsv(loaded.map(l => ({ cfg: settings.
 function vExport() {
   const ex = exportData(); const d = canEdit() ? '' : ' disabled';
   let h = `<div class="card"><h3>Sage journal</h3><div class="muted">Made from approved interest lines that are not in Sage yet.</div>
-  <div class="row" style="margin-top:8px"><div>Interest expense account in Sage (debit) <input class="w-m" data-a="expacct" value="${esc(settings.expenseAccount)}"${d}></div>`;
-  loaded.filter(l => !settings.accounts[l.cfgKey].loanAccount && ex.ids.some(id => l.all.some(r => r.id === id))).forEach(l => { h += `<div>${esc(accLabel(l))} — Sage loan account (credit) <input class="w-m" data-a="loanacct" data-k="${esc(l.cfgKey)}"${d}></div>`; });
+  <div class="row" style="margin-top:8px"><div>Interest account (debit) — Sage or QuickBooks name <input class="w-m" list="qboacc" data-a="expacct" value="${esc(settings.expenseAccount)}"${d}></div>`;
+  loaded.filter(l => !settings.accounts[l.cfgKey].loanAccount && ex.ids.some(id => l.all.some(r => r.id === id))).forEach(l => { h += `<div>${esc(accLabel(l))} — loan account (credit), Sage or QuickBooks name <input class="w-m" list="qboacc" data-a="loanacct" data-k="${esc(l.cfgKey)}"${d}></div>`; });
   h += `</div>`;
   if (!ex.groups.length) return h + `<div class="note info" style="margin-top:10px">No approved interest lines are waiting to go to Sage.</div></div>`;
   ex.groups.forEach(g => { h += `<div style="margin-top:10px"><b>${esc(g.ref)}</b> · ${E.dmy(g.date)} · ${g.items.length} line${g.items.length === 1 ? '' : 's'} · ${fmt(E.round2(g.items.reduce((s, x) => s + Math.abs(x.amount), 0)))}</div>`; });
-  return h + `<div class="row" style="margin-top:12px"><button class="btn" data-a="dl-journal"${d}>Download Sage journal CSV</button><span class="muted">The lines are then marked as exported; import the ledger after posting them in Sage.</span></div></div>`;
+  const qboRows = ex.groups.map((g, i) => `<div class="row" style="margin-top:6px"><span class="grow"><b>${esc(g.ref)}</b> · ${E.dmy(g.date)} · ${fmt(E.round2(g.items.reduce((s, x) => s + Math.abs(x.amount), 0)))}</span><button class="btn" data-a="dl-qbo" data-i="${i}"${d}>Download QuickBooks CSV</button></div>`).join('');
+  const qbo = `<div style="margin-top:14px"><b>QuickBooks</b> <span class="muted">— one file per month, because QuickBooks takes one date per journal. Uses the account names above; ${qboCoa.length ? 'the boxes suggest accounts from this client\'s QuickBooks chart.' : 'no QuickBooks chart is loaded for this client (Bill Review, Chart of accounts tab).'}</span>${qboRows}</div>`;
+  return h + `<div class="row" style="margin-top:12px"><button class="btn" data-a="dl-journal"${d}>Download Sage journal CSV</button><span class="muted">The lines are then marked as exported; import the ledger after posting them in Sage.</span></div>` + qbo + `</div>` + qboList();
 }
 function vRuns() {
   if (!runs.length) return '';
@@ -282,12 +288,13 @@ function vSet() {
   const d = canEdit() ? '' : ' disabled'; const dp = isPlatformAdmin ? '' : ' disabled';
   let h = `<div class="card"><div class="row"><h2 class="grow">${esc(client.name)} — settings</h2><span class="muted" id="savestate">${esc(saveState)}</span></div>
   ${canEdit() ? '' : '<div class="note info">You have view-only access to this client.</div>'}
-  <div class="row"><div>Interest expense account in Sage (debit) <input class="w-m" data-a="expacct" value="${esc(settings.expenseAccount)}"${d}></div>
+  <div class="row"><div>Interest account (debit) — Sage or QuickBooks name <input class="w-m" list="qboacc" data-a="expacct" value="${esc(settings.expenseAccount)}"${d}></div>
   <div>Journal reference prefix <input class="w-s" data-a="refprefix" value="${esc(settings.refPrefix)}"${d}></div>
   <div>Financial year ends in <b>${esc(E.MONLONG[settings.fyeMonth - 1])}</b> <span class="muted">(from the Clients list)</span></div></div></div>`;
   Object.keys(settings.accounts).sort().forEach(k => { const c = settings.accounts[k];
-    h += `<div class="card"><h3>${esc(c.label || k)} <span class="muted">· ${esc(c.sageName || k)}</span></h3><div class="row" style="margin:8px 0"><div>Short name <input class="w-m" data-a="cfg" data-k="${esc(k)}" data-f="label" value="${esc(c.label)}"${d}></div><div class="grow">Journal description <input class="w-l" data-a="cfg" data-k="${esc(k)}" data-f="descPrefix" value="${esc(c.descPrefix)}"${d}></div><div>Sage account name of the loan (credit) <input class="w-m" data-a="cfg" data-k="${esc(k)}" data-f="loanAccount" value="${esc(c.loanAccount)}"${d}></div></div>
+    h += `<div class="card"><h3>${esc(c.label || k)} <span class="muted">· ${esc(c.sageName || k)}</span></h3><div class="row" style="margin:8px 0"><div>Short name <input class="w-m" data-a="cfg" data-k="${esc(k)}" data-f="label" value="${esc(c.label)}"${d}></div><div class="grow">Journal description <input class="w-l" data-a="cfg" data-k="${esc(k)}" data-f="descPrefix" value="${esc(c.descPrefix)}"${d}></div><div>Loan account (credit) — Sage or QuickBooks name <input class="w-m" list="qboacc" data-a="cfg" data-k="${esc(k)}" data-f="loanAccount" value="${esc(c.loanAccount)}"${d}></div></div>
     <div class="muted">Interest rate for this loan</div>${rateEditor(k)}</div>`; });
+  h += qboList();
   if (!Object.keys(settings.accounts).length) h += `<div class="note info">Loan accounts appear here automatically the first time you load a ledger for them.</div>`;
   h += `<div class="card"><h2>Prime lending rate <span class="muted">(shared by all clients${isPlatformAdmin ? '' : ' — read only'})</span></h2><div class="muted" style="margin-bottom:8px">Enter the first day the new prime rate applies. Each loan's rate is prime plus its own margin.</div>
   <table class="sm"><tr><th>Applies from</th><th>Prime</th><th></th></tr>${settings.prime.slice().sort((a, b) => a.from < b.from ? 1 : -1).map(p => { const i = settings.prime.indexOf(p); return `<tr><td><input type="date" value="${p.from}" data-a="prime" data-i="${i}" data-f="from"${dp}></td><td><input type="number" step="0.01" value="${p.rate}" data-a="prime" data-i="${i}" data-f="rate"${dp}> %</td><td>${isPlatformAdmin ? `<button class="x" data-a="prime-del" data-i="${i}">&times;</button>` : ''}</td></tr>`; }).join('')}</table>
@@ -395,6 +402,7 @@ document.addEventListener('click', async e => {
     else if (a === 'approve-all') { const ids = curLoaded().all.filter(r => !r.removed && !r.approved).map(r => r.id); if (!ids.length) return; await api.setApproved(clientId, ids, true); notes = []; await afterChange(); }
     else if (a === 'make-drafts') await makeDrafts();
     else if (a === 'dl-journal') await dlJournal();
+    else if (a === 'dl-qbo') await dlQbo(+t.dataset.i);
     else if (a === 'dl-pdf') dlPdf();
   } catch (er) { notes = [er.message]; render(); }
 });
@@ -449,6 +457,22 @@ async function dlJournal() {
       await api.markExported(clientId, ex.ids); runs = await api.runs(clientId);
       for (const l of loaded.slice()) await reloadAccount(l.cfgKey);
       notes = ['Done: journal downloaded and recorded.'];
+    } catch (er) { notes = ['The CSV downloaded, but recording it failed: ' + er.message]; }
+    render();
+  }
+}
+async function dlQbo(i) {
+  await settle();
+  const ex = exportData(); const g = ex.groups[i]; if (!g) return;
+  if (!settings.expenseAccount) { notes = ['Fill in the interest account first.']; render(); return; }
+  if (g.items.some(x => !x.loanAcct)) { notes = ['Fill in the loan account first.']; render(); return; }
+  save(`${(client.short_name || client.name).replace(/[^\w-]+/g, '_')} QuickBooks interest journal ${g.ref}.csv`, E.qboJournalCsv(g, settings), 'text/csv');
+  if (canEdit()) {
+    try {
+      await api.logRun({ client_id: clientId, created_by: window.Tutin.user.id, as_at: asAt, reference: g.ref, journal_date: g.date, total: E.round2(g.items.reduce((s, x) => s + Math.abs(x.amount), 0)), lines: g.items.map(x => ({ amount: x.amount, description: x.desc })) });
+      await api.markExported(clientId, g.ids); runs = await api.runs(clientId);
+      for (const l of loaded.slice()) await reloadAccount(l.cfgKey);
+      notes = ['Done: ' + g.ref + ' downloaded and recorded.'];
     } catch (er) { notes = ['The CSV downloaded, but recording it failed: ' + er.message]; }
     render();
   }

@@ -132,8 +132,8 @@ const Stmt = (() => {
     const groups = new Map(); const ids = [];
     accounts.forEach(a => a.all.forEach(r => {
       if (!(counted(r) && !r.inSage && r.origin === 'interest')) return;
-      const k = r.ref + '|' + r.date; if (!groups.has(k)) groups.set(k, { ref: r.ref, date: r.date, desc: 'Interest on loans', items: [] });
-      groups.get(k).items.push({ amount: r.net, desc: r.desc, loanAcct: a.cfg.loanAccount }); ids.push(r.id);
+      const k = r.ref + '|' + r.date; if (!groups.has(k)) groups.set(k, { ref: r.ref, date: r.date, desc: 'Interest on loans', items: [], ids: [] });
+      groups.get(k).items.push({ amount: r.net, desc: r.desc, loanAcct: a.cfg.loanAccount }); groups.get(k).ids.push(r.id); ids.push(r.id);
     }));
     const months = Array.from(groups.values()).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.ref < b.ref ? -1 : 1);
     const rows = E.journalRows(months, settings);

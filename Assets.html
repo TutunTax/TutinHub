@@ -3413,13 +3413,12 @@ function _buildJournalCSV(rows, sys) {
   // For Sage: ONE line per entry — debit account + affecting account (contra implied)
   // Only include Debit rows; Sage handles the credit via Affecting Account
   if (sys === 'qbo') {
-    // QBO: Date,Journal No,Currency,Memo,Account,Debits,Credits,Description,Name,Location,Class
-    const header = 'Date,Journal No,Currency,Memo,Account,Debits,Credits,Description,Name,Location,Class';
+    // QBO: only these headings are accepted by the QuickBooks journal import
+    const header = 'Date,Reference Number,Account,Description,Debit,Credit,Name';
     const lines  = rows.map(r => {
       const debit  = r.dc === 'Debit'  ? r.amount.toFixed(2) : '';
       const credit = r.dc === 'Credit' ? r.amount.toFixed(2) : '';
-      return [r.date, r.ref, 'ZAR', r.affecting||'', r.account,
-              debit, credit, r.desc, '', '', ''].map(v=>`"${v}"`).join(',');
+      return [r.date, r.ref, r.account, r.desc, debit, credit, ''].map(v=>`"${v}"`).join(',');
     });
     return header + '\n' + lines.join('\n');
   } else {
@@ -3444,9 +3443,7 @@ function _downloadDeprJournalCSV(fyYear, month, ref) {
   const calYr    = fyB.calYearOf(month);
   const mo       = ALL_MONTHS_NUM[month];
   const lastDay  = new Date(calYr, mo, 0).getDate();
-  const dateStr  = sys === 'qbo'
-    ? `${String(mo).padStart(2,'0')}/${lastDay}/${calYr}`
-    : `${lastDay}/${String(mo).padStart(2,'0')}/${calYr}`;
+  const dateStr  = `${lastDay}/${String(mo).padStart(2,'0')}/${calYr}`;
   const idx      = FY_MONTHS.indexOf(month);
 
   // Sum per group
@@ -3517,7 +3514,7 @@ function generateDisposalJournal() {
   let dateStr = dispDate;
   if (dispDate) {
     const [yr,mo,dy] = dispDate.split('-');
-    dateStr = sys==='qbo' ? `${mo}/${dy}/${yr}` : `${dy}/${mo}/${yr}`;
+    dateStr = `${dy}/${mo}/${yr}`;
   }
 
   const ref        = `DISP-${a.id.toUpperCase()}`;

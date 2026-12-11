@@ -205,9 +205,21 @@ const Engine = (() => {
     rows.forEach(r => lines.push([dmy(r.date), r.dc, r.acct, r.ref, r.desc, r.vatType, r.excl, r.vat, r.total, r.aff, '', '', '', ''].map(csvEsc).join(',')));
     return lines.join('\r\n') + '\r\n';
   }
+  // QuickBooks journal import: one file per journal date; two lines per item (debit side and credit side)
+  function qboJournalCsv(j, settings) { // j: {ref,date,items:[{amount,desc,loanAcct}]}
+    const lines = [['Date', 'Reference Number', 'Account', 'Description', 'Debit', 'Credit', 'Name'].join(',')];
+    j.items.forEach(it => {
+      const a = Math.abs(it.amount).toFixed(2); const pos = it.amount >= 0;
+      // positive: Dr interest account / Cr loan account; negative (adjustment): reversed
+      const dr = pos ? (settings.expenseAccount || '') : (it.loanAcct || ''), cr = pos ? (it.loanAcct || '') : (settings.expenseAccount || '');
+      lines.push([dmy(j.date), j.ref, dr, it.desc, a, '', ''].map(csvEsc).join(','));
+      lines.push([dmy(j.date), j.ref, cr, it.desc, '', a, ''].map(csvEsc).join(','));
+    });
+    return lines.join('\r\n') + '\r\n';
+  }
   const journalRef = (prefix, month) => { const [y, m] = month.split('-'); return (prefix || 'INTJNL') + MON[+m - 1] + y; };
 
   return { dnum, iso, eom, som, addDays, ym, dmy, dm, round2, keyOf, pct, MON, MONLONG, parseSageHtml, parseCsv, prepareAccount, isInterestRow, primeOn, rateOn,
-    computePeriod, rateText, monthsBetween, detectAccrued, planRun, checkPosted, buildStatement, journalRows, journalCsv, journalRef };
+    computePeriod, rateText, monthsBetween, detectAccrued, planRun, checkPosted, buildStatement, journalRows, journalCsv, qboJournalCsv, journalRef };
 })();
 
