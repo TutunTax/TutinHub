@@ -5538,6 +5538,35 @@ function ppeExpAcctOptions(selected){
       .map(a=>`<option value="${a.name}" ${a.name===selected?'selected':''}>${a.name}</option>`).join('');
 }
 
+// Asset Register figures at the report date, read once per book/date; used to warn when a PPE note and the register disagree.
+function _arCheckGet(){
+  const cid=window._tbClientId, d=state.client&&state.client.reportDate;
+  if(!cid||!d||typeof sb==='undefined'||typeof ctx==='undefined'||!ctx||!ctx.book) return null;
+  const fe=ctx.book.fy_end_month||2, y=parseInt(d.slice(0,4),10), mo=parseInt(d.slice(5,7),10);
+  if(mo!==fe) return null;                     // only a year-end report date can be compared with the register
+  const key=cid+'|'+y, c=window._arCheck;
+  if(c&&c.key===key) return c.rows;           // rows is null while loading
+  window._arCheck={key,rows:null};
+  Promise.resolve(sb.rpc('ar_snapshot_get',{p_client:cid,p_fy:y})).then(r=>{
+    if(window._arCheck&&window._arCheck.key===key){ window._arCheck.rows=(r&&!r.error&&r.data)?r.data:[]; try{renderNotes()}catch(e){} }
+  }).catch(()=>{ if(window._arCheck&&window._arCheck.key===key) window._arCheck.rows=[]; });
+  return null;
+}
+function _arWarnHtml(note, cy){
+  const rows=_arCheckGet(); if(!rows||!rows.length) return '';
+  const out=[], r2=n=>Math.round(n*100)/100;
+  const bal=(a,sign)=>a&&cy[a]?r2(((cy[a].dr||0)-(cy[a].cr||0))*sign):0;
+  (note.rows||[]).forEach(r=>{
+    if(!r.costAcct&&!r.depAcct) return;
+    const s=rows.find(x=>(r.costAcct&&x.cost_acct===r.costAcct)||(r.depAcct&&x.accum_acct===r.depAcct)); if(!s) return;
+    const cost=bal(r.costAcct,1), dep=bal(r.depAcct,-1), parts=[];
+    if(Math.abs(cost-s.cost)>=1) parts.push(`cost: register ${fmtAmt(s.cost)}, AFS ${fmtAmt(cost)}`);
+    if(Math.abs(dep-s.accum)>=1) parts.push(`accumulated depreciation: register ${fmtAmt(s.accum)}, AFS ${fmtAmt(dep)}`);
+    if(parts.length) out.push(`⚠ ${r.label||s.group_name}: the Asset Register does not agree to the AFS — ${parts.join('; ')}.`);
+  });
+  return out.length?`<div class="no-print" style="font-size:11.5px;color:var(--accent);font-weight:600;margin:8px 0;padding:8px 10px;background:var(--accent-dim);border-radius:4px">${out.join('<br>')}<br><span style="font-weight:400">Open the Asset Register, post and lock the depreciation months, and check the account names under Settings.</span></div>`:'';
+}
+
 function renderPPENote(note, i, container){
   const {py, cy} = getBalancesSplit();
   const hasPY = !!state.client.priorYearDate;
@@ -5571,6 +5600,8 @@ function renderPPENote(note, i, container){
     <span class="no-print" style="font-size:11px;background:var(--amber-dim);color:var(--amber);border-radius:3px;padding:2px 8px;white-space:nowrap">PPE</span>
     <button class="del-btn no-print" onclick="delNote(${i})" style="margin-left:4px;font-size:18px">×</button>
   </div>`;
+
+  html += _arWarnHtml(note, cy);
 
   // ── Table 1: Cost / Accum Dep / Carrying Value ──
   html += `<table class="ppe-table">

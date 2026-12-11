@@ -2426,7 +2426,8 @@ function renderMonthlyConfirmations(fyYear) {
     </div>`;
   });
   html += '</div>';
-  document.getElementById('monthly-confirm-body').innerHTML = html;
+  const _mcb = document.getElementById('monthly-confirm-body');
+  if (_mcb) _mcb.innerHTML = html;
 }
 
 /** Post & Lock a month — shows preview modal before committing */
@@ -2485,6 +2486,7 @@ function postAndLockMonth(fyYear, month) {
       Click any amount to edit it for this month only. Formula continues unchanged next month.
     </div>
     <div style="max-height:360px;overflow-y:auto;">${buildTableHtml()}</div>
+    <div id="jnl-tb" style="margin-top:12px;font-size:11px;color:var(--text2);">Checking TutinBooks…</div>
     <div style="margin-top:10px;">
       <label style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:var(--text2);">
         Journal Reference</label>
@@ -2498,6 +2500,7 @@ function postAndLockMonth(fyYear, month) {
 
   modalBg.classList.add('open');
   window._journalModalState = { fyYear, month, idx, lines, savedBody, savedFooter };
+  _tbPreview(fyYear, month);
 }
 
 function _updateJournalTotal() {
@@ -2539,9 +2542,27 @@ function _exportJournalCSV(fyYear, month, idx) {
   showToast(`✓ CSV downloaded`, 'green');
 }
 
-function _confirmPostAndLock(fyYear, month, idx) {
-  const { lines, savedBody, savedFooter } = window._journalModalState || {};
+async function _confirmPostAndLock(fyYear, month, idx) {
+  const st = window._journalModalState || {};
+  const { lines } = st;
+  if (st.busy) return;
   const ref = document.getElementById('jnl-ref-input')?.value || '';
+  const tbOn = !!document.getElementById('jnl-tb-post')?.checked && !!st.tb;
+  if (tbOn) {
+    const by = {};
+    (lines || []).forEach(l => { by[l.groupId] = (by[l.groupId] || 0) + (parseFloat(l.amount) || 0); });
+    const prow = Object.keys(by).map(gid => { const a = _grpAccts(gid); return { exp: a.exp, acc: a.acc, amount: Math.round(by[gid] * 100) / 100 }; }).filter(r => r.amount > 0);
+    st.busy = true;
+    try {
+      const r = await Tutin.sb.rpc('ar_post', { p_client: curClientId, p_fy: fyYear, p_ym: st.tb.ym, p_date: st.tb.date, p_ref: ref || ('AR-' + st.tb.ym.replace('-', '')), p_rows: prow });
+      if (r.error) throw new Error(r.error.message);
+      delete _tbInfoCache[curClientId + '|' + fyYear];
+    } catch (e) {
+      st.busy = false;
+      alert('TutinBooks did not accept the journal, so the month was NOT locked.\n\n' + e.message);
+      return;
+    }
+  }
 
   // Restore modal
   _cancelJournalModal();
@@ -2573,17 +2594,26 @@ function _confirmPostAndLock(fyYear, month, idx) {
 
   _clearCache();
   _markDirty();
-  showToast(`✓ ${month} ${fyYear} posted and locked`, 'green');
+  showToast(`✓ ${month} ${fyYear} posted and locked` + (tbOn ? ' · journal posted to TutinBooks' : ''), 'green');
   renderDashboard();
   renderMonthlyConfirmations(fyYear);
   renderDashboard();
 }
 
 /** Unlock a posted month — removes ledger entries for that month index */
-function unlockMonth(fyYear, month) {
-  if (!confirm(`Unlock ${month} ${fyYear}? This will allow recalculation of this month.`)) return;
+async function unlockMonth(fyYear, month) {
+  if (!confirm(`Unlock ${month} ${fyYear}? This will allow recalculation of this month.\n\nIf this month's journal was posted to TutinBooks from the register, it is removed from TutinBooks as well.`)) return;
   const idx = FY_MONTHS.indexOf(month);
   if (idx < 0) return;
+  let removed = 0;
+  try {
+    if (curClientId && typeof Tutin !== 'undefined') {
+      const r = await Tutin.sb.rpc('ar_unpost', { p_client: curClientId, p_fy: fyYear, p_ym: _ymOf(fyMonthEndDate(fyYear, month)) });
+      if (r.error) throw new Error(r.error.message);
+      removed = r.data || 0;
+      if (removed) delete _tbInfoCache[curClientId + '|' + fyYear];
+    }
+  } catch (e) { alert('The TutinBooks journal could not be removed, so the month stays locked.\n\n' + e.message); return; }
 
   // Remove the stored month value from each asset's ledger
   const assets = db.assets || [];
@@ -2599,7 +2629,7 @@ function unlockMonth(fyYear, month) {
 
   _clearCache();
   _markDirty();
-  showToast(`${month} ${fyYear} unlocked`, '');
+  showToast(`${month} ${fyYear} unlocked` + (removed ? ' · TutinBooks journal removed' : ''), '');
   renderMonthlyConfirmations(fyYear);
   renderDashboard();
 }
@@ -3223,6 +3253,7 @@ function renderAccountingSettings() {
         placeholder="Asset Disposal"></td>
     </tr>`;
   }).join('');
+  _attachTbList();
 }
 
 function saveAccountingSettings() {
@@ -3240,6 +3271,117 @@ function saveAccountingSettings() {
   });
   _markDirty();
   showToast('✓ Accounting settings saved', 'green');
+}
+
+// ═══════════════════════════════════════════════════════
+// TUTINBOOKS LINK  (post monthly depreciation journals, reconcile)
+// ═══════════════════════════════════════════════════════
+const _tbInfoCache = {};
+async function _tbInfo(fy, force) {
+  if (!curClientId || typeof Tutin === 'undefined') return null;
+  const k = curClientId + '|' + fy;
+  if (!force && _tbInfoCache[k]) return _tbInfoCache[k];
+  const r = await Tutin.sb.rpc('ar_tb_info', { p_client: curClientId, p_fy: fy });
+  if (r.error) throw new Error(r.error.message);
+  _tbInfoCache[k] = r.data; return r.data;
+}
+function _ymOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function _isoOf(d) { return _ymOf(d) + '-' + String(d.getDate()).padStart(2, '0'); }
+function _escA(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+function _grpAccts(gid) {
+  const ac = ((db.client && db.client.accounts) || {})[gid] || {};
+  return { exp: (ac.deprExpense || '').trim(), acc: (ac.accumDepr || '').trim(), cost: (ac.assetCost || '').trim() };
+}
+async function _attachTbList() {
+  try {
+    const fy = parseInt(db.client && db.client.currentYear) || new Date().getFullYear();
+    let info = await _tbInfo(fy);
+    if (!info || !info.book_id) info = await _tbInfo(fy - 1);
+    if (!info || !info.book_id) return;
+    let dl = document.getElementById('tb-accts');
+    if (!dl) { dl = document.createElement('datalist'); dl.id = 'tb-accts'; document.body.appendChild(dl); }
+    dl.innerHTML = (info.accounts || []).map(a => `<option value="${_escA(a.name)}">${_escA(a.cat)}</option>`).join('');
+    document.querySelectorAll('#s-accounts-body input').forEach(i => i.setAttribute('list', 'tb-accts'));
+    const tbl = document.getElementById('s-accounts-table');
+    if (tbl && !document.getElementById('s-tb-hint')) {
+      const h = document.createElement('div'); h.id = 's-tb-hint';
+      h.style.cssText = 'font-size:11px;color:var(--text3);margin-top:8px;';
+      h.textContent = 'These boxes also take the exact account names from TutinBooks (' + (info.book_name || '') + '): start typing to pick one. Posting depreciation to TutinBooks uses the Depreciation Expense and Accumulated Depreciation accounts.';
+      tbl.parentNode.appendChild(h);
+    }
+  } catch (e) { console.warn('TutinBooks account list', e); }
+}
+
+/** Fill the TutinBooks section of the Post & Lock window. */
+async function _tbPreview(fyYear, month) {
+  const box = document.getElementById('jnl-tb'); const st = window._journalModalState;
+  if (!box || !st) return;
+  const d = fyMonthEndDate(fyYear, month), ym = _ymOf(d);
+  st.tb = { ym, date: _isoOf(d) };
+  const note = (c, t) => `<div style="padding:8px 10px;border-radius:4px;background:${c};font-size:11px;line-height:1.5;">${t}</div>`;
+  let info;
+  try { info = await _tbInfo(fyYear, true); }
+  catch (e) { box.innerHTML = note('var(--surface)', 'Could not read TutinBooks (' + _escA(e.message) + '). The month can still be locked here.'); return; }
+  if (!info || !info.book_id) { box.innerHTML = note('var(--surface)', 'There is no TutinBooks book for FY' + fyYear + ', so this month will only be locked in the register.'); return; }
+  const names = new Set((info.accounts || []).map(a => a.name));
+  const posted = {};
+  (info.posted || []).forEach(p => { if (p.ym === ym) posted[p.acct] = (posted[p.acct] || 0) + Number(p.net); });
+  const viaAR = (info.ar_txns || []).includes('ar-' + fyYear + '-' + ym);
+  const by = {};
+  (st.lines || []).forEach(l => { by[l.groupId] = (by[l.groupId] || 0) + (parseFloat(l.amount) || 0); });
+  const gname = {}; (db.groups || []).forEach(g => { gname[g.id] = g.name; });
+  let allOk = true, tbTotal = 0, rows = '';
+  Object.keys(by).forEach(gid => {
+    const a = _grpAccts(gid), amt = by[gid];
+    const missing = !a.exp || !a.acc || !names.has(a.exp) || !names.has(a.acc);
+    if (missing) allOk = false;
+    const inTb = posted[a.exp] || 0; tbTotal += inTb;
+    rows += `<tr><td>${_escA(gname[gid] || gid)}</td><td class="r">${fmt(amt)}</td><td class="r">${fmt(inTb)}</td>
+      <td style="color:${missing ? 'var(--red)' : 'var(--green)'};">${missing ? 'Account not set up' : '✓'}</td></tr>`;
+  });
+  if (!rows) { box.innerHTML = note('var(--surface)', 'No depreciation this month, so nothing to post to TutinBooks.'); return; }
+  let msg = '', checked = false, disabled = false;
+  if (!allOk) { disabled = true; msg = 'Set the TutinBooks account names for the groups marked above in Settings, under Accounting System &amp; Journal Accounts. Until then this month can only be locked in the register.'; }
+  else if (viaAR) { disabled = true; msg = 'This month was already posted to TutinBooks from the register.'; }
+  else if (tbTotal > 0.005) { msg = 'TutinBooks already has R ' + fmt(tbTotal) + ' depreciation in this month (from an import or an earlier journal). Posting again would double it, so posting is switched off. You can still lock the month.'; }
+  else { checked = true; }
+  box.innerHTML = `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:var(--text2);margin-bottom:4px;">TutinBooks</div>
+    <table class="journal-tbl" style="width:100%;margin-bottom:6px;"><thead><tr><th>Group</th><th class="r">Register</th><th class="r">Already in TutinBooks</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+    <label style="display:flex;gap:6px;align-items:flex-start;font-size:12px;${disabled ? 'opacity:.6;' : ''}">
+      <input type="checkbox" id="jnl-tb-post" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} style="margin-top:2px;width:auto;">
+      <span>Post this journal to TutinBooks (${_escA(info.book_name || '')}), dated ${st.tb.date}</span></label>
+    ${msg ? '<div style="margin-top:6px;font-size:11px;color:var(--text2);">' + msg + '</div>' : ''}`;
+}
+
+/** Closing cost and accumulated depreciation per group for a FY, kept in the database so TutinBooks can compare its PPE note. */
+function _snapRows(fy) {
+  const end = _isoOf(getFYBoundaries(fy).fyEndDate);
+  return (db.groups || []).map(g => {
+    const as = (db.assets || []).filter(a => a.groupId === g.id && a.acquisitionDate && a.acquisitionDate <= end &&
+      !(a.disposed && (!a.disposalDate || a.disposalDate <= end)));
+    const cost = as.reduce((s, a) => s + (a.cost || 0), 0);
+    const accum = as.reduce((s, a) => s + (getAccumDeprForFY(a, fy) || 0), 0);
+    const open = as.reduce((s, a) => s + (getAccumDeprForFY(a, fy - 1) || 0), 0);
+    const ac = _grpAccts(g.id);
+    const r2 = n => Math.round(n * 100) / 100;
+    return { group_id: g.id, group_name: g.name, cost: r2(cost), accum: r2(accum), expense: r2(accum - open), cost_acct: ac.cost, accum_acct: ac.acc, exp_acct: ac.exp };
+  });
+}
+const _snapSent = {};
+async function _pushSnapshots() {
+  try {
+    if (!db || !curClientId || typeof Tutin === 'undefined') return;
+    const cy = parseInt(db.client && db.client.currentYear) || 0; if (!cy) return;
+    const sel = parseInt((document.getElementById('dash-year') || {}).value) || 0;
+    for (const fy of [...new Set([cy, cy - 1, sel].filter(Boolean))]) {
+      const rows = _snapRows(fy);
+      if (!rows.some(r => r.cost || r.accum)) continue;
+      const j = JSON.stringify(rows), k = curClientId + '|' + fy;
+      if (_snapSent[k] === j) continue;
+      const r = await Tutin.sb.rpc('ar_snapshot_save', { p_client: curClientId, p_fy: fy, p_rows: rows });
+      if (!r.error) _snapSent[k] = j;
+    }
+  } catch (e) { console.warn('snapshot', e); }
 }
 
 // ═══════════════════════════════════════════════════════
@@ -3877,7 +4019,7 @@ async function openCurrent() {
     if (R.asset_settings.length) {
       const d = AssetStore.fromRows(R);
       _rows = AssetStore.toRows(id, d);      // baseline: what is already stored
-      _processLoadedData(d, cl);
+      _processLoadedData(d, cl); setTimeout(_pushSnapshots, 800);
     } else {
       _rows = null;                          // nothing stored yet: first save writes everything
       _processLoadedData(blankRegister(cl.name, cl), cl); showTab('settings');
@@ -3891,7 +4033,7 @@ async function saveClient() {
   _saving = true; _setSaveState('Saving…');
   try {
     _rows = await AssetStore.save(Tutin.sb, curClientId, db, _rows);
-    _lastSaved = json; _markClean(); _setSaveState('Saved');
+    _lastSaved = json; _markClean(); _setSaveState('Saved'); _pushSnapshots();
   } catch (e) { _setSaveState('Not saved — will retry'); console.error(e); }
   _saving = false;
 }
