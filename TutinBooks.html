@@ -14314,7 +14314,7 @@ _todayEl.value = _todayIso.replace(/-/g,'/');
 _todayEl.dataset.isoDate = _todayIso;
 </script>
 <style>
-#bk-picker{position:fixed;inset:0;z-index:100000;background:#f4f6f8;overflow:auto;display:none;font-family:'Inter','Segoe UI',sans-serif;color:#111827}
+#bk-picker{position:fixed;inset:0;z-index:100000;background:#f4f6f8;overflow:auto;display:block;font-family:'Inter','Segoe UI',sans-serif;color:#111827}
 #bk-picker .bk-wrap{max-width:1050px;margin:0 auto;padding:26px 22px}
 #bk-picker h1{font-size:22px;margin:0}#bk-picker .bk-sub{color:#6b7280;margin:2px 0 18px;font-size:13px}
 #bk-picker .bk-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
@@ -14341,8 +14341,8 @@ _todayEl.dataset.isoDate = _todayIso;
 #bk-picker .bk-empty{background:#fff;border:1px dashed #d1d5db;border-radius:10px;padding:34px;text-align:center;color:#6b7280}
 </style>
 <div id="bk-picker"><div class="bk-wrap">
-  <div class="bk-top"><div><h1 id="bk-title">TutinBooks</h1><div class="bk-sub" id="bk-sub">Books for the client selected at the top of the Hub</div></div><div id="bk-actions"></div></div>
-  <div id="bk-body"></div>
+  <div class="bk-top"><div><h1 id="bk-title">Open a set of books</h1><div class="bk-sub" id="bk-sub">Books for the client selected at the top of the Hub</div></div><div id="bk-actions"></div></div>
+  <div id="bk-body"><div class="bk-empty">Loading…</div></div>
 </div></div>
 <script>
 // ── Book list, opening, autosave ────────────────────────────────────────

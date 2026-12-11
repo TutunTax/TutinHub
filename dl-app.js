@@ -165,7 +165,9 @@ function vStmt() {
     });
     h += `<tr class="tot"><td colspan="6">${E.MONLONG[+m.month.slice(5) - 1]} ${m.month.slice(0, 4)} interest — calculated ${m.calc == null ? 'n/a (no rate)' : fmt(m.calc)} · posted ${fmt(m.posted)} · drafted ${fmt(m.drafted)}</td><td class="n">${m.calc == null ? '' : fmt(m.calc)}</td><td colspan="2" ${m.diff != null && Math.abs(m.diff) >= 0.005 ? 'style="color:var(--maroon);font-weight:600"' : ''}>${m.diff == null ? '' : Math.abs(m.diff) < 0.005 ? 'Reconciled' : 'Difference ' + fmt(m.diff)}</td></tr>`;
   });
-  h += `<tr class="tot"><td colspan="5">Closing balance (counted lines)</td><td class="n">${fmt(st.closing)}</td><td colspan="3"></td></tr></table></div>`;
+  const totInt = E.round2(st.months.reduce((t, m) => t + m.lines.reduce((u, x) => u + ((x.item && (x.kind === 'bf' || x.kind === 'row')) ? x.item.interest : 0), 0), 0));
+  h += `<tr class="tot"><td colspan="5">Closing balance (counted lines)</td><td class="n">${fmt(st.closing)}</td><td colspan="3"></td></tr>
+  <tr class="tot"><td colspan="6">Total interest for the period</td><td class="n">${fmt(totInt)}</td><td colspan="2"></td></tr></table></div>`;
   return h;
 }
 const intCell = it => `${it.interest ? fmt(it.interest) : ''}<div class="muted">${it.days} day${it.days === 1 ? '' : 's'}${it.rates.length ? ' @ ' + it.rates.map(E.pct).join('/') : ''}</div>`;

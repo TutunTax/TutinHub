@@ -56,7 +56,7 @@ const Stmt = (() => {
       it.days++;
       const rate = E.rateOn(E.iso(d), cfg, prime);
       if (rate == null) { warns.push({ t: 'norate', day: E.iso(d) }); continue; }
-      const amt = (bal > 0 ? bal : 0) * rate / 100 / 365;
+      const amt = ((bal > 0 || (cfg && cfg.twoWay)) ? bal : 0) * rate / 100 / 365;   // twoWay: a debit balance is charged too (negative interest)
       it.raw += amt; sum += amt; if (!it.rates.includes(rate)) it.rates.push(rate);
     }
     items.forEach(it => { it.interest = r2(it.raw); });
