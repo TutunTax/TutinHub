@@ -2561,6 +2561,13 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
 
 
       <div class="afs-section">
+        <div class="afs-section-title">SBC Tax Rates (Small Business Corporations)</div>
+        <p class="settings-hint" style="margin-bottom:8px">Used by the Tax Computation note. Tax = fixed amount + rate on the taxable income above the band start. Rates are per year of assessment (the year in which the financial year ends before 1 April, e.g. year end 28 Feb 2026 = 2026). Source: SARS. Change a figure here when SARS publishes new rates.</p>
+        <div id="sbc-rates-settings"></div>
+        <button class="btn btn-ghost btn-sm" style="margin-top:8px" onclick="sbcResetDefaults()">Reset to SARS rates</button>
+      </div>
+
+      <div class="afs-section">
         <div class="afs-section-title">Independent Preparation Report — Body Text</div>
         <p class="settings-hint" style="margin-bottom:8px">Use <code>{clientName}</code>, <code>{periodEnd}</code>, <code>{signDate}</code> as placeholders. They are replaced automatically when printing.</p>
         <textarea class="afs-textarea tall" style="min-height:220px" id="set-compilation-body" oninput="saveSettings()"></textarea>
@@ -6671,8 +6678,115 @@ function getProfitBeforeTaxPY(){
   return _calcPBT(py);
 }
 
-// SBC tax rates (SARS — tax years 2024-2026, thresholds unchanged)
-// 0 – 95,750: 7%  |  95,751 – 550,000: 21%  |  550,001+: 27%
+
+// ── SBC / company tax rates ────────────────────────────────────────────────
+// Each band: [taxable income over, fixed amount, rate %]. Source: SARS rates of tax for
+// small business corporations. Editable in Practice settings (stored as sbcRates).
+const SBC_DEFAULTS = [
+  {yoa:2023, label:'Years of assessment ending 1 Apr 2022 – 31 Mar 2023', coRate:28, bands:[[0,0,0],[91250,0,7],[365000,19163,21],[550000,58013,28]]},
+  {yoa:2024, label:'Years of assessment ending 1 Apr 2023 – 31 Mar 2024', coRate:27, bands:[[0,0,0],[95750,0,7],[365000,18848,21],[550000,57698,27]]},
+  {yoa:2025, label:'Years of assessment ending 1 Apr 2024 – 31 Mar 2025', coRate:27, bands:[[0,0,0],[95750,0,7],[365000,18848,21],[550000,57698,27]]},
+  {yoa:2026, label:'Years of assessment ending 1 Apr 2025 – 31 Mar 2026', coRate:27, bands:[[0,0,0],[95750,0,7],[365000,18848,21],[550000,57698,27]]},
+  {yoa:2027, label:'Years of assessment ending 1 Apr 2026 – 31 Mar 2027', coRate:27, bands:[[0,0,0],[99000,0,7],[365000,18620,21],[550000,57470,27]]}
+];
+function getSbcRates(){
+  const s = loadSettings();
+  return (s.sbcRates && s.sbcRates.length) ? s.sbcRates : JSON.parse(JSON.stringify(SBC_DEFAULTS));
+}
+function yoaFromDate(iso){
+  if(!iso) return null;
+  const y=parseInt(iso.slice(0,4),10), m=parseInt(iso.slice(5,7),10);
+  return m<=3 ? y : y+1;
+}
+// Returns {tax, text} or null when no rates exist for that year of assessment
+function calcTaxForMode(ti, yoa, mode){
+  const row = getSbcRates().find(r=>r.yoa===yoa);
+  if(!row) return null;
+  ti = Math.max(0, ti||0);
+  if(mode==='company'){
+    const rate = parseFloat(row.coRate)||27;
+    return {tax: Math.round(ti*rate)/100, text:'Company rate '+rate+'% on taxable income of R'+fmtAmt(Math.round(ti))};
+  }
+  let band = null;
+  row.bands.forEach(b=>{ if(ti > (parseFloat(b[0])||0)) band=b; });
+  if(!band) return {tax:0, text:'SBC '+yoa+': taxable income is within the 0% band'};
+  const over=parseFloat(band[0])||0, base=parseFloat(band[1])||0, rate=parseFloat(band[2])||0;
+  const tax = Math.round((base + (ti-over)*rate/100)*100)/100;
+  return {tax, text:'SBC '+yoa+': R'+fmtAmt(Math.round(base))+' + '+rate+'% × (R'+fmtAmt(Math.round(ti))+' − R'+fmtAmt(Math.round(over))+')'};
+}
+function renderSbcSettings(){
+  const el=document.getElementById('sbc-rates-settings'); if(!el) return;
+  const rates=getSbcRates();
+  const inp=(v,ri,bi,f,w,ro)=>`<input type="number" step="0.01" value="${v}" ${ro?'readonly':''} style="width:${w}px;text-align:right;border:1px solid var(--rule);border-radius:4px;padding:3px 6px;font-size:12px;font-family:var(--mono);${ro?'background:var(--surface);':''}" onchange="sbcEdit(${ri},${bi},${f},this.value)">`;
+  let h='';
+  rates.forEach((r,ri)=>{
+    h+=`<div style="border:1px solid var(--rule);border-radius:6px;margin-bottom:10px;overflow:hidden">
+      <div style="background:var(--surface);padding:6px 12px;font-size:12px;font-weight:600;display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <span>${r.yoa} year of assessment <span style="font-weight:400;color:var(--ink-light)">— ${r.label}</span></span>
+        <span style="font-weight:400">Standard company rate <input type="number" step="0.01" value="${r.coRate}" style="width:60px;text-align:right;border:1px solid var(--rule);border-radius:4px;padding:3px 6px;font-size:12px;font-family:var(--mono)" onchange="sbcEditCo(${ri},this.value)"> %</span>
+      </div>
+      <table style="width:100%;font-size:12px;border-collapse:collapse">
+        <thead><tr style="color:var(--ink-light)"><th style="text-align:left;padding:4px 12px;font-weight:600">Taxable income over (R)</th><th style="text-align:right;padding:4px 12px;font-weight:600">Fixed amount (R)</th><th style="text-align:right;padding:4px 12px;font-weight:600">Rate on the excess (%)</th></tr></thead>
+        <tbody>${r.bands.map((b,bi)=>`<tr><td style="padding:3px 12px">${inp(b[0],ri,bi,0,110,bi===0)}</td><td style="padding:3px 12px;text-align:right">${inp(b[1],ri,bi,1,110)}</td><td style="padding:3px 12px;text-align:right">${inp(b[2],ri,bi,2,70)}</td></tr>`).join('')}</tbody>
+      </table></div>`;
+  });
+  el.innerHTML=h;
+}
+function _sbcSave(rates){
+  const cur=loadSettings(); cur.sbcRates=rates;
+  localStorage.setItem(SETTINGS_KEY, JSON.stringify(cur));
+  saveSettings();
+}
+function sbcEdit(ri,bi,f,v){
+  const rates=getSbcRates(); rates[ri].bands[bi][f]=parseFloat(v)||0; _sbcSave(rates); renderNotes();
+}
+function sbcEditCo(ri,v){
+  const rates=getSbcRates(); rates[ri].coRate=parseFloat(v)||0; _sbcSave(rates); renderNotes();
+}
+function sbcResetDefaults(){
+  if(!confirm('Reset all SBC rates to the SARS rates built into TutinBooks? Any changes you made will be lost.')) return;
+  _sbcSave(JSON.parse(JSON.stringify(SBC_DEFAULTS))); renderSbcSettings(); renderNotes();
+}
+
+// ── Tax expense journal from the Tax Computation note ───────────────────────
+function _taxJournalInfo(note, taxLiab){
+  const cyBal = getBalancesSplit().cy;
+  const acct = 'Income Tax Expense';
+  const hasExp = state.accounts.some(a=>a.name===acct);
+  const posted = note.taxJournalId ? (state.transactions||[]).find(t=>t.id===note.taxJournalId) : null;
+  const postedAmt = posted ? ((posted.lines.find(l=>l.account===acct)||{}).debit||0) : 0;
+  const ledger = cyBal[acct] ? (cyBal[acct].dr - cyBal[acct].cr) : 0;
+  const other = Math.round((ledger - postedAmt)*100)/100;
+  const target = Math.round((taxLiab - other)*100)/100;
+  return {hasExp, posted, postedAmt, other, target, acct};
+}
+function postTaxJournal(i, update){
+  const note=state.notes[i];
+  const date=state.client.reportDate;
+  const liab=parseFloat(note.taxLiability)||0;
+  const inf=_taxJournalInfo(note, liab);
+  if(!date||!note.taxAcctLink||!inf.hasExp){ alert('Choose the Balance Sheet reconciliation account (e.g. Income Tax Payable) and make sure the account Income Tax Expense exists.'); return; }
+  const amt=inf.target;
+  if(amt<=0.004){ alert('There is nothing to post: the tax expense in the ledger already equals the tax liability.'); return; }
+  const lines=[{account:inf.acct,debit:amt,credit:0},{account:note.taxAcctLink,debit:0,credit:amt}];
+  const msg=(update?'Update the tax journal to ':'Post a journal dated '+fmtDate(date)+' for ')+'R '+fmtAmt2(amt)+'?\n\nDr '+inf.acct+'\nCr '+note.taxAcctLink;
+  if(!confirm(msg)) return;
+  if(inf.posted){ inf.posted.lines=lines; inf.posted.date=date; }
+  else{
+    _ensureDocSeq();
+    const txn={id:uid(),date,desc:'Income tax for the year ended '+fmtReportDate(date),ref:'TAX '+(yoaFromDate(date)||''),source:'manual',fy:fyFromDate(date,getFYEndMonth())||undefined,lines};
+    state.transactions.push(txn);
+    note.taxJournalId=txn.id;
+  }
+  renderNotes(); renderBS(); renderPL();
+}
+function removeTaxJournal(i){
+  const note=state.notes[i];
+  if(!confirm('Remove the tax journal that was posted from this note?')) return;
+  state.transactions=(state.transactions||[]).filter(t=>t.id!==note.taxJournalId);
+  note.taxJournalId=null;
+  renderNotes(); renderBS(); renderPL();
+}
 
 function taxNoteAcctOptions(selected){
   return '<option value="">— none —</option>'+
@@ -6719,6 +6833,10 @@ function renderTaxNote(note, i, container){
   const pbt        = getProfitBeforeTax();
   const adjTotal   = adjRows.reduce((s,r)=>s+(parseFloat(r.amount)||0),0);
   const taxableIncome = pbt + adjTotal;
+  const taxMode    = note.taxMode || 'manual';
+  const yoaCY      = yoaFromDate(state.client.reportDate);
+  let taxCalc      = null;
+  if(taxMode!=='manual' && yoaCY){ taxCalc = calcTaxForMode(taxableIncome, yoaCY, taxMode); if(taxCalc) note.taxLiability = taxCalc.tax; }
   const taxLiab    = parseFloat(note.taxLiability)||0;
   const paye=parseFloat(note.paye)||0;
   const p1=parseFloat(note.prov1)||0, p2=parseFloat(note.prov2)||0, p3=parseFloat(note.prov3)||0;
@@ -6831,6 +6949,18 @@ function renderTaxNote(note, i, container){
     </div>
   </div>
 
+  <!-- Tax basis switch -->
+  <div class="no-print" style="border:1px solid var(--rule);border-radius:6px;margin-bottom:12px;overflow:hidden">
+    <div style="background:var(--surface);padding:6px 12px;font-size:11px;font-weight:600;color:var(--ink-light);text-transform:uppercase;letter-spacing:.05em">Tax basis</div>
+    <div style="padding:8px 12px;display:flex;align-items:center;gap:18px;flex-wrap:wrap;font-size:13px">
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="taxmode-${i}" ${taxMode==='manual'?'checked':''} onchange="state.notes[${i}].taxMode='manual';renderNotes()"> Enter tax manually</label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="taxmode-${i}" ${taxMode==='sbc'?'checked':''} onchange="state.notes[${i}].taxMode='sbc';renderNotes()"> Small Business Corporation (SBC) rates</label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="radio" name="taxmode-${i}" ${taxMode==='company'?'checked':''} onchange="state.notes[${i}].taxMode='company';renderNotes()"> Standard company rate</label>
+    </div>
+    ${taxMode!=='manual' && !taxCalc ? `<div style="padding:0 12px 8px;font-size:12px;color:var(--accent);font-weight:600">No rates found for the ${yoaCY||''} year of assessment. Add them in Practice settings.</div>`:''}
+    ${taxCalc ? `<div style="padding:0 12px 8px;font-size:12px;color:var(--ink-light)">${taxCalc.text} = R ${fmtAmt2(taxCalc.tax)}. The prior-year figure is not recalculated.</div>`:''}
+  </div>
+
   <table class="ppe-table"><thead><tr>
     <th style="${thStyle};text-align:left"></th>
     <th style="${thStyle}">${cyYear}<br><span style="font-weight:400">R</span></th>
@@ -6899,7 +7029,7 @@ function renderTaxNote(note, i, container){
         onblur="renderNotes()"
         style="width:100%;border:none;background:transparent;font-size:13px;font-family:inherit;color:var(--ink);padding:0;">
     </td>
-    ${numInput('taxLiability', note.taxLiability, i)}
+    ${taxCalc ? `<td class="num">${fmtPL(Math.round(taxLiab))}</td>` : numInput('taxLiability', note.taxLiability, i)}
     ${hasPY?numInput('taxLiabilityPY', note.taxLiabilityPY, i):''}
   </tr>
   ${hasPY?`<tr class="fs-row no-print">
@@ -6948,6 +7078,19 @@ function renderTaxNote(note, i, container){
 
   </tbody></table>
   ${bsWarn}
+  ${(()=>{
+    if(!taxCalc && taxMode==='manual' && !(taxLiab>0)) return '';
+    const inf=_taxJournalInfo(note, taxLiab);
+    const bx='border:1px solid var(--rule);border-radius:6px;padding:10px 12px;margin-top:12px;font-size:13px';
+    if(!note.taxAcctLink||!inf.hasExp) return `<div class="no-print" style="${bx};color:var(--ink-light)">To post the tax expense journal, choose the Balance Sheet reconciliation account above (e.g. Income Tax Payable). The account Income Tax Expense must also exist.</div>`;
+    const ok = inf.posted && Math.abs(inf.postedAmt-inf.target)<0.01;
+    let body='';
+    if(inf.posted && ok) body=`<span style="color:var(--green);font-weight:600">\u2713 Tax journal posted: R ${fmtAmt2(inf.postedAmt)}</span> <span style="color:var(--ink-light)">(Dr ${inf.acct}, Cr ${note.taxAcctLink}, dated ${fmtDate(inf.posted.date)})</span> <button class="btn btn-ghost btn-sm" style="margin-left:8px" onclick="removeTaxJournal(${i})">Remove journal</button>`;
+    else if(inf.posted) body=`<span style="color:var(--accent);font-weight:600">The posted journal is R ${fmtAmt2(inf.postedAmt)} but the tax liability now needs R ${fmtAmt2(inf.target)}.</span> <button class="btn btn-sm" style="margin-left:8px" onclick="postTaxJournal(${i},true)">Update journal</button> <button class="btn btn-ghost btn-sm" onclick="removeTaxJournal(${i})">Remove journal</button>`;
+    else if(inf.target>0.004) body=`Tax liability R ${fmtAmt2(taxLiab)}${Math.abs(inf.other)>=0.01?' less R '+fmtAmt2(inf.other)+' already in '+inf.acct:''}. <button class="btn btn-sm" style="margin-left:8px" onclick="postTaxJournal(${i})">Post tax journal: R ${fmtAmt2(inf.target)}</button> <span style="color:var(--ink-light)">Dr ${inf.acct}, Cr ${note.taxAcctLink}, dated ${fmtDate(state.client.reportDate)}</span>`;
+    else body=`<span style="color:var(--green);font-weight:600">\u2713 ${inf.acct} in the ledger (R ${fmtAmt2(inf.other)}) already equals the tax liability.</span>`;
+    return `<div class="no-print" style="${bx}"><div style="font-size:11px;font-weight:600;color:var(--ink-light);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">Tax expense journal</div>${body}</div>`;
+  })()}
 
   <!-- ── Income Tax Payable Reconciliation (toggle) ── -->
   ${note.taxAcctLink ? `
@@ -7254,6 +7397,7 @@ function saveSettings(){
     website:      document.getElementById('set-website').value,
     compilationBody: document.getElementById('set-compilation-body').value,
     customPPE,
+    sbcRates: loadSettings().sbcRates,
   };
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
   // Also persist customPPE in state so it survives across browsers/devices via the JSON
@@ -7324,6 +7468,7 @@ function populateSettingsForm(){
   document.getElementById('set-email').value          = s.email||'';
   document.getElementById('set-website').value        = s.website||'';
   document.getElementById('set-compilation-body').value = s.compilationBody||DEFAULT_COMPILATION_BODY;
+  renderSbcSettings();
   // Custom PPE slots
   const saved = s.customPPE||[];
   const container = document.getElementById('custom-ppe-slots');
