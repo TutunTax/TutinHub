@@ -87,6 +87,7 @@ const Engine = (() => {
     let e = null; for (const r of (cfg.rates || [])) if (r.from <= day && (!e || r.from >= e.from)) e = r;
     if (!e) return null;
     if (e.basis === 'fixed') return +e.value;
+    if (e.basis === 'official') { const o = primeOn(day, prime.official || []); return o == null ? null : o + (+e.value); }   // SARS Table 3 (repo + 1%), listed on prime.official
     const p = primeOn(day, prime); return p == null ? null : p + (+e.value);
   }
 

@@ -13,6 +13,7 @@ const ok = async q => { const { data, error } = await q; if (error) throw new Er
 const api = {
   clients: () => window.Tutin.clients(),
   prime: () => ok(sb.from('dl_prime').select('effective_from,rate').order('effective_from')),
+  official: () => ok(sb.from('dl_official').select('effective_from,rate').order('effective_from')),
   accounts: id => ok(sb.from('dl_accounts').select('*, dl_rates(effective_from,basis,value)').eq('client_id', id).order('label')),
   settings: id => ok(sb.from('dl_settings').select('*').eq('client_id', id).maybeSingle()),
   runs: id => ok(sb.from('dl_runs').select('reference,journal_date,total,created_at').eq('client_id', id).order('created_at', { ascending: false }).limit(10)),
@@ -27,18 +28,19 @@ const api = {
   markExported: (client, ids) => ok(sb.rpc('dl_mark_exported', { p_client: client, p_ids: ids })),
   logRun: row => ok(sb.from('dl_runs').insert(row)),
   saveSettings: (id, payload) => ok(sb.rpc('dl_save_settings', { p_client: id, p: payload })),
-  savePrime: rows => ok(sb.rpc('dl_save_prime', { p: rows }))
+  savePrime: rows => ok(sb.rpc('dl_save_prime', { p: rows })),
+  saveOfficial: rows => ok(sb.rpc('dl_save_official', { p: rows }))
 };
 
 // ======================= state =======================
 let isPlatformAdmin = false, clients = [], clientId = null, client = null;
 let settings = blankSettings(), members = [], runs = [];
 let loaded = [], notes = [], loginMsg = '', busy = '', newClientOpen = false;
-let tab = 'stmt', saveState = '', primeDirty = false;
+let tab = 'stmt', saveState = '', primeDirty = false, officialDirty = false;
 let acctKey = null, stmtFrom = null, editId = null, addOpen = false, reviews = {}, adjSel = {};
 const openDet = new Set();
 const dAttr = k => ` data-det="${esc(k)}"${openDet.has(k) ? ' open' : ''}`;
-function blankSettings() { return { prime: [], accounts: {}, expenseAccount: '', refPrefix: 'INTJNL', fyeMonth: 2 }; }
+function blankSettings() { return { prime: [], official: [], accounts: {}, expenseAccount: '', refPrefix: 'INTJNL', fyeMonth: 2 }; }
 const today = new Date(); const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 const monthEnds = (() => { const out = []; let [y, m] = [today.getFullYear(), today.getMonth() + 1]; for (let i = 0; i < 16; i++) { const e = E.eom(`${y}-${String(m).padStart(2, '0')}-01`); if (e <= todayIso) out.push(e); m--; if (m === 0) { m = 12; y--; } } return out; })();
 let asAt = monthEnds[0];
@@ -63,10 +65,11 @@ async function boot() {
 async function selectClient(id) {
   clientId = id || null; client = clients.find(c => c.id === id) || null; loaded = []; reviews = {}; editId = null; addOpen = false; acctKey = null; stmtFrom = null; adjSel = {}; notes = []; runs = []; saveState = '';
   if (!client) { settings = blankSettings(); return; }
-  const [prime, accts, rn, st] = await Promise.all([api.prime(), api.accounts(id), api.runs(id), api.settings(id)]);
+  const [prime, accts, rn, st, off] = await Promise.all([api.prime(), api.accounts(id), api.runs(id), api.settings(id), api.official()]);
   settings = { prime: prime.map(p => ({ from: p.effective_from, rate: +p.rate })), accounts: {}, expenseAccount: (st && st.expense_account) || '', refPrefix: (st && st.ref_prefix) || 'INTJNL', fyeMonth: fyeOf(client) };
+  settings.official = off.map(p => ({ from: p.effective_from, rate: +p.rate })); settings.prime.official = settings.official;   // the engine reads Table 3 rates from here
   accts.forEach(a => { settings.accounts[a.sage_key] = { dbId: a.id, opening: +a.opening_balance || 0, openingDate: a.opening_date, sageName: a.sage_account_name, label: a.label, descPrefix: a.desc_prefix, loanAccount: a.sage_ledger_account, rates: (a.dl_rates || []).map(r => ({ from: r.effective_from, basis: r.basis, value: +r.value })).sort((x, y) => x.from < y.from ? -1 : 1) }; });
-  runs = rn; primeDirty = false;
+  runs = rn; primeDirty = false; officialDirty = false;
   const imps = await api.lastImports(id); const lastImp = {}; imps.forEach(i => { if (!lastImp[i.account_id]) lastImp[i.account_id] = i; });
   const nl = [];
   for (const a of accts) { const k = a.sage_key; const ent = await api.entries(a.id); if (ent.length) nl.push(makeLoaded(k, ent, lastImp[a.id])); }
@@ -101,6 +104,7 @@ async function flush() {
     await api.saveSettings(id, { client: { expense_account: settings.expenseAccount, ref_prefix: settings.refPrefix },
       accounts: Object.keys(settings.accounts).map(k => { const c = settings.accounts[k]; return { sage_key: k, sage_account_name: c.sageName || k, label: c.label || '', desc_prefix: c.descPrefix || '', sage_ledger_account: c.loanAccount || '', rates: (c.rates || []).filter(r => r.from).map(r => ({ from: r.from, basis: r.basis, value: r.value })) }; }) });
     if (primeDirty && isPlatformAdmin) { await api.savePrime(settings.prime.filter(p => p.from).map(p => ({ from: p.from, rate: p.rate }))); primeDirty = false; }
+    if (officialDirty && isPlatformAdmin) { await api.saveOfficial(settings.official.filter(p => p.from).map(p => ({ from: p.from, rate: p.rate }))); officialDirty = false; }
     saveState = 'Saved';
   } catch (e) { saveState = 'Could not save: ' + e.message; }
   saving = false; if (dirty) flush(); paintSave();
@@ -246,7 +250,7 @@ function rateEditor(cfgKey) {
   const c = settings.accounts[cfgKey]; const d = canEdit() ? '' : ' disabled';
   return `<table class="sm"><tr><th>From</th><th>Rate basis</th><th>Value</th><th></th></tr>${(c.rates || []).map((r, i) => `<tr>
     <td><input type="date" value="${esc(r.from)}" data-a="rate" data-k="${esc(cfgKey)}" data-i="${i}" data-f="from"${d}></td>
-    <td><select data-a="rate" data-k="${esc(cfgKey)}" data-i="${i}" data-f="basis"${d}><option value="prime"${r.basis === 'prime' ? ' selected' : ''}>Prime +</option><option value="fixed"${r.basis === 'fixed' ? ' selected' : ''}>Fixed rate</option></select></td>
+    <td><select data-a="rate" data-k="${esc(cfgKey)}" data-i="${i}" data-f="basis"${d}><option value="prime"${r.basis === 'prime' ? ' selected' : ''}>Prime +</option><option value="official"${r.basis === 'official' ? ' selected' : ''}>SARS Table 3 +</option><option value="fixed"${r.basis === 'fixed' ? ' selected' : ''}>Fixed rate</option></select></td>
     <td><input type="number" step="0.01" value="${esc(r.value)}" data-a="rate" data-k="${esc(cfgKey)}" data-i="${i}" data-f="value"${d}> %</td>
     <td>${canEdit() ? `<button class="x" title="Remove" data-a="rate-del" data-k="${esc(cfgKey)}" data-i="${i}">&times;</button>` : ''}</td></tr>`).join('')}</table>
     ${canEdit() ? `<button class="lnk" data-a="rate-add" data-k="${esc(cfgKey)}">+ add rate line</button>` : ''}`;
@@ -265,6 +269,9 @@ function vSet() {
   h += `<div class="card"><h2>Prime lending rate <span class="muted">(shared by all clients${isPlatformAdmin ? '' : ' — read only'})</span></h2><div class="muted" style="margin-bottom:8px">Enter the first day the new prime rate applies. Each loan's rate is prime plus its own margin.</div>
   <table class="sm"><tr><th>Applies from</th><th>Prime</th><th></th></tr>${settings.prime.slice().sort((a, b) => a.from < b.from ? 1 : -1).map(p => { const i = settings.prime.indexOf(p); return `<tr><td><input type="date" value="${p.from}" data-a="prime" data-i="${i}" data-f="from"${dp}></td><td><input type="number" step="0.01" value="${p.rate}" data-a="prime" data-i="${i}" data-f="rate"${dp}> %</td><td>${isPlatformAdmin ? `<button class="x" data-a="prime-del" data-i="${i}">&times;</button>` : ''}</td></tr>`; }).join('')}</table>
   ${isPlatformAdmin ? `<div style="margin-top:8px"><button class="btn sec" data-a="prime-add">+ New prime rate</button></div>` : ''}</div>`;
+  h += `<div class="card"><h2>SARS Table 3 official rate of interest <span class="muted">(shared by all clients${isPlatformAdmin ? '' : ' — read only'})</span></h2><div class="muted" style="margin-bottom:8px">The repo rate plus 1%, applied from the first day of the month after the repo rate changes. A loan linked to “SARS Table 3 +” uses this rate plus its own margin (0% for the official rate itself).</div>
+  <table class="sm"><tr><th>Applies from</th><th>Official rate</th><th></th></tr>${settings.official.slice().sort((a, b) => a.from < b.from ? 1 : -1).map(p => { const i = settings.official.indexOf(p); return `<tr><td><input type="date" value="${p.from}" data-a="official" data-i="${i}" data-f="from"${dp}></td><td><input type="number" step="0.01" value="${p.rate}" data-a="official" data-i="${i}" data-f="rate"${dp}> %</td><td>${isPlatformAdmin ? `<button class="x" data-a="official-del" data-i="${i}">&times;</button>` : ''}</td></tr>`; }).join('')}</table>
+  ${isPlatformAdmin ? `<div style="margin-top:8px"><button class="btn sec" data-a="official-add">+ New official rate</button></div>` : ''}</div>`;
   return h;
 }
 
@@ -317,6 +324,8 @@ document.addEventListener('click', async e => {
     else if (a === 'rate-add') { const rs = settings.accounts[t.dataset.k].rates; rs.push({ from: todayIso, basis: 'prime', value: rs.length ? rs[rs.length - 1].value : 2 }); queueSave(); render(); }
     else if (a === 'rate-del') { settings.accounts[t.dataset.k].rates.splice(+t.dataset.i, 1); queueSave(); render(); }
     else if (a === 'prime-add') { const top = settings.prime.slice().sort((x, y) => x.from < y.from ? 1 : -1)[0]; settings.prime.push({ from: todayIso, rate: top ? top.rate : 10 }); primeDirty = true; queueSave(); render(); }
+    else if (a === 'official-add') { const top = settings.official.slice().sort((x, y) => x.from < y.from ? 1 : -1)[0]; settings.official.push({ from: todayIso, rate: top ? top.rate : 8 }); officialDirty = true; queueSave(); render(); }
+    else if (a === 'official-del') { settings.official.splice(+t.dataset.i, 1); officialDirty = true; queueSave(); render(); }
     else if (a === 'prime-del') { settings.prime.splice(+t.dataset.i, 1); primeDirty = true; queueSave(); render(); }
     else if (a === 'imp-all') { const rv = reviews[t.dataset.k]; rv.accept = t.dataset.v === '1' ? new Set(rv.diff.toAdd.map((_, i) => i)) : new Set(); render(); }
     else if (a === 'imp-cancel') { delete reviews[t.dataset.k]; render(); }
@@ -353,6 +362,7 @@ document.addEventListener('change', async e => {
   else if (a === 'imp-row') { const rv = reviews[t.dataset.k]; const i = +t.dataset.i; if (t.checked) rv.accept.add(i); else rv.accept.delete(i); return; }
   else if (a === 'adj') { const s = adjSel[t.dataset.k] || (adjSel[t.dataset.k] = new Set()); if (t.checked) s.add(t.dataset.m); else s.delete(t.dataset.m); return; }
   else if (a === 'rate') { setRate(t.dataset.k, +t.dataset.i, t.dataset.f, t.value); queueSave(); }
+  else if (a === 'official') { const p = settings.official[+t.dataset.i]; p[t.dataset.f] = t.dataset.f === 'rate' ? parseFloat(t.value) || 0 : t.value; settings.official.sort((x, y) => x.from < y.from ? -1 : 1); officialDirty = true; queueSave(); }
   else if (a === 'prime') { const p = settings.prime[+t.dataset.i]; p[t.dataset.f] = t.dataset.f === 'rate' ? parseFloat(t.value) || 0 : t.value; settings.prime.sort((x, y) => x.from < y.from ? -1 : 1); primeDirty = true; queueSave(); }
   else if (a === 'cfg') { settings.accounts[t.dataset.k][t.dataset.f] = t.value; queueSave(); }
   else if (a === 'expacct') { settings.expenseAccount = t.value.trim(); queueSave(); }
