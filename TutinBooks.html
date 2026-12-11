@@ -14482,6 +14482,7 @@ async function openBook(id){
   const label=ctx.book.name+(lk?'  🔒 locked through FY'+lk:'');
   $('file-label').textContent=label;const tb=$('top-bar-filename');if(tb){tb.textContent=label;tb.classList.remove('no-file')}
   $('bk-picker').style.display='none';
+  try{const _db=document.querySelector(".sidebar-nav button[onclick*=\"'mgmtdash'\"]");showView('mgmtdash',_db)}catch(e){console.error(e)}
   _setSaveState('Opened');
 }
 
