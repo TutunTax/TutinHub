@@ -1,0 +1,24 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Directors Loan - one-time data load</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="tutin-core.js"></script>
+<style>body{font:14px system-ui,sans-serif;max-width:680px;margin:30px auto;padding:0 16px;color:#1d2433}h2{color:#840811}button{padding:10px 16px;border:0;border-radius:6px;background:#840811;color:#fff;font-weight:600;cursor:pointer}button:disabled{opacity:.4}li{margin:4px 0}.ok{color:#17663a}.bad{color:#9b1c1c}pre{background:#f4f5f7;padding:10px;border-radius:6px;white-space:pre-wrap}</style></head><body>
+<h2>Directors Loan - one-time data load</h2>
+<p>Loads the exported CSV files from the old Directors Loan project into the Hub for <b>Precision Moulding and Moulds</b>. Choose all five files together. Admins only; it refuses to run if the client already has loan accounts.</p>
+<input type="file" id="f" multiple accept=".csv"> 
+<ul id="l"></ul><button id="go" disabled>Load into the Hub</button><pre id="m"></pre>
+<script>
+const CLIENT='21a39db5-fc3f-4a12-946a-65454ce01eb4';
+function parse(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'){r.push(f);rows.push(r);r=[];f=''}else if(c!=='\r')f+=c}if(f||r.length){r.push(f);rows.push(r)}
+const h=rows[0];return rows.slice(1).filter(x=>x.length>1).map(x=>{const o={};h.forEach((k,i)=>o[k]=x[i]);return o})}
+const D={};const kinds={'effective_from,rate':'prime','id,client_id,loan_account_id,effective_from,basis,value':'rates','id,client_id,loan_account_id,file_name':'imports','id,client_id,loan_account_id,seq':'entries','id,client_id,sage_key':'accounts'};
+document.getElementById('f').onchange=async e=>{for(const k in D)delete D[k];const l=document.getElementById('l');l.innerHTML='';
+for(const file of e.target.files){const t=await file.text();const hd=t.split('\n')[0].trim();let kind=null;for(const k in kinds)if(hd.startsWith(k))kind=kinds[k];
+if(!kind){l.innerHTML+='<li class="bad">'+file.name+': not one of the five tables, ignored</li>';continue}
+if(D[kind]&&D[kind].length>=parse(t).length){l.innerHTML+='<li>'+file.name+': duplicate of '+kind+', ignored</li>';continue}
+D[kind]=parse(t);l.innerHTML+='<li class="ok">'+file.name+': '+kind+' ('+D[kind].length+' rows)</li>'}
+document.getElementById('go').disabled=!['prime','rates','imports','entries','accounts'].every(k=>D[k])};
+document.getElementById('go').onclick=async()=>{const m=document.getElementById('m');m.textContent='Loading...';
+try{await Tutin.ready();const p={prime:D.prime,accounts:D.accounts,rates:D.rates,entries:D.entries,imports:D.imports,settings:{expense_account:'interest paid - Connected',ref_prefix:'INTJNL'}};
+const r=await Tutin.sb.rpc('dl_legacy_load',{p_client:CLIENT,p:p});if(r.error)throw new Error(r.error.message);m.textContent='Done: '+JSON.stringify(r.data)}catch(e){m.textContent='Not loaded: '+e.message}};
+</script></body></html>
