@@ -82,7 +82,8 @@ const Fin = (() => {
     return lines.map(l => {
       const others = (l.counter || '').split(' | ').filter(x => x && !loanNames.has(x));
       let kind;
-      if (/^qbo_import/.test(l.source || '')) kind = 'opening';
+      if (l.source === 'fd_loan') kind = /-FEE(-\d+)?$/.test(l.ref || '') ? 'fee' : /-SPL(-\d+)?$/.test(l.ref || '') ? 'reclass' : 'interest';
+      else if (/^qbo_import/.test(l.source || '')) kind = 'opening';
       else if (others.some(x => /interest/i.test(x))) kind = 'interest';
       else if (!others.length) kind = 'reclass';
       else kind = 'payment';
@@ -108,6 +109,31 @@ const Fin = (() => {
       postedInt: intr, modInt, intDiff: r2(modInt - intr), openDiff: r2(tbOpen - modOpen), other,
       closeDiff: r2(tbClose - modClose) };
   }
-  return { build, position, classify, tbBalance, reconcile, addMonths, monthEnd, r2, anchorCapital, applyDate, ymd };
+  // what to post so TutinBooks agrees with the schedule at a year-end. Worked out from balances, so once posted the amounts drop to nil.
+  function propose(deal, rows, cl, asAt) {
+    const from = addMonths(asAt.slice(0, 8) + '01', -11, 1);
+    const p = position(rows, asAt), r = reconcile(deal, rows, cl, from, asAt);
+    const inP = l => l.txn_date >= from && l.txn_date <= asAt;
+    const bal = re => r2(cl.filter(l => l.txn_date <= asAt && re.test(l.acct)).reduce((s, l) => s + l.net, 0));
+    const curTb = bal(/^Current Portion/i), ncTb = bal(/^Non Current/i), tb = r2(curTb + ncTb);
+    const target = r2(p.capital + p.accrued);
+    const feeDone = r2(cl.filter(l => inP(l) && l.kind === 'fee').reduce((s, l) => s + l.net, 0));
+    const feeAll = (+deal.fee || 0) + (+deal.fee_vat || 0);
+    const rem = Math.max(0, r2(r.expectedFee - feeDone));
+    const feeAmt = feeAll ? r2(rem * (+deal.fee || 0) / feeAll) : 0, vatAmt = r2(rem - feeAmt);
+    const J = [];
+    if (rem >= 0.005) J.push({ key: 'fee', t: 'Take the monthly fee and VAT out of the repayments', desc: 'Loan ' + (deal.account_no || '') + ' - monthly fee and VAT included in repayments', lines: [{ acct: 'fee', debit: feeAmt, credit: 0 }, { acct: 'vat', debit: vatAmt, credit: 0 }, { acct: 'cur', debit: 0, credit: rem }], net: rem });
+    const j1 = r2(target - (tb + rem));
+    let parts = null;
+    if (Math.abs(j1) >= 0.005) {
+      J.push({ key: 'int', t: 'Bring the interest to the schedule, including interest accrued to the year-end', desc: 'Loan ' + (deal.account_no || '') + ' - interest per amortisation schedule to ' + asAt, lines: j1 > 0 ? [{ acct: 'int', debit: j1, credit: 0 }, { acct: 'cur', debit: 0, credit: j1 }] : [{ acct: 'cur', debit: -j1, credit: 0 }, { acct: 'int', debit: 0, credit: -j1 }], net: j1 });
+      parts = [['Interest posted compared with the schedule', r.intDiff], ['Interest accrued from the last instalment to the year-end', p.accrued], ['Difference carried from earlier years', r2(-r.openDiff)], ['Rounding in the debit orders', r2(r.payDiff - r.expectedFee)]];
+    }
+    const curAfter = r2(curTb + rem + j1), need = r2(p.current + p.accrued), mv = r2(need - curAfter);
+    if (Math.abs(mv) >= 0.005) J.push({ key: 'spl', t: 'Split the loan between current and non-current', desc: 'Loan ' + (deal.account_no || '') + ' - current / non-current split at ' + asAt, lines: mv > 0 ? [{ acct: 'nc', debit: mv, credit: 0 }, { acct: 'cur', debit: 0, credit: mv }] : [{ acct: 'cur', debit: -mv, credit: 0 }, { acct: 'nc', debit: 0, credit: -mv }], net: 0 });
+    J.sort((a, b) => ['fee', 'int', 'spl'].indexOf(a.key) - ['fee', 'int', 'spl'].indexOf(b.key));
+    return { p, r, curTb, ncTb, tb, target, journals: J, parts, diff: r2(tb - target), curDiff: r2(curTb - need), ncDiff: r2(ncTb - p.nonCurrent) };
+  }
+  return { build, position, classify, tbBalance, reconcile, propose, addMonths, monthEnd, r2, anchorCapital, applyDate, ymd };
 })();
 if (typeof module !== 'undefined') module.exports = Fin;

@@ -2654,6 +2654,7 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="tutin-data.js"></script>
 <script src="books-db.js"></script>
+<script src="fd-engine.js" onerror="void 0"></script>
 <script>
 let state = {
   client: {name:"", reg:"", reportDate:"", reportDateManual:false, priorYearDate:"", periodStart:"", priorPeriodStart:"", multiClass:false, classes:[], defaultClassId:""},
@@ -6062,6 +6063,19 @@ function _shlMovements(acctName){
   return {dr,cr};
 }
 
+// Directors Loan app balance at the report date, read once per book/date; used to warn when the note and the app disagree.
+function _dlCheckGet(){
+  const cid=window._tbClientId, d=state.client&&state.client.reportDate;
+  if(!cid||!d||typeof sb==='undefined') return null;
+  const key=cid+'|'+d, c=window._dlCheck;
+  if(c&&c.key===key) return c.rows;           // rows is null while loading or when the app has no loans
+  window._dlCheck={key,rows:null};
+  Promise.resolve(sb.rpc('dl_balance_check',{p_client:cid,p_asat:d})).then(r=>{
+    if(window._dlCheck&&window._dlCheck.key===key){ window._dlCheck.rows=(r&&!r.error&&r.data)?r.data:[]; try{renderNotes()}catch(e){} }
+  }).catch(()=>{ if(window._dlCheck&&window._dlCheck.key===key) window._dlCheck.rows=[]; });
+  return null;
+}
+
 function renderShareholdersNote(note, i, container){
   const {py, cy} = getBalancesSplit();
   const hasPY = !!state.client.priorYearDate;
@@ -6139,6 +6153,9 @@ function renderShareholdersNote(note, i, container){
         <div style="word-break:break-word">
           <span>${r.label||'(unnamed)'}</span>
           ${!reconOK?`<span class="no-print" style="font-size:10px;color:var(--accent);font-weight:600;margin-left:6px">⚠ recon diff ${fmtAmt(Math.abs(computed-closing))}</span>`:''}
+          ${(()=>{ if(!r.acct) return ''; const rows=_dlCheckGet(); if(!rows) return ''; const m=rows.find(x=>x.ledger_account===r.acct); if(!m) return '';
+            const b=cy[r.acct]; const tb=b?Math.round(((b.cr||0)-(b.dr||0))*100)/100:0; const diff=Math.round((tb-(+m.balance))*100)/100;
+            return Math.abs(diff)>=1 ? `<div class="no-print" style="font-size:11px;color:var(--accent);font-weight:600;margin-top:3px">⚠ The Directors Loan app does not agree to the AFS: app ${fmtAmt(Math.abs(+m.balance))} ${(+m.balance)>=0?'owed to the shareholder':'owed by the shareholder'}, AFS ${fmtAmt(Math.abs(tb))} ${tb>=0?'owed to the shareholder':'owed by the shareholder'} (difference ${fmtAmt(Math.abs(diff))}). Open Directors Loan, click Update from TutinBooks, and post any interest differences.</div>` : ''; })()}
         </div>
       </td>
       <td class="num">${fmtPL(opening)}</td>
@@ -6261,6 +6278,33 @@ function getBorrowingGroups(){
   }));
 }
 
+// Finance Deals schedule at the report date, read once per book; used to warn when a Borrowings note and the schedule disagree.
+function _fdCheckGet(){
+  const cid=window._tbClientId; if(!cid||typeof sb==='undefined'||typeof Fin==='undefined') return null;
+  const c=window._fdCheck; if(c&&c.cid===cid) return c.data;
+  window._fdCheck={cid,data:null};
+  Promise.resolve(sb.rpc('fd_deal_data',{p_client:cid})).then(r=>{
+    if(window._fdCheck&&window._fdCheck.cid===cid){ window._fdCheck.data=(r&&!r.error&&r.data)?r.data:{deals:[],prime:[]}; try{renderNotes()}catch(e){} }
+  }).catch(()=>{ if(window._fdCheck&&window._fdCheck.cid===cid) window._fdCheck.data={deals:[],prime:[]}; });
+  return null;
+}
+function _fdWarnHtml(note, cy){
+  const data=_fdCheckGet(), date=state.client&&state.client.reportDate; if(!data||!date) return '';
+  const out=[], bal=a=>a&&cy[a]?Math.round(((cy[a].cr||0)-(cy[a].dr||0))*100)/100:0;
+  (note.rows||[]).forEach(r=>{
+    if(!r.cpAcct&&!r.ncpAcct) return;
+    const d=data.deals.find(x=>(r.cpAcct&&x.cur_name===r.cpAcct)||(r.ncpAcct&&x.nc_name===r.ncpAcct)); if(!d) return;
+    const an=(d.anchors||[]).map(a=>Object.assign({},a,{rate:+a.rate,instalment:+a.instalment,interest:+a.interest}));
+    if(!an.length||date<an[0].next_date) return;
+    const m=Fin.build(d,an,data.prime.map(p=>({from:p.from,rate:+p.rate})),{}); if(m.error||!m.rows.length) return;
+    const p=Fin.position(m.rows,date), cur=bal(r.cpAcct), nc=bal(r.ncpAcct), tot=Math.round((cur+nc)*100)/100;
+    const target=Math.round((p.capital+p.accrued)*100)/100, need=Math.round((p.current+p.accrued)*100)/100;
+    if(Math.abs(tot-target)>=1||Math.abs(cur-need)>=1)
+      out.push(`⚠ ${d.label}: Finance Deals does not agree to the AFS. Schedule ${fmtAmt(target)} (capital ${fmtAmt(p.capital)} plus accrued interest ${fmtAmt(p.accrued)}), of which current ${fmtAmt(need)}. AFS ${fmtAmt(tot)}, of which current ${fmtAmt(cur)}. Difference ${fmtAmt(Math.abs(Math.round((tot-target)*100)/100))}.`);
+  });
+  return out.length?`<div class="no-print" style="font-size:11.5px;color:var(--accent);font-weight:600;margin:8px 0;padding:8px 10px;background:var(--accent-dim);border-radius:4px">${out.join('<br>')}<br><span style="font-weight:400">Open Finance Deals, check the statements, and post the journals.</span></div>`:'';
+}
+
 function renderBorrowingsNote(note, i, container){
   const {py, cy} = getBalancesSplit();
   const hasPY = !!state.client.priorYearDate;
@@ -6294,6 +6338,8 @@ function renderBorrowingsNote(note, i, container){
     <span class="no-print" style="font-size:11px;background:var(--accent-dim);color:var(--accent);border-radius:3px;padding:2px 8px;white-space:nowrap">Borrowings</span>
     <button class="del-btn no-print" onclick="delNote(${i})" style="margin-left:4px;font-size:18px">×</button>
   </div>`;
+
+  html += _fdWarnHtml(note, cy);
 
   // ── Table: grouped by Secured / Unsecured ──
   const groups = ['Secured','Unsecured'];
@@ -8946,7 +8992,14 @@ function qbojParse(text){
   return {period:P,periodFromFile:!!period,txns:good,zeroLines,totals:{dr,cr,lines:nl},accts,unbalanced};
 }
 
-function qbojSavedMap(){ const y=getSelectedCY(); return (((state.tbImports||{})[y])||{}).jMapping||{}; }
+function qbojSavedMap(){
+  // Journal account mapping saved by earlier imports. It can sit under a different year key than the one selected now
+  // (e.g. an import done while another year was selected), so use every year's saved mapping; the selected year wins.
+  const imp=state.tbImports||{}, y=getSelectedCY(), out={};
+  Object.keys(imp).filter(k=>String(k)!==String(y)).sort().forEach(k=>Object.assign(out,(imp[k]&&imp[k].jMapping)||{}));
+  Object.assign(out,((imp[y])||{}).jMapping||{});
+  return out;
+}
 function qbojResolve(name){
   const saved=qbojSavedMap();
   if(saved[name]!==undefined&&saved[name]!=='') return saved[name];
@@ -14495,6 +14548,7 @@ async function applyClientMaster(){
 async function openBook(id){
   $('bk-body').innerHTML='<div class="bk-mut">Opening…</div>';
   try{ctx=await BooksDB.load(id)}catch(e){alert('Could not open: '+e.message);return showList()}
+  window._tbClientId=ctx.book.client_id; window._dlCheck=null;
   const s=loadSettings();s.fyEndMonth=String(ctx.book.fy_end_month||2);localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));
   lastSig=null;lockWarned='';
   try{_loadStateFromJSON(JSON.stringify(ctx.state),ctx.book.name)}catch(e){ctx=null;return showList()}
