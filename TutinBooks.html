@@ -5137,6 +5137,13 @@ function renderBS(){
     eqRows+=`<tr class="fs-row"><td class="indent">Current Year Profit / (Loss)</td><td class="note-ref"></td><td class="num">${fmtPL(Math.round(cyPeriodProfit))}</td>${hasPY?`<td class="num">${fmtPL(Math.round(pyProfit))}</td>`:''}` + `</tr>`;
     cyEqTot+=cyPeriodProfit; pyEqTot+=pyProfit;
   }
+  // With no share capital or reserves, equity is retained earnings only: show it as one line (the movement is in the statement of changes in equity).
+  {
+    const _eqAccts=state.accounts.filter(a=>a.cat==='Equity' && (Math.abs(cy[a.name].cr-cy[a.name].dr)>=0.005||Math.abs(py[a.name].cr-py[a.name].dr)>=0.005));
+    if(eqRows && _eqAccts.length && _eqAccts.every(a=>/retained/i.test(a.name))){
+      eqRows=`<tr class="fs-row"><td class="indent">Retained Earnings</td>${getNoteRef(_eqAccts[0].name)}<td class="num">${fmtPL(Math.round(cyEqTot))}</td>${hasPY?`<td class="num">${fmtPL(Math.round(pyEqTot))}</td>`:''}</tr>`;
+    }
+  }
   const cyEqTotR = cyEqTot, pyEqTotR = pyEqTot;
   const eqSection = (cyEqTotR===0&&pyEqTotR===0) ? {html:'',cyTotal:0,pyTotal:0} : {
     html:`<tr style="font-size:13px;font-weight:700;color:var(--ink-light)"><td colspan="${cols}" style="padding:12px 10px 4px;text-transform:uppercase;letter-spacing:.06em">Equity and Liabilities</td></tr>`
