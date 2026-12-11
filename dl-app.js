@@ -47,6 +47,10 @@ const openDet = new Set();
 const dAttr = k => ` data-det="${esc(k)}"${openDet.has(k) ? ' open' : ''}`;
 let qboCoa = [];
 const qboList = () => `<datalist id="qboacc">${qboCoa.map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>`;
+const SYS = { sage: { c: '#2e7d32', bg: '#f1f8f1', n: 'Sage' }, qbo: { c: '#1565c0', bg: '#eef4fb', n: 'QuickBooks' }, tb: { c: '#7b1e1e', bg: '#fbf1f1', n: 'TutinBooks' } };
+const sysBox = (k, inner) => `<div style="border-left:5px solid ${SYS[k].c};background:${SYS[k].bg};border-radius:6px;padding:10px 12px;margin-top:12px"><div style="font-weight:700;color:${SYS[k].c};font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-bottom:6px">${SYS[k].n}</div>${inner}</div>`;
+const sysTags = '<span style="color:#2e7d32;font-weight:600">Sage</span> / <span style="color:#1565c0;font-weight:600">QuickBooks</span>';
+const qboSel = (attrs, val, dis) => `<select ${attrs}${dis || ''}><option value="">— choose —</option>${val && !qboCoa.includes(val) ? `<option value="${esc(val)}" selected>${esc(val)} (not in the QuickBooks chart)</option>` : ''}${qboCoa.map(n => `<option value="${esc(n)}"${n === val ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>`;
 function blankSettings() { return { prime: [], official: [], accounts: {}, expenseAccount: '', refPrefix: 'INTJNL', fyeMonth: 2 }; }
 const today = new Date(); const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
 const monthEnds = (() => { const out = []; let [y, m] = [today.getFullYear(), today.getMonth() + 1]; for (let i = 0; i < 16; i++) { const e = E.eom(`${y}-${String(m).padStart(2, '0')}-01`); if (e <= todayIso) out.push(e); m--; if (m === 0) { m = 12; y--; } } return out; })();
@@ -224,10 +228,9 @@ function tbPostHtml(d) {
   const k = d.l.cfgKey, c = d.cfg; const ms = d.plan.months.filter(m => Math.abs(m.amount) >= 0.005);
   const tot = E.round2(ms.reduce((s, m) => s + m.amount, 0));
   const opts = (c.tbAccts || []).map(a => `<option value="${a.id}"${a.id === c.tbInterestId ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
-  return `<div class="row" style="margin-top:12px"><button class="btn sec" data-a="tb-sync" data-k="${esc(k)}">Update from TutinBooks</button><div>Interest income account in TutinBooks <select data-a="tbint" data-k="${esc(k)}"><option value="">— choose —</option>${opts}</select></div>
+  return sysBox('tb', `<div class="row"><button class="btn sec" data-a="tb-sync" data-k="${esc(k)}">Update from TutinBooks</button><div>Interest income account in TutinBooks <select data-a="tbint" data-k="${esc(k)}"><option value="">— choose —</option>${opts}</select></div>
     ${ms.length ? `<button class="btn" data-a="tb-post" data-k="${esc(k)}"${c.tbInterestId ? '' : ' disabled'}>Post ${ms.length} month${ms.length === 1 ? '' : 's'} to TutinBooks</button><span class="muted">Net ${fmt(tot)}. Positive: owed to the shareholder; negative: charged to the shareholder.</span>` : ''}</div>
-    ${qboHtml(d)}
-    ${opts ? '' : '<div class="note warn">There is no Income or Other Income account in the TutinBooks chart of accounts yet. Add one (e.g. Interest on Shareholders Loan) in TutinBooks, save, then reload this page.</div>'}`;
+    ${opts ? '' : '<div class="note warn">There is no Income or Other Income account in the TutinBooks chart of accounts yet. Add one (e.g. Interest on Shareholders Loan) in TutinBooks, save, then reload this page.</div>'}`);
 }
 // QuickBooks: one CSV per month for what TutinBooks does not have yet (same figures as the TutinBooks buttons)
 function qboLines(d) {
@@ -238,12 +241,12 @@ function qboLines(d) {
 }
 function qboHtml(d) {
   const k = d.l.cfgKey, c = d.cfg, dis = canEdit() ? '' : ' disabled'; const { ms, adj } = qboLines(d);
-  let h = `<div style="margin-top:14px"><b>QuickBooks</b> <span class="muted">— download a CSV for each month, post it in QuickBooks, then import the QuickBooks journal report into TutinBooks. One date per file.</span>
-  <div class="row" style="margin-top:6px"><div>Interest account (debit) <input class="w-m" list="qboacc" data-a="expacct" value="${esc(settings.expenseAccount)}"${dis}></div><div>Loan account (credit) <input class="w-m" list="qboacc" data-a="loanacct" data-k="${esc(k)}" value="${esc(c.loanAccount || '')}"${dis}></div></div>`;
+  let h = `<div class="muted">Download a CSV for each month, post it in QuickBooks, then import the QuickBooks journal report into TutinBooks. One date per file. ${qboCoa.length} QuickBooks account${qboCoa.length === 1 ? '' : 's'} loaded from Bill Review.</div>
+  <div class="row" style="margin-top:6px"><div>Interest account (debit) ${qboSel('data-a="expacct"', settings.expenseAccount, dis)}</div><div>Loan account (credit) ${qboSel('data-a="loanacct" data-k="' + esc(k) + '"', c.loanAccount || '', dis)}</div></div>`;
   ms.forEach((m, i) => { h += `<div class="row" style="margin-top:6px"><span class="grow">${esc(E.MONLONG[+m.month.split('-')[1] - 1])} ${m.month.slice(0, 4)} · ${E.dmy(m.date)} · ${fmt(m.amount)}</span><button class="btn" data-a="qbo-month" data-k="${esc(k)}" data-i="${i}">Download QuickBooks CSV</button></div>`; });
   if (adj.length) h += `<div class="row" style="margin-top:6px"><span class="grow">${adj.length} ticked adjustment${adj.length === 1 ? '' : 's'} · ${E.dmy(E.eom(E.ym(asAt) + '-01'))} · ${fmt(E.round2(adj.reduce((q, x) => q + x.outstanding, 0)))}</span><button class="btn" data-a="qbo-adj" data-k="${esc(k)}">Download QuickBooks CSV</button></div>`;
-  else if (!ms.length) h += `<div class="muted" style="margin-top:6px">Nothing to download: every month is posted. Tick differences below to download an adjusting journal.</div>`;
-  return h + `</div>${qboList()}`;
+  else if (!ms.length) h += `<div class="muted" style="margin-top:6px">Nothing to download: every month is posted. Tick differences above to download an adjusting journal.</div>`;
+  return sysBox('qbo', h);
 }
 function qboDownload(d, j, fileTag) {
   if (!settings.expenseAccount) { notes = ['Fill in the interest account first.']; render(); return; }
@@ -253,7 +256,7 @@ function qboDownload(d, j, fileTag) {
 function tbAdjHtml(d) {
   const k = d.l.cfgKey, c = d.cfg; const diffs = d.recon.filter(x => Math.abs(x.outstanding) >= 0.005); if (!diffs.length) return '';
   const set = adjSel[k] || new Set(); const picked = diffs.filter(x => set.has(x.month));
-  return `<div class="row" style="margin-top:10px"><button class="lnk" data-a="adj-all" data-k="${esc(k)}">Tick all differences</button><button class="btn" data-a="tb-adj" data-k="${esc(k)}"${c.tbInterestId ? '' : ' disabled'}>Post ticked adjustments to TutinBooks</button><span class="muted">${picked.length} of ${diffs.length} ticked; each is posted as one adjusting journal dated ${E.dmy(E.eom(E.ym(asAt) + '-01'))}.</span></div>`;
+  return sysBox('tb', `<div class="row"><button class="lnk" data-a="adj-all" data-k="${esc(k)}">Tick all differences</button><button class="btn" data-a="tb-adj" data-k="${esc(k)}"${c.tbInterestId ? '' : ' disabled'}>Post ticked adjustments to TutinBooks</button><span class="muted">${picked.length} of ${diffs.length} ticked; each is posted as one adjusting journal dated ${E.dmy(E.eom(E.ym(asAt) + '-01'))}.</span></div>`);
 }
 function vInt() {
   let h = `<div class="card"><div class="row"><div class="grow"><h2>${esc(client.name)} — interest</h2><div class="muted">Compares the interest posted with the interest calculated from the lines you have approved, and adds what is missing as drafts on the statement.</div></div>
@@ -272,6 +275,7 @@ function vInt() {
     if (d.cfg.tbLinked) h += tbPostHtml(d);
     h += `<div class="muted" style="margin-top:8px">Posted vs calculated — last ${d.recon.length} months</div><table class="sm"><tr><th>Month</th><th class="n">Posted</th><th class="n">Drafted</th><th class="n">Calculated</th><th class="n">Still to add</th><th>Adjust</th></tr>${d.recon.map(c => `<tr><td>${E.MONLONG[+c.month.slice(5) - 1].slice(0, 3)} ${c.month.slice(0, 4)}</td><td class="n">${fmt(c.posted)}</td><td class="n">${fmt(c.drafted, true)}</td><td class="n">${fmt(c.calc)}</td><td class="n" style="${Math.abs(c.outstanding) >= 0.005 ? 'color:var(--maroon);font-weight:600' : ''}">${fmt(c.outstanding)}</td><td>${Math.abs(c.outstanding) >= 0.005 ? `<input type="checkbox" data-a="adj" data-k="${esc(d.l.cfgKey)}" data-m="${c.month}" ${set.has(c.month) ? 'checked' : ''}>` : ''}</td></tr>`).join('')}</table></div>`;
     if (d.cfg.tbLinked) h += tbAdjHtml(d);
+    if (d.cfg.tbLinked) h += qboHtml(d);
     if (diffs.length && !d.cfg.tbLinked) any = true;
   });
   if (canEdit()) h += `<div class="card"><button class="btn" data-a="make-drafts"${any ? '' : ' disabled'}>Create interest entries as drafts</button><span class="muted"> — new months plus the ticked adjustments are added to the statement as drafts; nothing counts until you approve it there.</span></div>`;
@@ -281,9 +285,9 @@ function vInt() {
 function exportData() { return Stmt.journalCsv(loaded.map(l => ({ cfg: settings.accounts[l.cfgKey], all: l.all })), settings); }
 function vExport() {
   const ex = exportData(); const d = canEdit() ? '' : ' disabled';
-  let h = `<div class="card"><h3>Sage journal</h3><div class="muted">Made from approved interest lines that are not in Sage yet.</div>
-  <div class="row" style="margin-top:8px"><div>Interest account (debit) — Sage or QuickBooks name <input class="w-m" list="qboacc" data-a="expacct" value="${esc(settings.expenseAccount)}"${d}></div>`;
-  loaded.filter(l => !settings.accounts[l.cfgKey].loanAccount && ex.ids.some(id => l.all.some(r => r.id === id))).forEach(l => { h += `<div>${esc(accLabel(l))} — loan account (credit), Sage or QuickBooks name <input class="w-m" list="qboacc" data-a="loanacct" data-k="${esc(l.cfgKey)}"${d}></div>`; });
+  let h = `<div class="card" style="border-left:5px solid #2e7d32;background:#f1f8f1"><h3 style="color:#2e7d32;text-transform:uppercase;font-size:12px;letter-spacing:.05em">Sage</h3><div class="muted">Made from approved interest lines that are not in Sage yet.</div>
+  <div class="row" style="margin-top:8px"><div>Interest expense account in Sage (debit) <input class="w-m" data-a="expacct" value="${esc(settings.expenseAccount)}"${d}></div>`;
+  loaded.filter(l => !settings.accounts[l.cfgKey].loanAccount && ex.ids.some(id => l.all.some(r => r.id === id))).forEach(l => { h += `<div>${esc(accLabel(l))} — Sage loan account (credit) <input class="w-m" data-a="loanacct" data-k="${esc(l.cfgKey)}"${d}></div>`; });
   h += `</div>`;
   if (!ex.groups.length) return h + `<div class="note info" style="margin-top:10px">No approved interest lines are waiting to go to Sage.</div></div>`;
   ex.groups.forEach(g => { h += `<div style="margin-top:10px"><b>${esc(g.ref)}</b> · ${E.dmy(g.date)} · ${g.items.length} line${g.items.length === 1 ? '' : 's'} · ${fmt(E.round2(g.items.reduce((s, x) => s + Math.abs(x.amount), 0)))}</div>`; });
@@ -308,11 +312,11 @@ function vSet() {
   const d = canEdit() ? '' : ' disabled'; const dp = isPlatformAdmin ? '' : ' disabled';
   let h = `<div class="card"><div class="row"><h2 class="grow">${esc(client.name)} — settings</h2><span class="muted" id="savestate">${esc(saveState)}</span></div>
   ${canEdit() ? '' : '<div class="note info">You have view-only access to this client.</div>'}
-  <div class="row"><div>Interest account (debit) — Sage or QuickBooks name <input class="w-m" list="qboacc" data-a="expacct" value="${esc(settings.expenseAccount)}"${d}></div>
+  <div class="row"><div>Interest account (debit) — ${sysTags} name <input class="w-m" list="qboacc" data-a="expacct" value="${esc(settings.expenseAccount)}"${d}></div>
   <div>Journal reference prefix <input class="w-s" data-a="refprefix" value="${esc(settings.refPrefix)}"${d}></div>
   <div>Financial year ends in <b>${esc(E.MONLONG[settings.fyeMonth - 1])}</b> <span class="muted">(from the Clients list)</span></div></div></div>`;
   Object.keys(settings.accounts).sort().forEach(k => { const c = settings.accounts[k];
-    h += `<div class="card"><h3>${esc(c.label || k)} <span class="muted">· ${esc(c.sageName || k)}</span></h3><div class="row" style="margin:8px 0"><div>Short name <input class="w-m" data-a="cfg" data-k="${esc(k)}" data-f="label" value="${esc(c.label)}"${d}></div><div class="grow">Journal description <input class="w-l" data-a="cfg" data-k="${esc(k)}" data-f="descPrefix" value="${esc(c.descPrefix)}"${d}></div><div>Loan account (credit) — Sage or QuickBooks name <input class="w-m" list="qboacc" data-a="cfg" data-k="${esc(k)}" data-f="loanAccount" value="${esc(c.loanAccount)}"${d}></div></div>
+    h += `<div class="card"><h3>${esc(c.label || k)} <span class="muted">· ${esc(c.sageName || k)}</span></h3><div class="row" style="margin:8px 0"><div>Short name <input class="w-m" data-a="cfg" data-k="${esc(k)}" data-f="label" value="${esc(c.label)}"${d}></div><div class="grow">Journal description <input class="w-l" data-a="cfg" data-k="${esc(k)}" data-f="descPrefix" value="${esc(c.descPrefix)}"${d}></div><div>Loan account (credit) — ${sysTags} name <input class="w-m" list="qboacc" data-a="cfg" data-k="${esc(k)}" data-f="loanAccount" value="${esc(c.loanAccount)}"${d}></div></div>
     <div class="muted">Interest rate for this loan</div>${rateEditor(k)}</div>`; });
   h += qboList();
   if (!Object.keys(settings.accounts).length) h += `<div class="note info">Loan accounts appear here automatically the first time you load a ledger for them.</div>`;
