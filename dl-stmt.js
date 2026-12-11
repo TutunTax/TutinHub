@@ -19,11 +19,12 @@ const Stmt = (() => {
   // imported = came from a Sage import, not counted until approved; changed = a Sage line edited in the app; removed = a Sage line deleted in the app
   function statusOf(r) {
     if (r.removed) return 'removed';
+    if (r.origin === 'tutinbooks') return 'books';   // read from TutinBooks, not Sage
     if (r.inSage && r.orig) return 'changed';
     if (!r.approved) return r.inSage ? 'imported' : 'draft';
     return r.inSage ? 'posted' : 'pending';
   }
-  const STATUS = { posted: 'In Sage', pending: 'Not in Sage yet', draft: 'Draft', imported: 'Imported draft', changed: 'Differs from Sage', removed: 'Deleted - still in Sage' };
+  const STATUS = { posted: 'In Sage', pending: 'Not in Sage yet', draft: 'Draft', imported: 'Imported draft', changed: 'Differs from Sage', removed: 'Deleted - still in Sage', books: 'TutinBooks' };
   const byDate = (a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : ((a.seq || 0) - (b.seq || 0)) || ((a.id || 0) - (b.id || 0));
 
   // rows (all states) -> { all, acct (counted lines, ready for the engine), sageCheck }

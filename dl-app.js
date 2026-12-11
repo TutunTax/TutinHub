@@ -27,6 +27,9 @@ const api = {
   applyImport: p => ok(sb.rpc('dl_apply_import', p)),
   markExported: (client, ids) => ok(sb.rpc('dl_mark_exported', { p_client: client, p_ids: ids })),
   logRun: row => ok(sb.from('dl_runs').insert(row)),
+  tbAccounts: (id, key) => ok(sb.rpc('dl_tb_accounts', { p_client: id, p_sage_key: key })),
+  setTbInterest: (id, key, acc) => ok(sb.rpc('dl_set_tb_interest_account', { p_client: id, p_sage_key: key, p_account: acc })),
+  postTb: (id, key, rows) => ok(sb.rpc('dl_post_tb_interest', { p_client: id, p_sage_key: key, p_rows: rows })),
   syncTb: (id, key) => ok(sb.rpc('dl_sync_tb', { p_client: id, p_sage_key: key })),
   saveSettings: (id, payload) => ok(sb.rpc('dl_save_settings', { p_client: id, p: payload })),
   savePrime: rows => ok(sb.rpc('dl_save_prime', { p: rows })),
@@ -69,7 +72,8 @@ async function selectClient(id) {
   const [prime, accts, rn, st, off] = await Promise.all([api.prime(), api.accounts(id), api.runs(id), api.settings(id), api.official()]);
   settings = { prime: prime.map(p => ({ from: p.effective_from, rate: +p.rate })), accounts: {}, expenseAccount: (st && st.expense_account) || '', refPrefix: (st && st.ref_prefix) || 'INTJNL', fyeMonth: fyeOf(client) };
   settings.official = off.map(p => ({ from: p.effective_from, rate: +p.rate })); settings.prime.official = settings.official;   // the engine reads Table 3 rates from here
-  accts.forEach(a => { settings.accounts[a.sage_key] = { dbId: a.id, opening: +a.opening_balance || 0, openingDate: a.opening_date, sageName: a.sage_account_name, label: a.label, descPrefix: a.desc_prefix, loanAccount: a.sage_ledger_account, twoWay: !!a.charge_debit, tbLinked: !!a.tb_account_id, rates: (a.dl_rates || []).map(r => ({ from: r.effective_from, basis: r.basis, value: +r.value })).sort((x, y) => x.from < y.from ? -1 : 1) }; });
+  accts.forEach(a => { settings.accounts[a.sage_key] = { dbId: a.id, opening: +a.opening_balance || 0, openingDate: a.opening_date, sageName: a.sage_account_name, label: a.label, descPrefix: a.desc_prefix, loanAccount: a.sage_ledger_account, twoWay: !!a.charge_debit, tbLinked: !!a.tb_account_id, tbInterestId: a.tb_interest_account_id || null, tbAccts: [], rates: (a.dl_rates || []).map(r => ({ from: r.effective_from, basis: r.basis, value: +r.value })).sort((x, y) => x.from < y.from ? -1 : 1) }; });
+  for (const a of accts) if (a.tb_account_id) settings.accounts[a.sage_key].tbAccts = await api.tbAccounts(id, a.sage_key);
   runs = rn; primeDirty = false; officialDirty = false;
   const imps = await api.lastImports(id); const lastImp = {}; imps.forEach(i => { if (!lastImp[i.account_id]) lastImp[i.account_id] = i; });
   const nl = [];
@@ -127,7 +131,7 @@ function render() {
 }
 const noteHtml = () => notes.map(n => `<div class="note ${/^(Saved|Done)/.test(n) ? 'info' : 'bad'}">${esc(n)}</div>`).join('');
 const accLabel = l => settings.accounts[l.cfgKey].label || l.acct.name;
-const BADGE = { posted: 'ok', pending: 'todo', draft: 'todo', imported: 'todo', changed: 'todo', removed: 'todo' };
+const BADGE = { books: 'ok', posted: 'ok', pending: 'todo', draft: 'todo', imported: 'todo', changed: 'todo', removed: 'todo' };
 
 // ---------- the statement ----------
 function vStmt() {
@@ -154,7 +158,7 @@ function vStmt() {
       const r = x.row;
       if (editId === r.id && canEdit()) { h += `<tr><td colspan="9">${vLineForm(r)}</td></tr>`; return; }
       const dim = x.status === 'removed' ? 'text-decoration:line-through;opacity:.6;' : (!Stmt.counted(r) ? 'opacity:.8;' : '');
-      const bg = x.status === 'posted' ? '' : 'background:#fbf3f3;';
+      const bg = (x.status === 'posted' || x.status === 'books') ? '' : 'background:#fbf3f3;';
       h += `<tr style="${bg}${dim}"><td>${E.dmy(r.date)}</td><td>${esc(r.ref)}</td><td>${esc(r.desc)}</td><td class="n">${fmt(r.debit, true)}</td><td class="n">${fmt(r.credit, true)}</td><td class="n">${x.bal == null ? '' : fmt(x.bal)}</td><td class="n">${x.item ? intCell(x.item) : ''}</td>
       <td><span class="pill ${BADGE[x.status]}">${esc(Stmt.STATUS[x.status])}</span>${r.orig ? `<div class="muted">Sage: ${E.dmy(r.orig.date)} ${fmt(+r.orig.credit - +r.orig.debit)}</div>` : ''}</td>
       <td style="white-space:nowrap">${canEdit() ? rowButtons(r, x.status) : ''}</td></tr>`;
@@ -210,6 +214,14 @@ function intData() {
     return { l, cfg, plan, recon };
   });
 }
+function tbPostHtml(d) {
+  const k = d.l.cfgKey, c = d.cfg; const ms = d.plan.months.filter(m => Math.abs(m.amount) >= 0.005);
+  const tot = E.round2(ms.reduce((s, m) => s + m.amount, 0));
+  const opts = (c.tbAccts || []).map(a => `<option value="${a.id}"${a.id === c.tbInterestId ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
+  return `<div class="row" style="margin-top:12px"><div>Interest income account in TutinBooks <select data-a="tbint" data-k="${esc(k)}"><option value="">— choose —</option>${opts}</select></div>
+    ${ms.length ? `<button class="btn" data-a="tb-post" data-k="${esc(k)}"${c.tbInterestId ? '' : ' disabled'}>Post ${ms.length} month${ms.length === 1 ? '' : 's'} to TutinBooks</button><span class="muted">Net ${fmt(tot)}. Positive: owed to the shareholder; negative: charged to the shareholder.</span>` : ''}</div>
+    ${opts ? '' : '<div class="note warn">There is no Income or Other Income account in the TutinBooks chart of accounts yet. Add one (e.g. Interest on Shareholders Loan) in TutinBooks, save, then reload this page.</div>'}`;
+}
 function vInt() {
   let h = `<div class="card"><div class="row"><div class="grow"><h2>${esc(client.name)} — interest</h2><div class="muted">Compares the interest posted with the interest calculated from the lines you have approved, and adds what is missing as drafts on the statement.</div></div>
   <div><span class="muted">Interest up to </span><select data-a="asat">${monthEnds.map(d => `<option value="${d}"${d === asAt ? ' selected' : ''}>${E.dmy(d)}</option>`).join('')}</select></div></div>${noteHtml()}</div>`;
@@ -221,11 +233,12 @@ function vInt() {
     h += `<div class="card"><h3>${esc(accLabel(d.l))}</h3>`;
     if (d.plan.blocked) { h += `<div class="note warn">No interest rate set for this loan — set it under Rates &amp; settings.</div></div>`; return; }
     if (d.plan.months.length) {
-      any = true;
-      h += `<div class="muted">New months to accrue (after ${d.plan.accruedThrough ? E.dmy(d.plan.accruedThrough) : 'the start'})</div><table class="sm"><tr><th>Month</th><th>Period</th><th class="n">Days</th><th class="n">Interest</th></tr>${d.plan.months.map(m => `<tr><td>${E.MONLONG[+m.month.slice(5) - 1]} ${m.month.slice(0, 4)}</td><td>${E.dm(m.from)} – ${E.dmy(m.to)}</td><td class="n">${m.days}</td><td class="n">${fmt(m.amount)}</td></tr>`).join('')}</table>`;
+      if (!d.cfg.tbLinked) any = true;
+      h += `<div class="muted">New months to accrue (after ${d.plan.accruedThrough ? E.dmy(d.plan.accruedThrough) : 'the start'})</div><table class="sm"><tr><th>Month</th><th>Period</th><th class="n">Days</th><th class="n">Interest</th></tr>${d.plan.months.map(m => `<tr><td>${E.MONLONG[+m.month.slice(5) - 1]} ${m.month.slice(0, 4)}</td><td>${E.dm(m.from)} – ${E.dmy(m.to)}</td><td class="n">${m.days}</td><td class="n">${fmt(m.amount)}</td></tr>`).join('')}<tr><td colspan="3"><b>Total</b></td><td class="n"><b>${fmt(E.round2(d.plan.months.reduce((s, m) => s + m.amount, 0)))}</b></td></tr></table>`;
     } else h += `<div class="muted">No new months to accrue.</div>`;
+    if (d.cfg.tbLinked) h += tbPostHtml(d);
     h += `<div class="muted" style="margin-top:8px">Posted vs calculated — last ${d.recon.length} months</div><table class="sm"><tr><th>Month</th><th class="n">Posted</th><th class="n">Drafted</th><th class="n">Calculated</th><th class="n">Still to add</th><th>Adjust</th></tr>${d.recon.map(c => `<tr><td>${E.MONLONG[+c.month.slice(5) - 1].slice(0, 3)} ${c.month.slice(0, 4)}</td><td class="n">${fmt(c.posted)}</td><td class="n">${fmt(c.drafted, true)}</td><td class="n">${fmt(c.calc)}</td><td class="n" style="${Math.abs(c.outstanding) >= 0.005 ? 'color:var(--maroon);font-weight:600' : ''}">${fmt(c.outstanding)}</td><td>${Math.abs(c.outstanding) >= 0.005 ? `<input type="checkbox" data-a="adj" data-k="${esc(d.l.cfgKey)}" data-m="${c.month}" ${set.has(c.month) ? 'checked' : ''}>` : ''}</td></tr>`).join('')}</table></div>`;
-    if (diffs.length) any = true;
+    if (diffs.length && !d.cfg.tbLinked) any = true;
   });
   if (canEdit()) h += `<div class="card"><button class="btn" data-a="make-drafts"${any ? '' : ' disabled'}>Create interest entries as drafts</button><span class="muted"> — new months plus the ticked adjustments are added to the statement as drafts; nothing counts until you approve it there.</span></div>`;
   h += vExport();
@@ -332,6 +345,15 @@ document.addEventListener('click', async e => {
     else if (a === 'imp-all') { const rv = reviews[t.dataset.k]; rv.accept = t.dataset.v === '1' ? new Set(rv.diff.toAdd.map((_, i) => i)) : new Set(); render(); }
     else if (a === 'imp-cancel') { delete reviews[t.dataset.k]; render(); }
     else if (a === 'imp-apply') { busy = 'Saving…'; render(); try { await applyReview(t.dataset.k); } catch (er) { notes = [er.message]; } busy = ''; render(); }
+    else if (a === 'tb-post') {
+      const k = t.dataset.k; const d = intData().find(x => x.l.cfgKey === k); if (!d) return;
+      const ms = d.plan.months.filter(m => Math.abs(m.amount) >= 0.005); if (!ms.length) return;
+      if (!window.confirm(`Post ${ms.length} monthly interest journal${ms.length === 1 ? '' : 's'} (${E.dmy(ms[0].date)} to ${E.dmy(ms[ms.length - 1].date)}, net ${fmt(E.round2(ms.reduce((s, m) => s + m.amount, 0)))}) into TutinBooks?`)) return;
+      busy = 'Posting to TutinBooks…'; render();
+      try { const n = await api.postTb(clientId, k, ms.map(m => ({ month: m.month, date: m.date, amount: m.amount, desc: m.desc }))); await api.syncTb(clientId, k); await reloadAccount(k); notes = ['Done — ' + n + ' journal' + (n === 1 ? '' : 's') + ' posted to TutinBooks. Reload TutinBooks to see them.']; }
+      catch (er) { notes = [er.message]; }
+      busy = ''; render();
+    }
     else if (a === 'tb-sync') { busy = 'Reading TutinBooks…'; render(); try { const n = await api.syncTb(clientId, t.dataset.k); await reloadAccount(t.dataset.k); notes = ['Done — ' + n + ' lines read from TutinBooks.']; } catch (er) { notes = [er.message]; } busy = ''; render(); }
     else if (a === 'add-open') { addOpen = true; editId = null; render(); }
     else if (a === 'line-cancel') { addOpen = false; editId = null; render(); }
@@ -360,6 +382,7 @@ document.addEventListener('change', async e => {
   if (t.id === 'fin') { loadFiles(Array.from(t.files)); return; }
   if (!a) return;
   if (a === 'asat') asAt = t.value;
+  else if (a === 'tbint') { settings.accounts[t.dataset.k].tbInterestId = t.value || null; try { await api.setTbInterest(clientId, t.dataset.k, t.value || null); } catch (er) { notes = [er.message]; } }
   else if (a === 'acct') { acctKey = t.value; editId = null; addOpen = false; }
   else if (a === 'sfrom') stmtFrom = t.value || null;
   else if (a === 'imp-row') { const rv = reviews[t.dataset.k]; const i = +t.dataset.i; if (t.checked) rv.accept.add(i); else rv.accept.delete(i); return; }
