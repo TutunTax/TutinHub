@@ -226,7 +226,29 @@ function tbPostHtml(d) {
   const opts = (c.tbAccts || []).map(a => `<option value="${a.id}"${a.id === c.tbInterestId ? ' selected' : ''}>${esc(a.name)}</option>`).join('');
   return `<div class="row" style="margin-top:12px"><button class="btn sec" data-a="tb-sync" data-k="${esc(k)}">Update from TutinBooks</button><div>Interest income account in TutinBooks <select data-a="tbint" data-k="${esc(k)}"><option value="">— choose —</option>${opts}</select></div>
     ${ms.length ? `<button class="btn" data-a="tb-post" data-k="${esc(k)}"${c.tbInterestId ? '' : ' disabled'}>Post ${ms.length} month${ms.length === 1 ? '' : 's'} to TutinBooks</button><span class="muted">Net ${fmt(tot)}. Positive: owed to the shareholder; negative: charged to the shareholder.</span>` : ''}</div>
+    ${qboHtml(d)}
     ${opts ? '' : '<div class="note warn">There is no Income or Other Income account in the TutinBooks chart of accounts yet. Add one (e.g. Interest on Shareholders Loan) in TutinBooks, save, then reload this page.</div>'}`;
+}
+// QuickBooks: one CSV per month for what TutinBooks does not have yet (same figures as the TutinBooks buttons)
+function qboLines(d) {
+  const ms = d.plan.months.filter(m => Math.abs(m.amount) >= 0.005);
+  const set = adjSel[d.l.cfgKey] || new Set();
+  const adj = d.recon.filter(x => set.has(x.month) && Math.abs(x.outstanding) >= 0.005);
+  return { ms, adj };
+}
+function qboHtml(d) {
+  const k = d.l.cfgKey, c = d.cfg, dis = canEdit() ? '' : ' disabled'; const { ms, adj } = qboLines(d);
+  let h = `<div style="margin-top:14px"><b>QuickBooks</b> <span class="muted">— download a CSV for each month, post it in QuickBooks, then import the QuickBooks journal report into TutinBooks. One date per file.</span>
+  <div class="row" style="margin-top:6px"><div>Interest account (debit) <input class="w-m" list="qboacc" data-a="expacct" value="${esc(settings.expenseAccount)}"${dis}></div><div>Loan account (credit) <input class="w-m" list="qboacc" data-a="loanacct" data-k="${esc(k)}" value="${esc(c.loanAccount || '')}"${dis}></div></div>`;
+  ms.forEach((m, i) => { h += `<div class="row" style="margin-top:6px"><span class="grow">${esc(E.MONLONG[+m.month.split('-')[1] - 1])} ${m.month.slice(0, 4)} · ${E.dmy(m.date)} · ${fmt(m.amount)}</span><button class="btn" data-a="qbo-month" data-k="${esc(k)}" data-i="${i}">Download QuickBooks CSV</button></div>`; });
+  if (adj.length) h += `<div class="row" style="margin-top:6px"><span class="grow">${adj.length} ticked adjustment${adj.length === 1 ? '' : 's'} · ${E.dmy(E.eom(E.ym(asAt) + '-01'))} · ${fmt(E.round2(adj.reduce((q, x) => q + x.outstanding, 0)))}</span><button class="btn" data-a="qbo-adj" data-k="${esc(k)}">Download QuickBooks CSV</button></div>`;
+  else if (!ms.length) h += `<div class="muted" style="margin-top:6px">Nothing to download: every month is posted. Tick differences below to download an adjusting journal.</div>`;
+  return h + `</div>${qboList()}`;
+}
+function qboDownload(d, j, fileTag) {
+  if (!settings.expenseAccount) { notes = ['Fill in the interest account first.']; render(); return; }
+  if (!d.cfg.loanAccount) { notes = ['Fill in the loan account first.']; render(); return; }
+  save(`${(client.short_name || client.name).replace(/[^\w-]+/g, '_')} QuickBooks interest journal ${fileTag}.csv`, E.qboJournalCsv(j, settings), 'text/csv');
 }
 function tbAdjHtml(d) {
   const k = d.l.cfgKey, c = d.cfg; const diffs = d.recon.filter(x => Math.abs(x.outstanding) >= 0.005); if (!diffs.length) return '';
@@ -265,9 +287,7 @@ function vExport() {
   h += `</div>`;
   if (!ex.groups.length) return h + `<div class="note info" style="margin-top:10px">No approved interest lines are waiting to go to Sage.</div></div>`;
   ex.groups.forEach(g => { h += `<div style="margin-top:10px"><b>${esc(g.ref)}</b> · ${E.dmy(g.date)} · ${g.items.length} line${g.items.length === 1 ? '' : 's'} · ${fmt(E.round2(g.items.reduce((s, x) => s + Math.abs(x.amount), 0)))}</div>`; });
-  const qboRows = ex.groups.map((g, i) => `<div class="row" style="margin-top:6px"><span class="grow"><b>${esc(g.ref)}</b> · ${E.dmy(g.date)} · ${fmt(E.round2(g.items.reduce((s, x) => s + Math.abs(x.amount), 0)))}</span><button class="btn" data-a="dl-qbo" data-i="${i}"${d}>Download QuickBooks CSV</button></div>`).join('');
-  const qbo = `<div style="margin-top:14px"><b>QuickBooks</b> <span class="muted">— one file per month, because QuickBooks takes one date per journal. Uses the account names above; ${qboCoa.length ? 'the boxes suggest accounts from this client\'s QuickBooks chart.' : 'no QuickBooks chart is loaded for this client (Bill Review, Chart of accounts tab).'}</span>${qboRows}</div>`;
-  return h + `<div class="row" style="margin-top:12px"><button class="btn" data-a="dl-journal"${d}>Download Sage journal CSV</button><span class="muted">The lines are then marked as exported; import the ledger after posting them in Sage.</span></div>` + qbo + `</div>` + qboList();
+  return h + `<div class="row" style="margin-top:12px"><button class="btn" data-a="dl-journal"${d}>Download Sage journal CSV</button><span class="muted">The lines are then marked as exported; import the ledger after posting them in Sage.</span></div></div>`;
 }
 function vRuns() {
   if (!runs.length) return '';
@@ -369,6 +389,16 @@ document.addEventListener('click', async e => {
       catch (er) { notes = [er.message]; }
       busy = ''; render();
     }
+    else if (a === 'qbo-month') {
+      const d = intData().find(x => x.l.cfgKey === t.dataset.k); if (!d) return; const m = qboLines(d).ms[+t.dataset.i]; if (!m) return;
+      const ref = E.journalRef(settings.refPrefix, m.month);
+      qboDownload(d, { ref, date: m.date, items: [{ amount: m.amount, desc: m.desc, loanAcct: d.cfg.loanAccount }] }, ref);
+    }
+    else if (a === 'qbo-adj') {
+      const d = intData().find(x => x.l.cfgKey === t.dataset.k); if (!d) return; const { adj } = qboLines(d);
+      const adjMonth = E.ym(asAt), adjDate = E.eom(adjMonth + '-01'); const ref = E.journalRef(settings.refPrefix, adjMonth) + 'ADJ';
+      qboDownload(d, { ref, date: adjDate, items: adj.map(x => { const [y, mo] = x.month.split('-'); return { amount: x.outstanding, loanAcct: d.cfg.loanAccount, desc: `Interest adjustment ${E.MONLONG[+mo - 1].slice(0, 3)} ${y} (posted ${fmt(E.round2(x.posted + x.drafted))}, calculated ${fmt(x.calc)}) - ${accLabel(d.l)}` }; }) }, ref);
+    }
     else if (a === 'adj-all') { const k = t.dataset.k; const d = intData().find(x => x.l.cfgKey === k); adjSel[k] = new Set(d.recon.filter(x => Math.abs(x.outstanding) >= 0.005).map(x => x.month)); render(); }
     else if (a === 'tb-adj') {
       const k = t.dataset.k; const d = intData().find(x => x.l.cfgKey === k); if (!d) return;
@@ -402,7 +432,6 @@ document.addEventListener('click', async e => {
     else if (a === 'approve-all') { const ids = curLoaded().all.filter(r => !r.removed && !r.approved).map(r => r.id); if (!ids.length) return; await api.setApproved(clientId, ids, true); notes = []; await afterChange(); }
     else if (a === 'make-drafts') await makeDrafts();
     else if (a === 'dl-journal') await dlJournal();
-    else if (a === 'dl-qbo') await dlQbo(+t.dataset.i);
     else if (a === 'dl-pdf') dlPdf();
   } catch (er) { notes = [er.message]; render(); }
 });
@@ -457,22 +486,6 @@ async function dlJournal() {
       await api.markExported(clientId, ex.ids); runs = await api.runs(clientId);
       for (const l of loaded.slice()) await reloadAccount(l.cfgKey);
       notes = ['Done: journal downloaded and recorded.'];
-    } catch (er) { notes = ['The CSV downloaded, but recording it failed: ' + er.message]; }
-    render();
-  }
-}
-async function dlQbo(i) {
-  await settle();
-  const ex = exportData(); const g = ex.groups[i]; if (!g) return;
-  if (!settings.expenseAccount) { notes = ['Fill in the interest account first.']; render(); return; }
-  if (g.items.some(x => !x.loanAcct)) { notes = ['Fill in the loan account first.']; render(); return; }
-  save(`${(client.short_name || client.name).replace(/[^\w-]+/g, '_')} QuickBooks interest journal ${g.ref}.csv`, E.qboJournalCsv(g, settings), 'text/csv');
-  if (canEdit()) {
-    try {
-      await api.logRun({ client_id: clientId, created_by: window.Tutin.user.id, as_at: asAt, reference: g.ref, journal_date: g.date, total: E.round2(g.items.reduce((s, x) => s + Math.abs(x.amount), 0)), lines: g.items.map(x => ({ amount: x.amount, description: x.desc })) });
-      await api.markExported(clientId, g.ids); runs = await api.runs(clientId);
-      for (const l of loaded.slice()) await reloadAccount(l.cfgKey);
-      notes = ['Done: ' + g.ref + ' downloaded and recorded.'];
     } catch (er) { notes = ['The CSV downloaded, but recording it failed: ' + er.message]; }
     render();
   }
