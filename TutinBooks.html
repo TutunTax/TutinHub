@@ -35,7 +35,7 @@
   .mr-panel-t{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-light);margin-bottom:10px;}
   .mr-legend{display:flex;gap:14px;font-size:11px;color:var(--ink-light);margin-bottom:6px;}
   .mr-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
-  .mr-chart{width:100%;height:auto;display:block;}
+  .mr-chart{width:100%;max-width:960px;height:auto;display:block;}
   .mr-ktable{width:100%;border-collapse:collapse;font-size:12px;}
   .mr-ktable th{text-align:left;font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-light);padding:5px 6px;border-bottom:1px solid var(--rule);}
   .mr-ktable td{padding:6px;border-bottom:1px solid #f0f0f0;}
@@ -735,7 +735,7 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
 <div class="main-wrap">
 <div class="top-bar no-print">
   <span class="top-bar-filename no-file" id="top-bar-filename">No book open</span>
-  <span style="font-size:11px;color:var(--ink-light);font-family:var(--mono);margin-left:10px;white-space:nowrap">v13.0.11.0</span>
+  <span style="font-size:11px;color:var(--ink-light);font-family:var(--mono);margin-left:10px;white-space:nowrap">v13.0.13.0</span>
 </div>
 <main>
     <input type="file" id="file-input" accept=".json" style="display:none" onchange="onFileLoaded(event)">
@@ -2928,6 +2928,23 @@ function autoUpdateReportDate(){
     const el=document.getElementById('client-report-date');
     if(el)el.value=suggested;
   }
+  // keep the selected financial year in step with the report date, so a report date can never fall outside the selected year
+  try{
+    const rd=state.client.reportDate, em=getFYEndMonth();
+    if(rd && !state.client.reportDateManual){
+      const fy=fyFromDate(rd,em);
+      if(fy && getSelectedCY()!==fy){
+        setSelectedCY(fy);
+        state.client.priorYearDate=fyEndDate(fy-1,em);
+        const nx=new Date(fy-1, em, 1); // first day after the prior year end
+        state.client.periodStart=nx.getFullYear()+'-'+String(nx.getMonth()+1).padStart(2,'0')+'-01';
+        const pp=new Date(fy-2, em, 1);
+        state.client.priorPeriodStart=pp.getFullYear()+'-'+String(pp.getMonth()+1).padStart(2,'0')+'-01';
+        try{renderFYSelector()}catch(e){}
+        try{const ps=document.getElementById('client-period-start');if(ps)ps.value=state.client.periodStart}catch(e){}
+      }
+    }
+  }catch(e){console.warn('fy sync',e)}
   updatePrintHeaders();
 }
 
@@ -9997,14 +10014,15 @@ function mrExecHtml(D,BS,C,K){
   const act=mm.map((k,i)=>{ let t=0; if(i<=idx) state.accounts.forEach(a=>{ if(inc$(a)&&D.cyM[a.name]) t+=D.cyM[a.name][k]||0; }); return t; });
   const bud=mm.map(k=>{ let t=0; state.accounts.forEach(a=>{ if(inc$(a)&&B[a.name]) t+=B[a.name][k]||0; }); return t; });
   const pyv=D.hasPY?mm.map((k,i)=>{ if(i>idx) return null; const pk=D.x.pyMonths[i]; let t=0; state.accounts.forEach(a=>{ if(inc$(a)&&D.pyM[a.name]) t+=D.pyM[a.name][pk]||0; }); return t; }):[];
-  const mx=Math.max(1,...act,...bud,...pyv.map(v=>v||0)), W=640, H=125, pl=48, pb=22, pt=8, bw=(W-pl)/12, ch=H-pt-pb;
+  const mx=Math.max(1,...act,...bud,...pyv.map(v=>v||0)), mn=Math.min(0,...act,...bud,...pyv.map(v=>v||0)), rg=mx-mn, W=960, H=190, pl=56, pb=24, pt=10, bw=(W-pl)/12, ch=H-pt-pb, Y=v=>pt+ch*(1-(v-mn)/rg);
   let svg='<svg viewBox="0 0 '+W+' '+H+'" class="mr-chart" role="img" aria-label="Revenue against budget and prior year by month">';
-  [0,0.5,1].forEach(f=>{ const y=pt+ch*(1-f); svg+='<line x1="'+pl+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="#e5e7eb"/><text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="10" fill="#6b7280">'+(mx*f>=1e6?(mx*f/1e6).toFixed(1)+'m':Math.round(mx*f/1000)+'k')+'</text>'; });
-  mm.forEach((k,i)=>{ const x0=pl+i*bw+bw*0.15, w=bw*0.32, ha=ch*act[i]/mx, hb=ch*bud[i]/mx;
-    svg+='<rect x="'+x0+'" y="'+(pt+ch-hb)+'" width="'+w+'" height="'+hb+'" fill="#cbd5e1" rx="2"><title>Budget '+budMonthLabel(k)+': '+mrMoney(bud[i])+'</title></rect>';
-    svg+='<rect x="'+(x0+w+2)+'" y="'+(pt+ch-ha)+'" width="'+w+'" height="'+ha+'" fill="#840811" rx="2"><title>Actual '+budMonthLabel(k)+': '+mrMoney(act[i])+'</title></rect>';
+  const _ax=v=>(Math.abs(v)>=1e6?(v/1e6).toFixed(1)+'m':Math.round(v/1000)+'k');
+  [mx,mn<0?0:mx/2,mn<0?mn:0].forEach((v,gi)=>{ const y=Y(v); svg+='<line x1="'+pl+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" stroke="'+(v===0?'#9ca3af':'#e5e7eb')+'"/><text x="'+(pl-6)+'" y="'+(y+3)+'" text-anchor="end" font-size="10" fill="#6b7280">'+_ax(v)+'</text>'; });
+  mm.forEach((k,i)=>{ const x0=pl+i*bw+bw*0.15, w=bw*0.32, ya=Math.min(Y(act[i]),Y(0)), ha=Math.abs(Y(act[i])-Y(0)), yb=Math.min(Y(bud[i]),Y(0)), hb=Math.abs(Y(bud[i])-Y(0));
+    svg+='<rect x="'+x0+'" y="'+yb+'" width="'+w+'" height="'+hb+'" fill="#cbd5e1" rx="2"><title>Budget '+budMonthLabel(k)+': '+mrMoney(bud[i])+'</title></rect>';
+    svg+='<rect x="'+(x0+w+2)+'" y="'+ya+'" width="'+w+'" height="'+ha+'" fill="#840811" rx="2"><title>Actual '+budMonthLabel(k)+': '+mrMoney(act[i])+'</title></rect>';
     svg+='<text x="'+(pl+i*bw+bw/2)+'" y="'+(H-7)+'" text-anchor="middle" font-size="10" fill="#6b7280">'+budMonthLabel(k).split(' ')[0]+'</text>'; });
-  if(D.hasPY){ const pts=[]; pyv.forEach((v,i)=>{ if(v!==null) pts.push([pl+i*bw+bw/2,pt+ch*(1-v/mx),v,mm[i]]); });
+  if(D.hasPY){ const pts=[]; pyv.forEach((v,i)=>{ if(v!==null) pts.push([pl+i*bw+bw/2,Y(v),v,mm[i]]); });
     if(pts.length){ svg+='<polyline points="'+pts.map(q=>q[0].toFixed(1)+','+q[1].toFixed(1)).join(' ')+'" fill="none" stroke="#1f2937" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>';
       pts.forEach(q=>{ svg+='<circle cx="'+q[0].toFixed(1)+'" cy="'+q[1].toFixed(1)+'" r="3" fill="#fff" stroke="#1f2937" stroke-width="1.6"><title>Prior year '+budMonthLabel(q[3]).split(' ')[0]+': '+mrMoney(q[2])+'</title></circle>'; }); } }
   svg+='</svg>';
