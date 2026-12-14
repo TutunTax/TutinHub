@@ -23,6 +23,7 @@ header{background:#840811;color:#fff;min-height:60px;padding:0 20px;display:flex
 nav{width:240px;background:#fff;border-right:1px solid #e3e6ec;padding:10px;overflow:auto;flex-shrink:0}
 .nl{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;padding:12px 14px 6px}.sub{margin:2px 0 6px 20px;padding-left:10px;border-left:2px solid #d9a3a7}.sg{font-size:12px;font-weight:700;letter-spacing:.06em;color:#840811;padding:14px 8px 4px}.si{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:14px;color:#1d2433;padding:7px 10px;border-radius:6px;cursor:pointer}.si:hover{background:#f3e9ea}.si.on{background:#f3dcde;color:#840811;font-weight:600}.si.off{color:#b0b6c0;cursor:default}.si.off:hover{background:none}.nd{height:1px;background:#e3e6ec;margin:8px 4px 4px}
 .sgc,.nlc{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}.sgc::after,.nlc::after{content:'\25BE';font-size:11px;transition:transform .15s}.sgc.fold::after,.nlc.fold::after{transform:rotate(-90deg)}
+.sr{display:flex;align-items:center}.sr .si{flex:1;min-width:0}.fv{font-style:normal;cursor:pointer;color:#c9ccd3;font-size:15px;padding:0 6px;line-height:1}.fv.on{color:#c9971c}.fv:hover{color:#c9971c}.fnone{font-size:12px;color:#9ca3af;padding:2px 8px 6px}
 .ni{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 14px;border-radius:8px;font-size:14px;color:#374151;cursor:pointer;border:0;background:none;width:100%;text-align:left;font-family:inherit}
 .ni:hover{background:#f3e9ea}.ni.on{background:#f3dcde;color:#840811;font-weight:600}
 .ni.off{color:#9ca3af;cursor:default}.ni.off:hover{background:none}
@@ -95,9 +96,9 @@ tr.go{cursor:pointer}tr.go:hover{background:#faf5f5}
 <script>
 const MENU=[
  {l:'Workspace',items:[['Home','home'],['Clients','Clients.html'],['Assignments','Assignments.html'],['Time','Time.html']]},
- {l:'Tax & Compliance',items:[['Returns','ProTax.html'],['CIPC Tool','CIPC.html']]},
+ {l:'Tax & Compliance',items:[['Returns','ProTax.html'],['CIPC Tool','CIPC.html'],['Turnover Tax',null]]},
  {l:'Accounting',items:[['TutinBooks','TutinBooks.html'],['Asset Register','Assets.html'],['Bad Debt Register',null],['Directors Loan Interest','DirectorsLoan.html'],['Finance Deals','FinanceDeals.html']]},
- {l:'Advisory',items:[['Management Reports',null],['Home Office Apportionment','Home_Office_Apportionment.html']]},
+ {l:'Advisory',items:[['Home Office Apportionment','Home_Office_Apportionment.html']]},
  {l:'WhatsApp',items:[['Bill Review','BillReview.html'],['Numbers','WhatsApp.html','admin']]},
  {l:'Admin',admin:true,items:[['Import Books','Import_Books.html'],['Import Client Files','Import_Client_Files.html'],['User Access','UserAccess.html']]}
 ];
@@ -107,6 +108,7 @@ const IC={
  'Assignments':'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
  'Time':'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
  'Returns':'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 14l2 2 4-4"/>',
+ 'Turnover Tax':'<path d="M5 19L19 5"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
  'CIPC Tool':'<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6"/>',
  'TutinBooks':'<path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>',
  'Import Books':'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
@@ -156,16 +158,24 @@ function booksMenu(){
 let subSig='';
 const sgClosed=new Set((function(){try{return JSON.parse(localStorage.getItem('hub_sg_closed')||'[]')}catch(e){return[]}})());
 const hubOpen=new Set();
+const favSet=new Set((function(){try{return JSON.parse(localStorage.getItem('hub_tb_fav')||'[]')}catch(e){return[]}})());
 function subHtml(){
-  const m=booksMenu();subSig=JSON.stringify(m);
+  const m0=booksMenu();subSig=JSON.stringify(m0);
+  const m=m0.filter(x=>x.g!=='OVERVIEW');
+  const row=x=>{const f=favSet.has(x.t);return '<div class="sr"><button type="button" class="si'+(x.on?' on':'')+(x.off?' off':'')+'" data-i="'+x.i+'">'+x.t+'</button><i class="fv'+(f?' on':'')+'" data-t="'+encodeURIComponent(x.t)+'" title="'+(f?'Remove from':'Add to')+' favourites">'+(f?'\u2605':'\u2606')+'</i></div>'};
+  const favs=m.filter(x=>favSet.has(x.t));
+  let h='';
+  const fc=sgClosed.has('FAVOURITES')&&!favs.some(x=>x.on);
+  h+='<div class="sg sgc'+(fc?' fold':'')+'" data-s="FAVOURITES" title="Click to fold or unfold">FAVOURITES</div>';
+  if(!fc)h+=favs.length?favs.map(row).join(''):'<div class="fnone">Click the \u2606 beside a page to keep it here.</div>';
   const act=new Set(m.filter(x=>x.on).map(x=>x.g));
-  let last=null,h='';
+  let last=null;
   m.forEach(x=>{
     const c=sgClosed.has(x.g)&&!act.has(x.g);
     if(x.g!==last){last=x.g;h+='<div class="sg sgc'+(c?' fold':'')+'" data-s="'+x.g+'" title="Click to fold or unfold">'+x.g+'</div>'}
     if(c)return;
-    h+='<button type="button" class="si'+(x.on?' on':'')+(x.off?' off':'')+'" data-i="'+x.i+'">'+x.t+'</button>'});
-  return h?'<div class="sub">'+h+'</div>':'';
+    h+=row(x)});
+  return m.length?'<div class="sub">'+h+'</div>':'';
 }
 
 /* ---- Clients: search, filters and the client list live in this menu ---- */
@@ -260,6 +270,7 @@ function drawNav(){
   if(active==='Clients'){const inp=document.getElementById('cq');if(inp)inp.value=hq;renderClients();if(hadFocus&&inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}}
 }
 nav.addEventListener('click',e=>{
+  const fv=e.target.closest('.fv');if(fv){const t=decodeURIComponent(fv.dataset.t);if(favSet.has(t))favSet.delete(t);else favSet.add(t);try{localStorage.setItem('hub_tb_fav',JSON.stringify([...favSet]))}catch(err){}drawNav();return}
   const sg=e.target.closest('.sgc');if(sg){const k=sg.dataset.s;if(sgClosed.has(k))sgClosed.delete(k);else sgClosed.add(k);try{localStorage.setItem('hub_sg_closed',JSON.stringify([...sgClosed]))}catch(err){}drawNav();return}
   const hg=e.target.closest('.nlc');if(hg){const k=hg.dataset.g;if(hubOpen.has(k))hubOpen.delete(k);else hubOpen.add(k);drawNav();return}
   const b=e.target.closest('.si');if(!b||b.classList.contains('off'))return;
