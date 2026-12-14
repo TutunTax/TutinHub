@@ -22,6 +22,7 @@ header{background:#840811;color:#fff;min-height:60px;padding:0 20px;display:flex
 .wrap{flex:1;display:flex;min-height:0}
 nav{width:240px;background:#fff;border-right:1px solid #e3e6ec;padding:10px;overflow:auto;flex-shrink:0}
 .nl{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#6b7280;padding:12px 14px 6px}.sub{margin:2px 0 6px 20px;padding-left:10px;border-left:2px solid #d9a3a7}.sg{font-size:12px;font-weight:700;letter-spacing:.06em;color:#840811;padding:14px 8px 4px}.si{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:14px;color:#1d2433;padding:7px 10px;border-radius:6px;cursor:pointer}.si:hover{background:#f3e9ea}.si.on{background:#f3dcde;color:#840811;font-weight:600}.si.off{color:#b0b6c0;cursor:default}.si.off:hover{background:none}.nd{height:1px;background:#e3e6ec;margin:8px 4px 4px}
+.sgc,.nlc{cursor:pointer;user-select:none;display:flex;align-items:center;justify-content:space-between}.sgc::after,.nlc::after{content:'\25BE';font-size:11px;transition:transform .15s}.sgc.fold::after,.nlc.fold::after{transform:rotate(-90deg)}
 .ni{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 14px;border-radius:8px;font-size:14px;color:#374151;cursor:pointer;border:0;background:none;width:100%;text-align:left;font-family:inherit}
 .ni:hover{background:#f3e9ea}.ni.on{background:#f3dcde;color:#840811;font-weight:600}
 .ni.off{color:#9ca3af;cursor:default}.ni.off:hover{background:none}
@@ -153,10 +154,16 @@ function booksMenu(){
   }catch(e){return[]}
 }
 let subSig='';
+const sgClosed=new Set((function(){try{return JSON.parse(localStorage.getItem('hub_sg_closed')||'[]')}catch(e){return[]}})());
+const hubOpen=new Set();
 function subHtml(){
   const m=booksMenu();subSig=JSON.stringify(m);
-  let last='',h='';
-  m.forEach(x=>{if(x.g!==last){last=x.g;h+='<div class="sg">'+x.g+'</div>'}
+  const act=new Set(m.filter(x=>x.on).map(x=>x.g));
+  let last=null,h='';
+  m.forEach(x=>{
+    const c=sgClosed.has(x.g)&&!act.has(x.g);
+    if(x.g!==last){last=x.g;h+='<div class="sg sgc'+(c?' fold':'')+'" data-s="'+x.g+'" title="Click to fold or unfold">'+x.g+'</div>'}
+    if(c)return;
     h+='<button type="button" class="si'+(x.on?' on':'')+(x.off?' off':'')+'" data-i="'+x.i+'">'+x.t+'</button>'});
   return h?'<div class="sub">'+h+'</div>':'';
 }
@@ -247,11 +254,14 @@ async function openApp(file,title,cid){
 function drawNav(){
   const adm=Tutin.profile&&String(Tutin.profile.role).toLowerCase()==='admin';
   const hadFocus=document.activeElement&&document.activeElement.id==='cq';
-  nav.innerHTML=MENU.filter(g=>!g.admin||adm).map((g,k)=>(k?'<div class="nd"></div>':'')+'<div class="nl">'+g.l+'</div>'+g.items.filter(i=>i[2]!=='admin'||adm).map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'" title="'+i[0]+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(IC[i[0]]||'')+'</svg><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>'+(i[0]==='TutinBooks'&&active==='TutinBooks'?subHtml():'')+(i[0]==='Clients'&&active==='Clients'?clientsSub():'')).join('')).join('');
+  if(active!=='TutinBooks')hubOpen.clear();
+  nav.innerHTML=MENU.filter(g=>!g.admin||adm).map((g,k)=>{const tb=active==='TutinBooks',fold=tb&&g.l!=='Accounting'&&!hubOpen.has(g.l);return (k?'<div class="nd"></div>':'')+'<div class="nl'+(tb&&g.l!=='Accounting'?' nlc'+(fold?' fold':''):'')+'" data-g="'+g.l+'">'+g.l+'</div>'+(fold?'':g.items.filter(i=>i[2]!=='admin'||adm).map(i=>'<button type="button" class="ni'+(i[1]?'':' off')+(i[0]===active?' on':'')+'" data-n="'+i[0]+'" title="'+i[0]+'"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(IC[i[0]]||'')+'</svg><span>'+i[0]+'</span>'+(i[1]?'':'<small>Soon</small>')+'</button>'+(i[0]==='TutinBooks'&&active==='TutinBooks'?subHtml():'')+(i[0]==='Clients'&&active==='Clients'?clientsSub():'')).join(''))}).join('');
   const fp=document.getElementById('fpop');if(fp&&active!=='Clients')fp.style.display='none';
   if(active==='Clients'){const inp=document.getElementById('cq');if(inp)inp.value=hq;renderClients();if(hadFocus&&inp){inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length)}}
 }
 nav.addEventListener('click',e=>{
+  const sg=e.target.closest('.sgc');if(sg){const k=sg.dataset.s;if(sgClosed.has(k))sgClosed.delete(k);else sgClosed.add(k);try{localStorage.setItem('hub_sg_closed',JSON.stringify([...sgClosed]))}catch(err){}drawNav();return}
+  const hg=e.target.closest('.nlc');if(hg){const k=hg.dataset.g;if(hubOpen.has(k))hubOpen.delete(k);else hubOpen.add(k);drawNav();return}
   const b=e.target.closest('.si');if(!b||b.classList.contains('off'))return;
   try{const btns=bookBtns(f.contentDocument);btns[+b.dataset.i].click()}catch(err){}
   setTimeout(drawNav,50);
