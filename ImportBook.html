@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Import a set of books</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-data.js"></script>
+<script src="books-db.js"></script>
+<style>
+body{font-family:system-ui,Segoe UI,sans-serif;margin:24px;color:#1d2433;max-width:760px}
+h1{font-size:22px;color:#840811;margin:0 0 6px}
+p{color:#4b5563;font-size:14px;margin:0 0 16px}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 4px}
+input,select{font-size:15px;padding:9px;border:1px solid #cbd5e1;border-radius:6px;width:100%;box-sizing:border-box}
+button{font-size:15px;padding:10px 16px;border:0;border-radius:6px;background:#840811;color:#fff;font-weight:600;cursor:pointer;margin-top:18px}
+button[disabled]{opacity:.5;cursor:default}
+.box{background:#f6f4f4;border:1px solid #e3e6ec;border-radius:8px;padding:12px 14px;font-size:14px;margin-top:14px;line-height:1.7}
+.bad{color:#b91c1c}.ok{color:#15803d}
+</style></head>
+<body>
+<h1>Import a set of books</h1>
+<p>Creates a new set of books for a client from a TutinBooks import file. It never changes an existing set of books.</p>
+<label for="cl">Client</label><select id="cl"><option value="">Loading…</option></select>
+<label for="nm">Name of this set</label><input id="nm" placeholder="e.g. Klaas Vakie Guesthouse – QuickBooks import">
+<label for="fy">Financial year ends in</label>
+<select id="fy"><option value="1">January</option><option value="2" selected>February</option><option value="3">March</option><option value="4">April</option><option value="5">May</option><option value="6">June</option><option value="7">July</option><option value="8">August</option><option value="9">September</option><option value="10">October</option><option value="11">November</option><option value="12">December</option></select>
+<label for="fl">Import file</label><input id="fl" type="file" accept=".json">
+<div id="sum" class="box" style="display:none"></div>
+<button id="go" disabled>Create set of books</button>
+<div id="m" style="margin-top:12px;font-size:14px"></div>
+<script>
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let st=null;
+function msg(t,c){const m=document.getElementById('m');m.textContent=t||'';m.className=c||''}
+async function onTutinReady(){
+  const r=await sb.from('clients').select('id,name').order('name');
+  const s=document.getElementById('cl');
+  if(r.error){s.innerHTML='<option value="">Could not load clients</option>';msg(r.error.message,'bad');return}
+  s.innerHTML='<option value="">Choose a client</option>'+r.data.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.name)+'</option>').join('');
+}
+document.getElementById('cl').onchange=e=>{const o=e.target.selectedOptions[0];if(o&&o.value&&!document.getElementById('nm').value)document.getElementById('nm').value=o.textContent+' – QuickBooks import';ready()};
+document.getElementById('nm').oninput=ready;
+function ready(){document.getElementById('go').disabled=!(st&&document.getElementById('cl').value&&document.getElementById('nm').value.trim())}
+document.getElementById('fl').onchange=async e=>{
+  st=null;document.getElementById('sum').style.display='none';msg('');
+  const f=e.target.files[0];if(!f)return;
+  try{
+    st=JSON.parse(await f.text());
+    const t=BooksDB.totals(st);
+    const docs=(st.documents||[]).reduce((a,d)=>{a[d.type]=(a[d.type]||0)+1;return a},{});
+    const cbl=(st.cashbooks||[]).map(c=>esc(c.name)+': '+(c.lines||[]).length+' lines').join(', ');
+    const bal=Math.abs(t.dr-t.cr)<0.005;
+    const sm=document.getElementById('sum');sm.style.display='block';
+    sm.innerHTML='<b>'+esc(f.name)+'</b><br>Journals: '+t.txns+' ('+t.lines+' lines)<br>Debits '+t.dr.toLocaleString('en-ZA',{minimumFractionDigits:2})+' and credits '+t.cr.toLocaleString('en-ZA',{minimumFractionDigits:2})+' — <span class="'+(bal?'ok':'bad')+'">'+(bal?'balanced':'DO NOT BALANCE')+'</span><br>Accounts: '+t.accounts+' · Contacts: '+t.contacts+'<br>Documents: '+Object.keys(docs).map(k=>docs[k]+' '+k).join(', ')+'<br>Cashbooks — '+cbl;
+    if(!bal){st=null;msg('This file does not balance. Nothing was imported.','bad')}
+  }catch(err){st=null;msg('This is not a valid import file: '+err.message,'bad')}
+  ready();
+};
+document.getElementById('go').onclick=async()=>{
+  const cid=document.getElementById('cl').value,name=document.getElementById('nm').value.trim(),fym=parseInt(document.getElementById('fy').value,10);
+  if(!st||!cid||!name)return;
+  const b=document.getElementById('go');b.disabled=true;msg('Creating…');
+  try{
+    const r=await BooksDB.importState(cid,name,st,fym,_account.username,m=>msg(m));
+    msg('Done. "'+name+'" is now in the list of books for this client. Open TutinBooks and choose it.','ok');
+    st=null;
+  }catch(err){msg('Could not create the set: '+err.message,'bad');b.disabled=false}
+};
+initAuth();
+</script></body></html>
