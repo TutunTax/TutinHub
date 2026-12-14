@@ -568,6 +568,12 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
   .sx-sw{display:flex;gap:12px;align-items:center;} .sx-sw button{width:40px;height:40px;border-radius:50%;border:3px solid #fff;cursor:pointer;} .sx-sw input{width:44px;height:44px;border:0;padding:0;background:none;cursor:pointer;}
   @media print{ #sx-toast{display:none !important;} .sx-sheet td+td,.sx-sheet th+th{white-space:nowrap;} html.sx-printing .tax-inv-print{position:static !important;padding:0 !important;} html.sx-printing .sx-sheet{min-height:0 !important;} }
   @media(max-width:900px){ .sx-tiles{grid-template-columns:repeat(2,minmax(0,1fr));} .sx-lhead{display:none;} .sx-line{grid-template-columns:1fr 70px 100px;} .sx-grid2{grid-template-columns:1fr;} #view-sales{padding:20px 14px;} }
+
+#bk-busy{position:fixed;inset:0;background:rgba(255,255,255,.88);z-index:100100;display:none;align-items:center;justify-content:center;flex-direction:column;gap:14px;font-family:inherit}
+#bk-busy .bb-ring{width:64px;height:64px;border:7px solid #e5e7eb;border-top-color:#840811;border-radius:50%;animation:bbspin .9s linear infinite}
+#bk-busy .bb-msg{font-size:15px;font-weight:600;color:#1f2937;text-align:center;padding:0 20px}
+#bk-busy .bb-sub{font-size:12px;color:#6b7280;text-align:center;padding:0 20px}
+@keyframes bbspin{to{transform:rotate(360deg)}}
 </style>
 <script>try{if(window.parent!==window)document.documentElement.classList.add('in-hub')}catch(e){}</script>
 </head>
@@ -729,7 +735,7 @@ html.in-hub #save-state{margin:0 !important;max-width:150px;display:inline-block
 <div class="main-wrap">
 <div class="top-bar no-print">
   <span class="top-bar-filename no-file" id="top-bar-filename">No book open</span>
-  <span style="font-size:11px;color:var(--ink-light);font-family:var(--mono);margin-left:10px;white-space:nowrap">v13.0.10.0</span>
+  <span style="font-size:11px;color:var(--ink-light);font-family:var(--mono);margin-left:10px;white-space:nowrap">v13.0.11.0</span>
 </div>
 <main>
     <input type="file" id="file-input" accept=".json" style="display:none" onchange="onFileLoaded(event)">
@@ -15069,19 +15075,35 @@ async function applyClientAFSFacts(c){
 }
 
 /* ---------- open ---------- */
+let _bbTimer=null,_bbT0=0,_bbMsg='';
+function _bkBusy(on,msg){
+  let el=document.getElementById('bk-busy');
+  if(!el){el=document.createElement('div');el.id='bk-busy';el.innerHTML='<div class="bb-ring"></div><div class="bb-msg"></div><div class="bb-sub"></div>';document.body.appendChild(el)}
+  if(!on){el.style.display='none';if(_bbTimer){clearInterval(_bbTimer);_bbTimer=null}return}
+  _bbMsg=msg||'';el.querySelector('.bb-msg').textContent=_bbMsg;
+  if(el.style.display!=='flex'){el.style.display='flex';_bbT0=Date.now()}
+  const sub=el.querySelector('.bb-sub');
+  const tick=()=>{const t=Math.round((Date.now()-_bbT0)/1000);sub.textContent=t+' seconds'+(t>=8?' - large set of books, please wait':'')};
+  tick();if(_bbTimer)clearInterval(_bbTimer);_bbTimer=setInterval(tick,500);
+}
+const _bbPaint=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,30)));
 async function openBook(id){
   $('bk-body').innerHTML='<div class="bk-mut">Opening…</div>';
-  try{ctx=await BooksDB.load(id)}catch(e){alert('Could not open: '+e.message);return showList()}
+  _bkBusy(true,'Fetching the books from the database…');
+  try{await _bbPaint();ctx=await BooksDB.load(id)}catch(e){_bkBusy(false);alert('Could not open: '+e.message);return showList()}
+  _bkBusy(true,'Preparing '+((ctx.state.transactions||[]).length.toLocaleString('en-ZA'))+' transactions…');await _bbPaint();
   window._tbClientId=ctx.book.client_id; window._dlCheck=null; window._dlRates=null; window._arPol=null; try{_dlRatesGet()}catch(e){} try{_arPolicyGet()}catch(e){}
   const s=loadSettings();s.fyEndMonth=String(ctx.book.fy_end_month||2);localStorage.setItem(SETTINGS_KEY,JSON.stringify(s));
   lastSig=null;lockWarned='';
-  try{_loadStateFromJSON(JSON.stringify(ctx.state),ctx.book.name)}catch(e){ctx=null;return showList()}
+  _bkBusy(true,'Opening the books…');await _bbPaint();
+  try{_loadStateFromJSON(JSON.stringify(ctx.state),ctx.book.name)}catch(e){ctx=null;_bkBusy(false);return showList()}
   await applyClientMaster();
   const lk=ctx.book.locked_through_fy;
   const label=ctx.book.name+(lk?'  🔒 locked through FY'+lk:'');
   $('file-label').textContent=label;const tb=$('top-bar-filename');if(tb){tb.textContent=label;tb.classList.remove('no-file')}
   $('bk-picker').style.display='none';
   try{const _db=document.querySelector(".sidebar-nav button[onclick*=\"'mgmtdash'\"]");showView('mgmtdash',_db)}catch(e){console.error(e)}
+  _bkBusy(false);
   _setSaveState('Opened');
 }
 
