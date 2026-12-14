@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Turnover Tax</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Segoe UI,sans-serif;margin:0;color:#1d2433;font-size:14px;background:#f8fafc}
+.top{padding:14px 20px;border-bottom:1px solid #e3e6ec;display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:#fff}
+h1{font-size:20px;color:#840811;margin:0}
+h2{font-size:15px;margin:0 0 8px;color:#1d2433}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;font-size:14px;font-weight:600;color:#6b7280;cursor:pointer}
+.tabs button.on{color:#840811;border-color:#840811}
+button.b{padding:8px 14px;border:0;border-radius:6px;background:#840811;color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+button.g{padding:6px 10px;border:0;border-radius:6px;background:#e5e7eb;color:#1d2433;font-weight:600;font-size:13px;cursor:pointer}
+select{font-size:13px;padding:6px;border:1px solid #cbd5e1;border-radius:6px}
+.page{padding:16px 20px}
+.sum{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.sc{background:#fff;border:1px solid #e3e6ec;border-radius:8px;padding:10px 14px;min-width:150px}
+.sc b{display:block;font-size:20px;color:#840811}
+.sc span{font-size:12px;color:#6b7280}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:8px;padding:14px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;padding:6px 8px;border-bottom:1px solid #e3e6ec;white-space:nowrap}
+td{padding:8px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+tr.cl{cursor:pointer}tr.cl:hover{background:#faf3f3}tr.cl.sel{background:#f3dcde}
+.pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+.p-draft,.p-released{background:#e5e7eb;color:#4b5563}
+.p-paid_pending_docs{background:#fef3c7;color:#92400e}
+.p-docs_submitted{background:#dbeafe;color:#1e40af}
+.p-approved,.p-exported{background:#dcfce7;color:#166534}
+.p-rejected{background:#fee2e2;color:#991b1b}
+.red{color:#b91c1c;font-weight:600}.grn{color:#166534;font-weight:600}.mut{color:#6b7280;font-size:12px}
+.grid{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;font-size:13px}
+.grid div:nth-child(odd){color:#6b7280}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.doc{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9}
+.doc span{flex:1}
+#vw{position:fixed;inset:0;background:rgba(15,23,42,.88);z-index:50;display:none;flex-direction:column}
+#vw .bar{display:flex;gap:8px;align-items:center;padding:10px 14px;color:#fff;flex-wrap:wrap}
+#vw .bar button,#vw .bar a{padding:6px 12px;border:0;border-radius:6px;background:#fff;color:#1d2433;font-weight:600;font-size:13px;cursor:pointer;text-decoration:none}
+#vw .bd{flex:1;overflow:auto;display:flex;justify-content:center;align-items:flex-start;padding:8px}
+#vw img{max-width:100%;height:auto;background:#fff}
+#vw iframe{width:100%;height:100%;border:0;background:#fff}
+.err{color:#b91c1c}
+</style></head><body>
+<div class="top"><h1>Turnover Tax</h1>
+  <div class="tabs"><button id="t1" class="on" onclick="tab(1)">Clients</button><button id="t2" onclick="tab(2)">Registrations</button></div>
+  <button class="g" onclick="reload()" style="margin-left:auto">&#8635; Refresh</button></div>
+<div class="page">
+ <div id="msg" class="mut"></div>
+ <div class="sum" id="sum"></div>
+ <div id="v1">
+  <div class="card"><h2>Turnover Tax clients</h2><div id="clients"></div></div>
+ </div>
+ <div id="v2" hidden>
+  <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+    <h2 style="margin:0">Applications from the website</h2>
+    <select id="flt" onchange="drawList()"><option value="">All statuses</option></select></div>
+   <div style="overflow-x:auto"><table><thead><tr><th>Business</th><th>Type</th><th>Contact</th><th>Paid</th><th>Documents</th><th>Days left</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></div>
+  <div id="det"></div>
+ </div>
+</div>
+<div id="vw"><div class="bar"><button onclick="step(-1)">&#9664; Previous</button><span id="vt"></span><button onclick="step(1)">Next &#9654;</button><a id="vo" target="_blank" rel="noopener">Open full size</a><button onclick="closeV()" style="margin-left:auto">Close</button></div><div class="bd" id="vb"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ST={draft:'Draft',paid_pending_docs:'Paid, waiting for documents',docs_submitted:'Documents submitted',approved:'Approved',rejected:'Rejected',released:'Released',exported:'Exported'};
+const ORDER=['docs_submitted','paid_pending_docs','draft','approved','exported','rejected','released'];
+const ET={company:'Company',sole:'Sole proprietor',partnership:'Partnership'};
+const REG={new:'New',docs_received:'Documents received',submitted_to_sars:'Submitted to SARS',registered:'Registered',rejected_by_sars:'Rejected by SARS',stopped:'Stopped'};
+const PW={register:'Register',change_particulars:'Change particulars',file_returns:'File returns',communicate_sars:'Communicate with SARS',resolve_issues:'Resolve issues',tax_clearance:'Tax clearance',objection:'Objection',appeal:'Appeal',deregistration:'Deregistration'};
+const KIND={tppoa:'TPPOA',tt01:'TT01',id_copy:'ID copy'};
+let D=null,cur=null,view={list:[],i:0,names:[]};
+const pill=s=>'<span class="pill p-'+esc(s)+'">'+esc(ST[s]||s)+'</span>';
+const dt=s=>s?new Date(s).toLocaleDateString('en-ZA',{timeZone:'Africa/Johannesburg'}):'';
+const rand=c=>'R'+(Number(c||0)/100).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2});
+function tab(n){$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('t1').className=n===1?'on':'';$('t2').className=n===2?'on':''}
+async function call(body){
+  const r=await Tutin.sb.functions.invoke('tot-admin',{body});
+  if(r.error){let m=r.error.message||'Request failed';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
+  if(r.data&&r.data.error)throw new Error(r.data.error);
+  return r.data;
+}
+async function reload(){
+  $('msg').textContent='Loading…';
+  try{
+    D=await call({action:'list'});
+    $('msg').textContent='';
+    drawSum();drawFilter();drawList();
+    await drawClients();
+    if(cur)openApp(cur,true);
+  }catch(e){$('msg').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
+}
+function drawSum(){
+  const dl=D.deadline?Math.ceil((new Date(D.deadline+'T23:59:59')-Date.now())/86400000):null;
+  let h='<div class="sc"><b>'+D.slots_used+' of '+D.target+'</b><span>places taken</span></div>';
+  if(D.deadline)h+='<div class="sc"><b>'+dt(D.deadline+'T12:00:00')+'</b><span>sign-up closes'+(dl!=null?' · '+(dl>=0?dl+' days left':'closed'):'')+'</span></div>';
+  if(D.first_collection)h+='<div class="sc"><b>'+dt(D.first_collection+'T12:00:00')+'</b><span>first monthly collection</span></div>';
+  ORDER.forEach(s=>{if(D.by_status[s])h+='<div class="sc"><b>'+D.by_status[s]+'</b><span>'+esc(ST[s])+'</span></div>'});
+  $('sum').innerHTML=h;
+}
+function drawFilter(){
+  const f=$('flt'),v=f.value;
+  f.innerHTML='<option value="">All statuses</option>'+ORDER.filter(s=>D.by_status[s]).map(s=>'<option value="'+s+'">'+esc(ST[s])+' ('+D.by_status[s]+')</option>').join('');
+  f.value=v;
+}
+function drawList(){
+  const f=$('flt').value;
+  const rows=D.rows.filter(r=>!f||r.status===f).sort((a,b)=>ORDER.indexOf(a.status)-ORDER.indexOf(b.status)||String(b.created_at).localeCompare(String(a.created_at)));
+  $('rows').innerHTML=rows.length?rows.map(r=>{
+    const miss=r.docs_got<r.docs_need;
+    return '<tr class="cl'+(r.id===cur?' sel':'')+'" onclick="openApp(\''+r.id+'\')"><td><b>'+esc(r.business_name||'(no name yet)')+'</b></td><td>'+esc(ET[r.entity_type]||r.entity_type)+'</td><td>'+esc(r.email||'')+'<div class="mut">'+esc(r.cell||'')+'</div></td><td>'+dt(r.paid_at)+'</td><td class="'+(miss?'red':'grn')+'">'+r.docs_got+' of '+r.docs_need+'</td><td>'+(r.days_left==null||!['paid_pending_docs'].includes(r.status)?'':(r.days_left<0?'<span class="red">overdue</span>':r.days_left+' days'))+'</td><td>'+pill(r.status)+'</td></tr>'}).join(''):'<tr><td colspan="7" class="mut">No applications.</td></tr>';
+}
+async function drawClients(){
+  const r=await Tutin.sb.from('clients').select('id,name,entity_type,tot_start,tot_end,tot_registration(reg_status,assigned_to,channel_url)').eq('tot',true).order('name');
+  if(r.error){$('clients').innerHTML='<span class="err">'+esc(r.error.message)+'</span>';return}
+  const c=r.data||[];
+  $('clients').innerHTML=c.length?'<div style="overflow-x:auto"><table><thead><tr><th>Client</th><th>Type</th><th>Registration</th><th>Owner</th><th>Starts</th><th>Ends</th><th>Channel</th></tr></thead><tbody>'+c.map(x=>{
+    const g=Array.isArray(x.tot_registration)?x.tot_registration[0]:x.tot_registration;
+    const rs=g&&g.reg_status;
+    return '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.entity_type||'')+'</td><td>'+(rs?'<span class="pill '+(rs==='registered'?'p-approved':rs==='rejected_by_sars'||rs==='stopped'?'p-rejected':'p-paid_pending_docs')+'">'+esc(REG[rs]||rs)+'</span>':'<span class="mut">not tracked yet</span>')+'</td><td>'+esc(g&&g.assigned_to||'')+'</td><td>'+dt(x.tot_start)+'</td><td>'+dt(x.tot_end)+'</td><td>'+(g&&g.channel_url?'<a href="'+esc(g.channel_url)+'" target="_blank" rel="noopener">Open</a>':'<span class="mut">no channel yet</span>')+'</td></tr>'}).join('')+'</tbody></table></div>'
+  :'<span class="mut">No client has the Turnover Tax switch on yet. Clients appear here when an application is approved, or when you switch an existing client over.</span>';
+}
+async function openApp(id,keep){
+  cur=id;if(!keep)drawList();
+  $('det').innerHTML='<div class="card mut">Loading…</div>';
+  try{
+    const d=await call({action:'detail',id});
+    const a=d.app,pw=a.powers||{};
+    const miss=d.missing.length?'<div class="red" style="margin-bottom:8px">Missing: '+d.missing.map(esc).join('; ')+'</div>':'<div class="grn" style="margin-bottom:8px">All required documents received</div>';
+    const byKind={};d.docs.forEach(x=>{(byKind[x.kind]=byKind[x.kind]||[]).push(x)});
+    const lab={};d.kinds.forEach(k=>lab[k.kind]=k.label);
+    const pn={};d.people.forEach(p=>pn[p.id]=p.full_name);
+    view.list=d.docs;view.names=d.docs.map(x=>(KIND[x.kind]||x.kind)+(x.person_id&&pn[x.person_id]?' · '+pn[x.person_id]:''));
+    $('det').innerHTML='<div class="card"><h2>'+esc(a.business_name||'(no name yet)')+' '+pill(a.status)+'</h2><div class="two"><div><div class="grid">'
+     +'<div>Type</div><div>'+esc(ET[a.entity_type]||a.entity_type)+'</div><div>Identifier</div><div>'+esc(a.identifier||'')+'</div><div>Tax reference</div><div>'+esc(a.tax_reference||'')+'</div><div>Activity</div><div>'+esc(a.activity||'')+'</div><div>Expected turnover</div><div>'+(a.expected_turnover!=null?rand(Number(a.expected_turnover)*100):'')+'</div><div>E-mail</div><div>'+esc(a.email||'')+'</div><div>Cell</div><div>'+esc(a.cell||'')+'</div><div>WhatsApp</div><div>'+(a.whatsapp_opt_in?'Agreed':'Not agreed')+'</div><div>Applied</div><div>'+dt(a.created_at)+'</div><div>Paid</div><div>'+dt(a.paid_at)+'</div><div>Documents due</div><div>'+dt(a.docs_due_at)+'</div><div>Cooling-off ends</div><div>'+dt(a.cooling_off_ends_at)+'</div><div>Terms accepted</div><div>'+dt(a.terms_accepted_at)+' <span class="mut">'+esc(a.terms_version||'')+'</span></div>'
+     +'</div></div><div><h2>Powers granted</h2>'+Object.keys(PW).map(k=>'<div>'+(pw[k]?'<span class="grn">&#10003;</span>':'<span class="red">&#10007;</span>')+' '+esc(PW[k])+'</div>').join('')+'</div></div></div>'
+     +'<div class="two"><div class="card"><h2>People</h2>'+(d.people.length?d.people.map(p=>'<div style="margin-bottom:6px"><b>'+esc(p.full_name)+'</b> <span class="mut">'+esc(p.role)+(p.share_percent!=null?' · '+p.share_percent+'%':'')+'</span><div class="mut">ID '+esc(p.id_number||'')+' · '+esc(p.email||'')+' · '+esc(p.cell||'')+'</div></div>').join(''):'<span class="mut">None yet</span>')+'</div>'
+     +'<div class="card"><h2>Payments</h2>'+(d.payments.length?d.payments.map(p=>'<div>'+dt(p.created_at)+' · '+esc(p.kind)+' · '+rand(p.amount_cents)+' · '+esc(p.status)+'</div>').join(''):'<span class="mut">None</span>')+'</div></div>'
+     +'<div class="card"><h2>Documents ('+d.docs_got+' of '+d.docs_need+' required)</h2>'+miss+(d.docs.length?d.docs.map((x,i)=>'<div class="doc"><span>'+esc(view.names[i])+' <span class="mut">'+dt(x.uploaded_at)+(x.verified_at?' · verified '+dt(x.verified_at):'')+'</span></span><button class="g" onclick="openDoc('+i+')">View</button></div>').join(''):'<span class="mut">No documents uploaded yet</span>')+'</div>'
+     +'<div class="card"><h2>Audit trail</h2>'+(d.audit.length?d.audit.map(x=>'<div class="mut">'+new Date(x.at).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg'})+' · '+esc(x.actor||'')+' · '+esc(x.action)+'</div>').join(''):'<span class="mut">Nothing yet</span>')+'</div>';
+  }catch(e){$('det').innerHTML='<div class="card err">'+esc(e.message)+'</div>'}
+}
+async function openDoc(i){view.i=i;$('vw').style.display='flex';await showDoc()}
+async function showDoc(){
+  const d=view.list[view.i];$('vt').textContent=view.names[view.i]+'  ('+(view.i+1)+' of '+view.list.length+')';
+  $('vb').innerHTML='<span style="color:#fff">Loading…</span>';$('vo').removeAttribute('href');
+  try{
+    const r=await call({action:'doc',document_id:d.id});
+    $('vo').href=r.url;
+    const im=new Image();im.onload=()=>{$('vb').innerHTML='';$('vb').appendChild(im)};
+    im.onerror=()=>{$('vb').innerHTML='<iframe src="'+esc(r.url)+'"></iframe>'};
+    im.src=r.url;
+  }catch(e){$('vb').innerHTML='<span style="color:#fecaca">'+esc(e.message)+'</span>'}
+}
+function step(n){const j=view.i+n;if(j<0||j>=view.list.length)return;view.i=j;showDoc()}
+function closeV(){$('vw').style.display='none';$('vb').innerHTML=''}
+document.addEventListener('keydown',e=>{if($('vw').style.display!=='flex')return;if(e.key==='Escape')closeV();if(e.key==='ArrowRight')step(1);if(e.key==='ArrowLeft')step(-1)});
+(async()=>{await Tutin.ready();reload()})();
+</script></body></html>
