@@ -159,7 +159,7 @@ main.wide{max-width:1500px}
           <div id="capNotes"></div>
         </div>
         <div class="cardprev">
-          <div class="ctl"><select id="cardSel"></select><button class="btn small" id="cardUp">Upload card image</button><input type="file" id="cardFile" accept="image/*" hidden><span id="cardMsg" style="font-size:12px;color:var(--ink-light)"></span></div>
+          <div class="ctl"><select id="cardSel"></select><span id="cardMsg" style="font-size:12px;color:var(--ink-light)"></span></div>
           <div class="none" id="cnone">Clock card image will show here.</div>
           <div id="cvp" hidden><img id="cimg" alt="Clock card" draggable="false"><div class="zb"><button id="czin" title="Zoom in">+</button><button id="czout" title="Zoom out">&minus;</button><button id="czfit" class="w" title="Fit to window">Fit</button></div></div>
         </div>
@@ -373,7 +373,7 @@ const Engine = (function () {
 
 </script><script>
 'use strict';
-const APP_VERSION='8';   // change this number each time a new version is released
+const APP_VERSION='9';   // change this number each time a new version is released
 const DAY_TYPES=Engine.DAY_TYPES;
 const $=id=>document.getElementById(id);
 $('appVer').textContent='v'+APP_VERSION;
@@ -824,8 +824,7 @@ async function importFile(file){
   toast(m,unknown.size||bad?'err':'ok',12000);
 }
 
-/* ---------- CLOCK CARD IMAGE (stored in Supabase storage, private bucket "clock-cards") ---------- */
-const BUCKET='clock-cards';
+/* ---------- CLOCK CARD IMAGE (read from the SharePoint Clock Cards folder via edge function timecard-card) ---------- */
 let cardKey='',cardTok=0;
 const halfKey=d=>d.slice(0,7)+(Number(d.slice(8,10))<=15?'-A':'-B');
 function cardKeys(){
@@ -845,26 +844,13 @@ async function showCard(){
   if(!emp||!sb){cardNone('Clock card image will show here.');return;}
   cardNone('Loading card…');
   try{
-    const l=await sb.storage.from(BUCKET).list(emp.id,{limit:100}); if(l.error)throw new Error(l.error.message);
-    const f=(l.data||[]).find(x=>x.name.startsWith(cardKey+'.'));
+    const r=await sb.functions.invoke('timecard-card',{body:{employee_id:emp.id,month:cardKey.slice(0,7),half:cardKey.slice(-1)}});
+    if(r.error)throw new Error(r.error.message);
     if(tok!==cardTok)return;
-    if(!f){cardNone('No card image uploaded yet for '+S.selEmp+' ('+keys.find(k=>k.key===cardKey).label+'). Use Upload card image.');return;}
-    const u=await sb.storage.from(BUCKET).createSignedUrl(emp.id+'/'+f.name,3600); if(u.error)throw new Error(u.error.message);
-    if(tok!==cardTok)return;
-    $('cnone').hidden=true;$('cvp').hidden=false;cim().src=u.data.signedUrl;
+    const url=r.data&&r.data.url;
+    if(!url){cardNone('No card image in the Clock Cards folder yet for '+S.selEmp+' ('+keys.find(k=>k.key===cardKey).label+').');return;}
+    $('cnone').hidden=true;$('cvp').hidden=false;cim().src=url;
   }catch(e){if(tok===cardTok)cardNone('Could not show the card: '+e.message);}
-}
-async function uploadCard(file){
-  const emp=S.employees.find(e=>e.name===S.selEmp); if(!emp||!file)return;
-  const ext=((file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,''))||'jpg';
-  $('cardMsg').textContent='Uploading…';
-  try{
-    const l=await sb.storage.from(BUCKET).list(emp.id,{limit:100});
-    const old=(l.data||[]).filter(x=>x.name.startsWith(cardKey+'.')).map(x=>emp.id+'/'+x.name);
-    if(old.length)dbOk(await sb.storage.from(BUCKET).remove(old));
-    const r=await sb.storage.from(BUCKET).upload(emp.id+'/'+cardKey+'.'+ext,file,{contentType:file.type||'image/jpeg',upsert:true}); if(r.error)throw new Error(r.error.message);
-    toast('Card image saved for '+S.selEmp,'ok',2500);await showCard();
-  }catch(e){$('cardMsg').textContent='';toast('Could not upload: '+e.message,'err',8000);}
 }
 
 /* ---------- wiring ---------- */
@@ -907,8 +893,6 @@ $('capBody').addEventListener('click',e=>{const b=e.target.closest('[data-ok]');
 $('impBtn').addEventListener('click',()=>$('impFile').click());
 $('impFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f).catch(err=>toast('Import failed: '+err.message,'err',8000));});
 $('cardSel').addEventListener('change',e=>{cardKey=e.target.value;showCard();});
-$('cardUp').addEventListener('click',()=>$('cardFile').click());
-$('cardFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)uploadCard(f);});
 (function(){
   const v=cvp();
   v.addEventListener('wheel',e=>{e.preventDefault();const r=v.getBoundingClientRect();czoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
