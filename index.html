@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tutin Practice Hub</title>
 <meta name="theme-color" content="#840811">
-<meta name="build" content="20261216a">
+<meta name="build" content="20261216b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -96,7 +96,7 @@ tr.go{cursor:pointer}tr.go:hover{background:#faf5f5}
 <script>
 const MENU=[
  {l:'Workspace',items:[['Home','home'],['Clients','Clients.html'],['Assignments','Assignments.html'],['Time','Time.html'],['Sign Documents','Signing.html']]},
- {l:'Tax & Compliance',items:[['Returns','ProTax.html'],['CIPC Tool','CIPC.html'],['Turnover Tax','TurnoverTax.html']]},
+ {l:'Tax & Compliance',items:[['Returns','ProTax.html'],['ITR12 Engine','ITR12Engine.html','admin'],['CIPC Tool','CIPC.html'],['Turnover Tax','TurnoverTax.html']]},
  {l:'Accounting',items:[['TutinBooks','TutinBooks.html'],['Asset Register','Assets.html'],['Bad Debt Register',null],['Directors Loan Interest','DirectorsLoan.html'],['Finance Deals','FinanceDeals.html']]},
  {l:'Advisory',items:[['Home Office Apportionment','Home_Office_Apportionment.html']]},
  {l:'WhatsApp',items:[['Bill Review','BillReview.html'],['Numbers','WhatsApp.html','admin']]},
@@ -110,6 +110,7 @@ const IC={
  'Sign Documents':'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 17c1.500-3 2.500-3 3 0 .5-2 1.500-2 3-1"/>',
  'Returns':'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 14l2 2 4-4"/>',
  'Turnover Tax':'<path d="M5 19L19 5"/><circle cx="7" cy="7" r="2.5"/><circle cx="17" cy="17" r="2.5"/>',
+ 'ITR12 Engine':'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 12h6M9 15h6M9 18h3"/>',
  'CIPC Tool':'<path d="M3 21h18M5 21V10M10 21V10M14 21V10M19 21V10M3 10l9-6 9 6"/>',
  'TutinBooks':'<path d="M12 6c-2-1.5-5-2-9-2v14c4 0 7 .5 9 2 2-1.5 5-2 9-2V4c-4 0-7 .5-9 2zM12 6v14"/>',
  'Import Books':'<path d="M12 3v12M7 10l5 5 5-5M4 20h16"/>',
@@ -286,7 +287,7 @@ async function leave(){
 async function open_(name){
   const it=MENU.flatMap(g=>g.items).find(i=>i[0]===name);
   if(!it||!it[1])return;
-  if(name==='TutinBooks'&&active==='TutinBooks'&&!f.hidden){try{if(f.contentWindow.__bookList){await f.contentWindow.__bookList();return}}catch(e){}}
+  if((name==='TutinBooks'||name==='ITR12 Engine')&&active===name&&!f.hidden){try{if(f.contentWindow.__bookList){await f.contentWindow.__bookList();return}}catch(e){}}
   await leave();
   active=name;drawNav();
   if(it[1]==='home'){f.hidden=true;home.hidden=false;if(Tutin.profile)loadHome().catch(()=>{});return}

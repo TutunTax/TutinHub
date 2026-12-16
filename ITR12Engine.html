@@ -1,0 +1,2321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ITR12 Engine v0.8.0</title>
+<style>
+:root{--maroon:#840811;--maroon-dark:#5a0008;--gray:#343532;--gray-mid:#5a5a5a;--gray-light:#e8e8e8;--bg:#f5f5f5;--white:#fff;--green:#2a7a2a;--red:#c0392b;--amber:#c47a00;--blue:#1a5276;--radius:4px;--shadow:0 1px 4px rgba(0,0,0,.18)}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:14px;background:var(--bg);color:var(--gray);min-height:100vh}
+#topbar{background:var(--maroon);color:#fff;display:flex;align-items:center;gap:12px;padding:8px 16px;position:sticky;top:0;z-index:100;box-shadow:var(--shadow)}
+#topbar .logo{font-weight:700;font-size:16px;flex:1}
+#topbar .logo span{opacity:.7;font-weight:400;font-size:12px;margin-left:6px}
+#dirty-badge{background:#fff;color:var(--maroon);font-size:11px;font-weight:700;padding:2px 7px;border-radius:10px;display:none}
+.top-btn{background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);color:#fff;padding:5px 12px;border-radius:var(--radius);cursor:pointer;font-size:13px}
+.top-btn:hover{background:rgba(255,255,255,.28)}
+#rules-banner{padding:8px 16px;font-size:12px;font-weight:700;text-align:center}
+#rules-banner.no-rules{background:#fff3cd;color:#856404}
+#rules-banner.has-rules{background:#d1e7dd;color:#0a3622}
+#tab-bar{background:var(--gray);display:flex;gap:2px;padding:0 16px;flex-wrap:wrap}
+.tab-btn{background:transparent;border:none;color:rgba(255,255,255,.6);padding:10px 14px;cursor:pointer;font-size:13px;border-bottom:3px solid transparent;transition:all .15s}
+.tab-btn.active{color:#fff;border-bottom-color:var(--maroon)}
+.tab-btn:hover:not(.active){color:#fff}
+.tab-panel{display:none;padding:20px 16px}
+.tab-panel.active{display:block}
+.card{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px;margin-bottom:16px}
+.card-title{font-weight:700;font-size:13px;color:var(--maroon);text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;border-bottom:1px solid var(--gray-light);padding-bottom:6px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form-grid.cols3{grid-template-columns:1fr 1fr 1fr}
+.form-grid.cols1{grid-template-columns:1fr}
+label{font-size:12px;font-weight:700;color:var(--gray-mid);display:block;margin-bottom:3px}
+input,select,textarea{width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:var(--radius);font-size:13px;color:var(--gray)}
+input:focus,select:focus{outline:2px solid var(--maroon);border-color:var(--maroon)}
+.field{margin-bottom:0}
+.btn-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.btn{padding:7px 16px;border:none;border-radius:var(--radius);cursor:pointer;font-size:13px;font-weight:700}
+.btn-primary{background:var(--maroon);color:#fff}.btn-primary:hover{background:var(--maroon-dark)}
+.btn-secondary{background:var(--gray-light);color:var(--gray)}.btn-secondary:hover{background:#d0d0d0}
+.btn-danger{background:var(--red);color:#fff}
+.btn-sm{padding:4px 10px;font-size:12px}
+#drop-zone{border:2px dashed #ccc;border-radius:var(--radius);padding:32px;text-align:center;cursor:pointer;transition:all .2s;background:var(--bg)}
+#drop-zone:hover,#drop-zone.drag-over{border-color:var(--maroon);background:#fff0f0}
+#drop-zone svg{display:block;margin:0 auto 10px}
+#drop-zone p{color:var(--gray-mid);font-size:13px}
+#drop-zone strong{color:var(--maroon)}
+#csv-file-input{display:none}
+#preview-section{display:none}
+#import-result{display:none;margin-top:12px}
+.preview-info{font-size:12px;color:var(--gray-mid);margin-bottom:8px}
+#preview-table-wrap{overflow-x:auto;max-height:200px;overflow-y:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{background:var(--maroon);color:#fff;padding:6px 8px;text-align:left;position:sticky;top:0}
+td{padding:5px 8px;border-bottom:1px solid var(--gray-light)}
+tr:hover td{background:#fafafa}
+.import-stat{display:inline-block;padding:5px 12px;border-radius:12px;font-size:12px;font-weight:700;margin:4px 4px 4px 0}
+.stat-blue{background:#d0e8f5;color:var(--blue)}.stat-amber{background:#fff3cd;color:#856404}
+.stat-red{background:#f8d7da;color:#842029}.stat-green{background:#d1e7dd;color:#0a3622}
+.account-card{border:1px solid var(--gray-light);border-radius:var(--radius);padding:12px;margin-bottom:8px;background:#fff;display:flex;align-items:center;gap:12px}
+.account-card-info{flex:1}.account-card-info strong{font-size:13px}
+.account-card-info .sub{font-size:11px;color:var(--gray-mid);margin-top:2px}
+.account-bal-fields{display:flex;gap:8px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.account-bal-fields label{font-size:11px;margin:0;white-space:nowrap}
+.account-bal-fields input{width:120px;padding:4px 6px;font-size:12px}
+.stream-item{border:1px solid var(--gray-light);border-radius:var(--radius);padding:10px 14px;margin-bottom:6px;background:#fff;display:flex;align-items:center;gap:10px}
+.stream-badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.badge-trade{background:#d0e8f5;color:var(--blue)}
+.badge-rental{background:#d1e7dd;color:var(--green)}
+.badge-employment{background:#fff3cd;color:#856404}
+.badge-personal,.badge-other{background:var(--gray-light);color:var(--gray-mid)}
+.stream-label{font-size:13px;font-weight:700;flex:1}
+.irp5-card{border:1px solid var(--gray-light);border-radius:var(--radius);padding:14px;margin-bottom:8px;background:#fff}
+.irp5-card-title{font-size:13px;font-weight:700;color:var(--gray);margin-bottom:10px}
+.irp5-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.irp5-field label{font-size:11px}
+.irp5-field input{font-size:12px;padding:4px 7px}
+#txn-count-badge{font-size:12px;background:var(--gray-light);color:var(--gray-mid);padding:3px 9px;border-radius:10px;margin-left:8px}
+.txn-filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.txn-filters input,.txn-filters select{width:auto;flex:1;min-width:110px}
+#txn-table-wrap{overflow-x:auto;max-height:55vh;overflow-y:auto}
+.flag-query{background:#fff8ee}
+.txn-ticked{background:#fff0f0 !important}
+.status-badge{font-size:10px;font-weight:700;padding:2px 6px;border-radius:8px}
+.status-uncategorised{background:#f8d7da;color:#842029}
+.status-categorised{background:#d1e7dd;color:#0a3622}
+.status-reviewed{background:#d0e8f5;color:var(--blue)}
+.review-query{background:#fff3cd;color:#856404;font-size:10px;font-weight:700;padding:2px 5px;border-radius:8px;margin-left:3px}
+.progress-label{display:flex;justify-content:space-between;font-size:12px;color:var(--gray-mid);margin-bottom:5px}
+.progress-bar-track{background:var(--gray-light);border-radius:6px;height:10px;overflow:hidden}
+.progress-bar-fill{background:var(--green);height:100%;border-radius:6px;transition:width .4s}
+.cat-section-title{font-size:13px;font-weight:700;color:var(--maroon);text-transform:uppercase;letter-spacing:.5px;margin:16px 0 8px;display:flex;align-items:center;gap:8px}
+.cat-section-title .badge{background:var(--maroon);color:#fff;font-size:10px;padding:2px 7px;border-radius:10px}
+.cluster-list{border:1px solid var(--gray-light);border-radius:var(--radius);overflow:hidden;margin-bottom:4px}
+.cluster-row{display:grid;grid-template-columns:1fr 55px 115px 145px 28px;align-items:center;padding:8px 12px;background:#fff;border-bottom:1px solid var(--gray-light);cursor:pointer;gap:8px}
+.cluster-row:hover{background:#fafafa}
+.cluster-row.expanded{background:#fff8f8}
+.cluster-token{font-weight:700;font-size:13px}
+.cluster-token .sub{font-size:11px;font-weight:400;color:var(--gray-mid);margin-top:1px}
+.cluster-count{font-size:12px;color:var(--gray-mid);text-align:center}
+.cluster-total{font-size:13px;font-weight:700;text-align:right}
+.cluster-cat{font-size:12px}
+.cluster-expand{text-align:center;color:var(--gray-mid);font-size:14px;transition:transform .2s}
+.cluster-row.expanded .cluster-expand{transform:rotate(180deg)}
+.cluster-detail{display:none;background:#fafafa;border-top:1px solid var(--gray-light);padding:10px 12px}
+.cluster-detail.open{display:block}
+.cluster-assign-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;background:#fff;border-radius:var(--radius);border:1px solid var(--gray-light);flex-wrap:wrap}
+.cluster-assign-row label{font-size:12px;font-weight:700;color:var(--gray-mid);white-space:nowrap;margin:0}
+.cluster-mini-table{width:100%;border-collapse:collapse;font-size:12px}
+.cluster-mini-table th{background:var(--gray);color:#fff;padding:5px 8px;text-align:left;position:static}
+.cluster-mini-table td{padding:4px 8px;border-bottom:1px solid #eee}
+.cluster-mini-table tr.already-cat td{color:var(--gray-mid)}
+.cat-badge-assigned{background:#d1e7dd;color:#0a3622;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px}
+.cat-badge-mixed{background:#fff3cd;color:#856404;font-size:11px;font-weight:700;padding:2px 7px;border-radius:8px}
+.cat-badge-none{background:var(--gray-light);color:var(--gray-mid);font-size:11px;padding:2px 7px;border-radius:8px}
+.sort-bar{display:flex;align-items:center;gap:10px;margin-bottom:10px;font-size:12px;flex-wrap:wrap}
+.sort-bar label{font-weight:700;color:var(--gray-mid)}
+.sort-bar select{width:auto;padding:4px 8px;font-size:12px}
+.cat-search input{width:100%;padding:7px 10px;border:1px solid #ccc;border-radius:var(--radius);font-size:13px;margin-bottom:10px}
+.appn-table{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px}
+.appn-table th{background:var(--gray);color:#fff;padding:7px 10px;text-align:left;white-space:nowrap}
+.appn-table td{padding:6px 8px;border-bottom:1px solid var(--gray-light);vertical-align:middle}
+.appn-table tr:hover td{background:#fafafa}
+.appn-pct-inp{width:65px;padding:4px 6px;font-size:12px;text-align:right}
+.appn-total-ok{color:var(--green);font-weight:700}
+.appn-total-bad{color:var(--red);font-weight:700}
+.flag-note{font-size:10px;color:var(--amber);font-weight:700;margin-left:4px}
+.warn-note{background:#fff3cd;color:#856404;font-size:12px;padding:8px 12px;border-radius:var(--radius);margin-bottom:12px}
+.summary-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sum-block{background:var(--white);border-radius:var(--radius);box-shadow:var(--shadow);padding:14px;margin-bottom:12px}
+.sum-block h3{font-size:12px;font-weight:700;color:var(--gray-mid);text-transform:uppercase;letter-spacing:.4px;margin-bottom:10px}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid var(--gray-light);font-size:13px}
+.sum-row:last-child{border:none}
+.amt-pos{color:var(--green)}.amt-neg{color:var(--red)}
+#json-preview{font-family:monospace;font-size:11px;white-space:pre;overflow:auto;max-height:400px;background:#1e1e1e;color:#d4d4d4;padding:12px;border-radius:var(--radius)}
+#validation-result{margin-top:8px;font-size:12px;padding:8px;border-radius:var(--radius)}
+#validation-result.ok{background:#d1e7dd;color:#0a3622}
+#validation-result.err{background:#f8d7da;color:#842029}
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:500;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:#fff;border-radius:6px;box-shadow:0 4px 24px rgba(0,0,0,.25);max-width:860px;width:96vw;max-height:90vh;display:flex;flex-direction:column}
+.modal-sm{max-width:500px}
+.modal-header{background:var(--maroon);color:#fff;padding:14px 18px;border-radius:6px 6px 0 0;display:flex;align-items:center;gap:10px}
+.modal-header h2{font-size:15px;flex:1}
+.modal-close{background:none;border:none;color:#fff;font-size:20px;cursor:pointer;line-height:1}
+.modal-body{padding:16px 18px;overflow-y:auto;flex:1}
+.modal-footer{padding:12px 18px;border-top:1px solid var(--gray-light);display:flex;gap:8px;justify-content:flex-end}
+.dup-table-wrap{overflow-x:auto;max-height:340px;overflow-y:auto;border:1px solid var(--gray-light);border-radius:var(--radius)}
+.text-right{text-align:right}
+.text-muted{color:var(--gray-mid);font-size:12px}
+.section-head{display:flex;align-items:center;margin-bottom:12px}
+.section-head h2{font-size:15px;font-weight:700;color:var(--gray)}
+.mer-toolbar{display:flex;gap:8px;margin-bottom:12px;align-items:center}
+.mer-toolbar input{flex:1}
+.mer-group{border:1px solid var(--gray-light);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;background:#fff}
+.mer-group.mer-off{background:#f4f4f4}
+.mer-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.mer-head .mer-label{font-weight:700;max-width:300px}
+.mer-head label{display:flex;align-items:center;gap:4px;margin:0;white-space:nowrap}
+.mer-group input[type=checkbox],.cluster-mini-table input[type=checkbox]{width:auto}
+.mer-names{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.mer-chip{display:inline-flex;align-items:center;gap:2px;background:#eef2f6;border:1px solid #cdd6df;border-radius:12px;padding:2px 4px 2px 10px;font-size:12px}
+.mer-chip.mer-off{background:#eee;color:#999}
+.mer-chip.mer-off .mer-txt{text-decoration:line-through}
+.mer-chip button{border:none;background:transparent;cursor:pointer;font-size:14px;color:var(--gray-mid);padding:0 4px}
+.mer-add{display:flex;gap:6px}.mer-add input{max-width:220px}
+
+#dirty-badge{display:none}#dirty-badge.err{background:#f8d7da;color:#842029}#dirty-badge.ok{background:#d1e7dd;color:#0a3622}
+input[readonly]{background:#f0f0f0;color:#5a5a5a}
+#book-label{font-size:13px;opacity:.9;margin-right:8px}
+body:not(.in-book) #topbar,body:not(.in-book) #rules-banner,body:not(.in-book) #tab-bar,body:not(.in-book) .tab-panel,body:not(.in-book) #batch-bar{display:none !important}
+body.in-book #bk-picker{display:none}
+#bk-picker{padding:24px 20px;max-width:1000px;margin:0 auto}
+#bk-picker .bk-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+#bk-picker h1{font-size:22px;margin:0 0 2px}
+#bk-picker .bk-sub{color:var(--gray-mid);font-size:13px}
+#bk-picker table{background:#fff;border-radius:8px;overflow:hidden;box-shadow:var(--shadow)}
+#bk-picker th{background:#fafafa;color:#6b7280;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding:9px 12px;position:static}
+#bk-picker td{padding:10px 12px;border-bottom:1px solid #f1f5f9;font-size:13.5px}
+#bk-picker .bk-name{font-weight:600}
+#bk-picker .bk-mut{color:#6b7280;font-size:12px}
+#bk-picker .bk-empty{background:#fff;border:1px dashed #d1d5db;border-radius:10px;padding:34px;text-align:center;color:#6b7280}
+#bk-picker button,#bk-newmodal button{font:inherit;font-size:13px;cursor:pointer;border-radius:6px;border:1px solid #d1d5db;background:#fff;padding:5px 11px;margin-right:4px}
+#bk-picker button.bk-p,#bk-newmodal button.bk-p{background:#840811;color:#fff;border-color:#840811;font-weight:600}
+#bk-newmodal{position:fixed;inset:0;background:rgba(17,24,39,.5);z-index:600;display:flex;align-items:center;justify-content:center;padding:16px}
+#bk-newmodal .bk-mbox{background:#fff;border-radius:12px;padding:24px;width:560px;max-width:100%;max-height:92vh;overflow:auto}
+#bk-newmodal h2{margin:0 0 4px;font-size:19px}
+#bk-newmodal .bkf{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;flex:1;font-size:13px;font-weight:600}
+#bk-newmodal .bkf em{font-style:normal;font-weight:400;color:#6b7280;font-size:11.5px;margin-left:8px}
+#bk-newmodal .bkf em.n{color:#b45309;font-weight:600}
+#bk-newmodal input,#bk-newmodal select{padding:9px 11px;border-radius:7px;font-weight:400;font-size:14px}
+#bk-newmodal .bkg{display:flex;gap:12px}
+#bk-newmodal .bk-act{display:flex;justify-content:flex-end;gap:8px;margin-top:6px}
+#bk-newmodal .bk-err{color:#b91c1c;font-size:13px;margin-top:10px;min-height:16px}
+#bk-busy{position:fixed;inset:0;background:rgba(255,255,255,.85);z-index:700;display:none;align-items:center;justify-content:center;font-size:16px;color:var(--maroon);font-weight:700}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+</head>
+<body>
+<div id="bk-busy">Opening book&hellip;</div>
+<div id="bk-picker"><div class="bk-top"><div><h1 id="bk-title">Open an ITR12 book</h1><div class="bk-sub" id="bk-sub"></div></div><div id="bk-actions"></div></div><div id="bk-body"><div class="bk-empty">Loading&hellip;</div></div></div>
+<div id="topbar">
+  <div class="logo">ITR12 Engine <span>v0.8.0</span></div>
+  <span id="book-label"></span>
+  <span id="dirty-badge"></span>
+  <button class="top-btn" id="btn-books">&#8249; Books</button>
+</div>
+<div id="rules-banner" class="no-rules">No rules library loaded</div>
+<div id="tab-bar">
+  <button class="tab-btn active" data-tab="setup">Setup</button>
+  <button class="tab-btn" data-tab="import">Import</button>
+  <button class="tab-btn" data-tab="transactions">Transactions <span id="txn-count-badge">0</span></button>
+  <button class="tab-btn" data-tab="categorise">Categorise <span id="cat-progress-badge" style="font-size:11px;background:rgba(255,255,255,.2);padding:2px 6px;border-radius:8px"></span></button>
+  <button class="tab-btn" data-tab="merchants">Merchants</button>
+  <button class="tab-btn" data-tab="apportion">Apportion</button>
+  <button class="tab-btn" data-tab="summary">Summary</button>
+  <button class="tab-btn" data-tab="export">Export / Validate</button>
+</div>
+
+<!-- SETUP TAB -->
+<div class="tab-panel active" id="tab-setup">
+  <div class="card">
+    <div class="card-title">Engagement &mdash; taxpayer &amp; tax year</div>
+    <div class="form-grid">
+      <div class="field"><label>Client name</label><input id="m-clientName" readonly title="Filled from the Clients list"></div>
+      <div class="field"><label>Client identifier</label><input id="m-clientId" readonly title="Filled from the Clients list"></div>
+      <div class="field"><label>Identifier type</label>
+        <select id="m-clientIdType"><option value="sa_id">SA ID</option><option value="company_reg">Company Reg</option><option value="trust_reg">Trust Reg</option><option value="passport">Passport</option><option value="other">Other</option></select>
+      </div>
+      <div class="field"><label>Tax year</label><input id="m-taxYear" placeholder="2026"></div>
+      <div class="field"><label>Period start</label><input id="m-periodStart" type="date"></div>
+      <div class="field"><label>Period end</label><input id="m-periodEnd" type="date"></div>
+      <div class="field"><label>Practitioner</label><input id="m-practitioner" value="Johan Muller"></div>
+      <div class="field"><label>Practitioner registration</label><input id="m-practReg" value="PR0095616"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Bank accounts</div>
+    <div id="account-list"><div class="text-muted">No accounts yet.</div></div>
+    <div class="btn-row"><button class="btn btn-secondary" id="btn-add-account">+ Add account</button></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Income streams</div>
+    <div class="text-muted" style="margin-bottom:10px"><strong>Personal</strong> is always present as the non-deductible residual. Add streams for trade activities, rental properties, and employment sources.</div>
+    <div id="stream-list"></div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btn-add-trade">+ Trade / consulting</button>
+      <button class="btn btn-secondary" id="btn-add-rental">+ Rental property</button>
+      <button class="btn btn-secondary" id="btn-add-employment">+ Employment (IRP5)</button>
+    </div>
+  </div>
+  <div class="card" id="irp5-section" style="display:none">
+    <div class="card-title">IRP5 / IT3(a) certificates</div>
+    <div id="irp5-list"></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Rules library (optional)</div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" id="btn-load-rules">Load rules library JSON</button>
+      <span id="rules-lib-status" class="text-muted" style="margin-left:6px">No library loaded</span>
+    </div>
+  </div>
+</div>
+
+<!-- IMPORT TAB -->
+<div class="tab-panel" id="tab-import">
+  <div class="card">
+    <div class="card-title">Import CSV &mdash; Standard Bank</div>
+    <div class="field" style="margin-bottom:12px;max-width:340px">
+      <label>Import into account</label>
+      <select id="import-account-sel"><option value="">-- select account --</option></select>
+    </div>
+    <div id="drop-zone">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      <p><strong>Click to choose</strong> or drag and drop a CSV file here</p>
+      <p style="margin-top:6px;font-size:12px">Standard Bank format: Date, Description, Amount, Balance</p>
+      <input type="file" id="csv-file-input" accept=".csv,text/csv">
+    </div>
+    <div id="preview-section">
+      <div class="preview-info" id="preview-info"></div>
+      <div id="preview-table-wrap"></div>
+      <div class="btn-row">
+        <button class="btn btn-primary" id="btn-confirm-import">&#10003; Import</button>
+        <button class="btn btn-secondary" id="btn-cancel-import">Cancel</button>
+      </div>
+    </div>
+    <div id="import-result"><div id="import-stats"></div></div>
+  </div>
+  <div class="card" id="account-balances-card" style="display:none">
+    <div class="card-title">Account balances</div>
+    <div id="account-balance-list"></div>
+  </div>
+</div>
+
+<!-- TRANSACTIONS TAB -->
+<div class="tab-panel" id="tab-transactions">
+  <div class="section-head"><h2>Transactions</h2><span id="txn-count-badge2" style="font-size:12px;background:var(--gray-light);color:var(--gray-mid);padding:3px 9px;border-radius:10px;margin-left:8px">0</span></div>
+  <div class="txn-filters">
+    <input id="txn-search" placeholder="Search description, merchant or amount...">
+    <select id="txn-filter-account"><option value="">All accounts</option></select>
+    <select id="txn-filter-status"><option value="">All statuses</option><option value="uncategorised">Uncategorised</option><option value="categorised">Categorised</option><option value="reviewed">Reviewed</option></select>
+    <select id="txn-filter-flag"><option value="">All flags</option><option value="query">Query only</option><option value="none">No flag</option></select>
+    <select id="txn-filter-cat"><option value="">All categories</option></select>
+    <select id="txn-filter-direction"><option value="">All directions</option><option value="debit">Debits only</option><option value="credit">Credits only</option></select>
+    <select id="txn-filter-stream"><option value="">All streams</option></select>
+    <button class="btn btn-secondary" id="btn-export-query" title="Export filtered transactions as a client query schedule">&#128196; Export query list</button>
+    <button class="btn btn-secondary" id="btn-export-query-csv" title="Download the filtered transactions as a CSV file">&#11015; Query list CSV</button>
+  </div>
+  <div id="txn-table-wrap">
+    <table id="txn-table">
+      <thead><tr>
+        <th style="width:32px"><input type="checkbox" id="txn-chk-all" title="Select all visible" style="width:auto;accent-color:var(--maroon)"></th>
+        <th style="width:88px">Date</th><th style="width:95px">Account</th><th>Description</th>
+        <th style="width:80px">Merchant</th><th style="width:88px" class="text-right">Amount</th>
+        <th style="width:130px">Category</th><th style="width:120px">Stream</th><th style="width:80px">Status</th>
+      </tr></thead>
+      <tbody id="txn-tbody"></tbody>
+    </table>
+  </div>
+  <div id="txn-empty" class="text-muted" style="text-align:center;padding:32px;display:none">No transactions. Import a CSV on the Import tab.</div>
+</div>
+<!-- BATCH ASSIGN FLOATING BAR (Transactions tab) -->
+<div id="batch-bar" style="display:none;position:fixed;bottom:0;left:0;right:0;background:var(--maroon);color:#fff;padding:10px 20px;align-items:center;gap:12px;z-index:200;box-shadow:0 -2px 8px rgba(0,0,0,.25)">
+  <span id="batch-bar-label" style="font-weight:700;font-size:13px;white-space:nowrap"></span>
+  <select id="batch-cat-sel" style="flex:1;max-width:280px;padding:5px 8px;font-size:13px;border-radius:4px;border:none"></select>
+  <select id="batch-stream-sel" style="flex:1;max-width:200px;padding:5px 8px;font-size:13px;border-radius:4px;border:none"></select>
+  <button id="btn-batch-apply" style="background:#fff;color:var(--maroon);border:none;padding:7px 18px;border-radius:4px;font-weight:700;font-size:13px;cursor:pointer">Apply to selected</button>
+  <button id="btn-batch-clear" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);padding:7px 14px;border-radius:4px;font-size:13px;cursor:pointer">Clear selection</button>
+</div>
+
+<!-- CATEGORISE TAB -->
+<div class="tab-panel" id="tab-categorise">
+  <div id="cat-empty" style="display:none;text-align:center;padding:48px;color:var(--gray-mid)">No transactions loaded.</div>
+  <div id="cat-content" style="display:none">
+    <div class="card" style="margin-bottom:12px">
+      <div class="progress-label"><span id="progress-text">0 of 0 (0%)</span><span id="progress-query-text" style="color:var(--amber)"></span></div>
+      <div class="progress-bar-track"><div class="progress-bar-fill" id="progress-bar" style="width:0%"></div></div>
+    </div>
+    <div class="sort-bar">
+      <label>Show:</label>
+      <select id="cluster-filter"><option value="uncategorised">Uncategorised only</option><option value="all">All</option><option value="categorised">Categorised only</option></select>
+      <label style="margin-left:8px">Account:</label>
+      <select id="cluster-account-filter"><option value="">All accounts</option></select>
+      <label style="margin-left:8px">Direction:</label>
+      <select id="cluster-direction"><option value="">All</option><option value="debit">Debits (expenses)</option><option value="credit">Credits (income)</option></select>
+      <label style="margin-left:8px">Sort:</label>
+      <select id="cluster-sort"><option value="value">Total value</option><option value="count">Count</option><option value="token">Name A-Z</option></select>
+    </div>
+    <div class="cat-search"><input id="cluster-search" placeholder="Search description..."></div>
+    <div class="cat-section-title">Merchant groups <span class="badge" id="grp-badge-count">0</span></div>
+    <div id="group-list"></div>
+    <div class="cat-section-title">Unmatched merchants <span class="badge" id="all-clusters-badge-count">0</span></div>
+    <div id="cluster-list"></div>
+    <div id="recurring-section" style="display:none">
+      <div class="cat-section-title">&#128257; Recurring series <span class="badge" id="recurring-badge-count">0</span></div>
+      <div id="recurring-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- MERCHANTS TAB -->
+<div class="tab-panel" id="tab-merchants">
+  <div class="card">
+    <div class="card-title">Merchant list</div>
+    <p class="text-muted" id="mer-status"></p>
+    <p class="text-muted">A name matches when it appears anywhere in a transaction description (not case sensitive). This list is shared by all books and saves automatically. Inactive groups and names are kept but ignored.</p>
+      </div>
+  <div class="card">
+    <div class="mer-toolbar"><input id="mer-search" placeholder="Search groups or names..."><input id="mer-newgroup" placeholder="New group name..."><button class="btn btn-primary btn-sm" id="mer-addgroup">Add group</button></div>
+    <div id="mer-list"></div>
+  </div>
+</div>
+
+<!-- APPORTION TAB -->
+<div class="tab-panel" id="tab-apportion">
+  <div id="appn-empty" class="text-muted" style="text-align:center;padding:48px;display:none">Categorise transactions first, then return here to set apportionment percentages.</div>
+  <div id="appn-content" style="display:none">
+    <div class="warn-note">Set the percentage of each expense category that belongs to each income stream. Each row must add to <strong>100%</strong>. Anything not assigned here defaults to Personal.</div>
+    <div class="field" style="margin-bottom:14px;max-width:320px">
+      <label>Account</label><select id="appn-account-sel"></select>
+    </div>
+    <div id="appn-table-wrap"></div>
+    <div class="btn-row"><button class="btn btn-primary" id="btn-save-appn">Save apportionment</button></div>
+  </div>
+</div>
+
+<!-- SUMMARY TAB -->
+<div class="tab-panel" id="tab-summary">
+  <div class="btn-row" style="margin:0 0 12px"><button class="btn btn-primary" id="btn-export-wp">&#128196; Export expense working paper</button> <button class="btn btn-secondary" id="btn-review-pack">&#128221; Client review pack</button></div>
+  <div id="summary-content"></div>
+</div>
+
+<!-- EXPORT TAB -->
+<div class="tab-panel" id="tab-export">
+  <div class="card">
+    <div class="card-title">JSON preview &amp; validation</div>
+    <div class="btn-row" style="margin-bottom:10px">
+      <button class="btn btn-secondary" id="btn-refresh-preview">Refresh</button>
+      <button class="btn btn-secondary" id="btn-validate">Validate</button>
+      <button class="btn btn-primary" id="btn-export-json">Export JSON</button>
+    </div>
+    <div id="validation-result" style="display:none"></div>
+    <pre id="json-preview">(no engagement loaded)</pre>
+  </div>
+</div>
+
+<!-- MODAL: DUPLICATES -->
+<div class="modal-overlay" id="dup-modal">
+  <div class="modal">
+    <div class="modal-header"><h2>&#9888; Possible duplicate transactions</h2><button class="modal-close" id="dup-modal-close">&#10005;</button></div>
+    <div class="modal-body">
+      <div id="dup-info" style="font-size:12px;color:var(--gray-mid);margin-bottom:10px"></div>
+      <div class="dup-table-wrap"><table><thead><tr><th style="width:88px">Date</th><th>Description</th><th class="text-right" style="width:88px">Amount</th><th style="width:110px;text-align:center">Action</th></tr></thead><tbody id="dup-tbody"></tbody></table></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" id="btn-dup-skip-all">Skip all duplicates</button>
+      <button class="btn btn-primary" id="btn-dup-proceed">Import selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL: WORKING PAPER STREAM SELECT -->
+<div class="modal-overlay" id="wp-modal">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2>Export expense working paper</h2><button class="modal-close" id="wp-modal-close">&#10005;</button></div>
+    <div class="modal-body">
+      <div class="text-muted" style="margin-bottom:10px">Tick the income streams to include.</div>
+      <div id="wp-stream-list"></div>
+      <div style="border-top:1px solid var(--gray-light);margin-top:10px;padding-top:10px">
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--gray);margin:0 0 6px"><input type="checkbox" id="wp-summary-chk" checked style="width:auto;accent-color:var(--maroon)"> Summary of totals</label>
+        <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--gray);margin:0"><input type="checkbox" id="wp-detail-chk" style="width:auto;accent-color:var(--maroon)"> Transaction detail</label>
+        <div id="wp-cat-box" style="display:none;margin:8px 0 0 22px"><div class="text-muted" style="margin-bottom:6px">Categories to show in detail: <a href="#" id="wp-cat-all">all</a> / <a href="#" id="wp-cat-none">none</a></div><div id="wp-cat-list" style="max-height:200px;overflow:auto"></div></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" id="btn-wp-cancel">Cancel</button><button class="btn btn-secondary" id="btn-wp-csv">Download CSV</button><button class="btn btn-primary" id="btn-wp-go">Create report</button></div>
+  </div>
+</div>
+
+<!-- MODAL: CLIENT REVIEW PACK -->
+<div class="modal-overlay" id="rp-modal">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2>Client review pack</h2><button class="modal-close" id="rp-modal-close">&#10005;</button></div>
+    <div class="modal-body">
+      <div class="text-muted" style="margin-bottom:10px">Tick the income streams to include. Each stream gets its own part.</div>
+      <div id="rp-warn" class="warn-note" style="display:none"></div>
+      <div id="rp-stream-list"></div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" id="btn-rp-cancel">Cancel</button><button class="btn btn-primary" id="btn-rp-go">Create pack</button></div>
+  </div>
+</div>
+
+<!-- MODAL: ACCOUNT -->
+<div class="modal-overlay" id="account-modal">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2 id="account-modal-title">Add bank account</h2><button class="modal-close" id="account-modal-close">&#10005;</button></div>
+    <div class="modal-body">
+      <div class="form-grid cols1" style="gap:10px">
+        <div class="field"><label>Account label</label><input id="acc-label" placeholder="e.g. Cheque -- SB ****3500"></div>
+        <div class="field"><label>Bank</label><select id="acc-bank"><option value="standard_bank">Standard Bank</option><option value="fnb">FNB</option><option value="absa">ABSA</option><option value="nedbank">Nedbank</option><option value="capitec">Capitec</option><option value="other">Other</option></select></div>
+        <div class="field"><label>Account number (masked)</label><input id="acc-number" placeholder="****3500"></div>
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" id="btn-account-cancel">Cancel</button><button class="btn btn-primary" id="btn-account-save">Save account</button></div>
+  </div>
+</div>
+
+<!-- MODAL: STREAM -->
+<div class="modal-overlay" id="stream-modal">
+  <div class="modal modal-sm">
+    <div class="modal-header"><h2 id="stream-modal-title">Add income stream</h2><button class="modal-close" id="stream-modal-close">&#10005;</button></div>
+    <div class="modal-body">
+      <div class="form-grid cols1" style="gap:10px">
+        <div class="field"><label>Label</label><input id="stream-label-inp" placeholder="e.g. Consulting -- LCMH"></div>
+        <div class="field"><label>Notes (optional)</label><input id="stream-notes-inp" placeholder="e.g. LCMH contract 2025-01"></div>
+        <input type="hidden" id="stream-type-inp"><input type="hidden" id="stream-edit-id">
+      </div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" id="btn-stream-cancel">Cancel</button><button class="btn btn-primary" id="btn-stream-save">Save</button></div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const SCHEMA_VERSION='1.2.0',PRODUCED_BY='itr12-engine-v0.8.0',CATEGORY_SET_VERSION='1.2';
+
+/* Legacy category ID remap — old IDs silently become new IDs on load */
+const LEGACY_CAT_REMAP={
+  'expense_bank_charges':      'expense_trade_bank_charges',
+  'expense_travel':            'expense_trade_travel_local',
+  'expense_telephone':         'expense_trade_telephone',
+  'expense_insurance_trade':   'expense_trade_insurance',
+  'expense_professional_fees': 'expense_trade_accounting',
+  'expense_equipment':         'expense_trade_admin',
+  'expense_depreciation':      'expense_trade_depreciation',
+  'expense_other_trade':       'expense_trade_other',
+};
+function remapCatId(id){return LEGACY_CAT_REMAP[id]||id;}
+function applyLegacyRemap(transactions){
+  transactions.forEach(t=>{
+    if(t.allocations)t.allocations.forEach(a=>{a.categoryId=remapCatId(a.categoryId);});
+  });
+}
+
+const CATEGORIES=[
+  /* ── Income ─────────────────────────────────────────────────────── */
+  {id:'income_trade',label:'Trade / consulting income',kind:'income',group:'income'},
+  {id:'income_commission',label:'Commission income',kind:'income',group:'income'},
+  {id:'income_rental',label:'Rental income',kind:'income',group:'income'},
+  {id:'income_salary',label:'Salary / wages (IRP5)',kind:'income',group:'income'},
+  {id:'income_interest',label:'Interest received',kind:'income',group:'income'},
+  {id:'income_dividends',label:'Dividends received',kind:'income',group:'income'},
+  {id:'income_other',label:'Other income',kind:'income',group:'income'},
+  {id:'income_donation_spousal',label:'Inter-spousal donation (s56)',kind:'income',group:'income'},
+  {id:'income_reimbursement',label:'Reimbursement received (non-taxable)',kind:'income',group:'income'},
+  {id:'income_gift',label:'Gift received — family/friends (s56)',kind:'income',group:'income'},
+  /* ── Trade / Commission expenses (ITR12 Local Business section) ── */
+  {id:'expense_trade_purchases',label:'Purchases',kind:'expense',group:'trade'},
+  {id:'expense_trade_cost_of_sales',label:'Cost of sales',kind:'expense',group:'trade'},
+  {id:'expense_trade_accounting',label:'Accounting fees',kind:'expense',group:'trade'},
+  {id:'expense_trade_admin',label:'Administration cost',kind:'expense',group:'trade'},
+  {id:'expense_trade_bad_debts',label:'Bad debts',kind:'expense',group:'trade'},
+  {id:'expense_trade_bank_charges',label:'Bank charges',kind:'expense',group:'trade'},
+  {id:'expense_trade_capital_allowances',label:'Capital allowances',kind:'expense',group:'trade'},
+  {id:'expense_trade_commission_paid',label:'Commission paid',kind:'expense',group:'trade'},
+  {id:'expense_trade_consulting',label:'Consulting fees paid',kind:'expense',group:'trade'},
+  {id:'expense_trade_depreciation',label:'Depreciation',kind:'expense',group:'trade'},
+  {id:'expense_trade_electricity',label:'Electricity / rates & taxes',kind:'expense',group:'trade'},
+  {id:'expense_trade_entertainment',label:'Entertainment',kind:'expense',group:'trade',flag:'50pct'},
+  {id:'expense_trade_insurance',label:'Insurance',kind:'expense',group:'trade'},
+  {id:'expense_trade_interest',label:'Interest / finance charges',kind:'expense',group:'trade'},
+  {id:'expense_trade_lease',label:'Lease payments',kind:'expense',group:'trade'},
+  {id:'expense_trade_legal',label:'Legal costs',kind:'expense',group:'trade'},
+  {id:'expense_trade_doubtful_debts',label:'Provision for doubtful debts',kind:'expense',group:'trade'},
+  {id:'expense_trade_rental_paid',label:'Rental paid',kind:'expense',group:'trade'},
+  {id:'expense_trade_repairs',label:'Repairs & maintenance',kind:'expense',group:'trade'},
+  {id:'expense_trade_royalties',label:'Royalties & licence fees',kind:'expense',group:'trade'},
+  {id:'expense_trade_salaries',label:'Salaries & wages',kind:'expense',group:'trade'},
+  {id:'expense_trade_telephone',label:'Telephone',kind:'expense',group:'trade'},
+  {id:'expense_trade_travel_local',label:'Travel costs — local (logbook required)',kind:'expense',group:'trade'},
+  {id:'expense_trade_travel_foreign',label:'Travel costs — foreign',kind:'expense',group:'trade'},
+  {id:'expense_trade_home_office',label:'Home office (s23b)',kind:'expense',group:'trade',flag:'home_office'},
+  {id:'expense_trade_other',label:'Other trade expenses',kind:'expense',group:'trade'},
+  /* ── Rental expenses ────────────────────────────────────────────── */
+  {id:'expense_rates_taxes',label:'Rates, taxes & levies',kind:'expense',group:'rental'},
+  {id:'expense_bond_interest',label:'Bond / mortgage interest',kind:'expense',group:'rental'},
+  {id:'expense_repairs',label:'Repairs & maintenance',kind:'expense',group:'rental'},
+  {id:'expense_agents_fees',label:'Agent & management fees',kind:'expense',group:'rental'},
+  {id:'expense_insurance_rental',label:'Insurance -- rental property',kind:'expense',group:'rental'},
+  {id:'expense_other_rental',label:'Other rental expenses',kind:'expense',group:'rental'},
+  /* ── Personal ───────────────────────────────────────────────────── */
+  {id:'personal',label:'Personal (non-deductible)',kind:'expense',group:'personal'},
+  /* ── Other ──────────────────────────────────────────────────────── */
+  {id:'transfer_own',label:'Transfer -- own account',kind:'transfer',group:'other'},
+  {id:'medical_aid_contributions',label:'Medical aid contributions (s6B credit)',kind:'expense',group:'other'},
+  {id:'medical_oop',label:'Medical out-of-pocket (s18)',kind:'expense',group:'other'},
+  {id:'retirement_annuity',label:'Retirement annuity (s11F)',kind:'expense',group:'other'},
+  {id:'donation_pbo_s18a',label:'Donation -- PBO s18A',kind:'expense',group:'other'},
+  {id:'query',label:'Query / follow up',kind:'review',group:'other'},
+];
+const VALID_ENUMS={status:['uncategorised','categorised','reviewed'],reviewFlag:['none','query'],clientIdentifierType:['sa_id','company_reg','trust_reg','passport','other'],bank:['standard_bank','fnb','absa','nedbank','capitec','other'],streamType:['trade','rental','employment','other']};
+const _TS=['^CHEQUE CARD PURCHASE$','^PAYSHAP PAYMENT TO$','^PAYSHAP PAYMENT FROM$','^IB PAYMENT TO$','^IB PAYMENT FROM$','^PRE-PAID PAYMENT TO$','^CELLPHONE INSTANTMON CASH TO$','^INSTANT MONEY CANCELLATION AT$','^IMMEDIATE PAYMENT$','^REAL TIME TRANSFER FROM$','^REAL TIME TRANSFER TO$','^MAGTAPE CREDIT$','^MAGTAPE DEBIT$','^CREDIT TRANSFER$','^REGISTERED DC DEBIT$','^FEE[:\\- ].*','^BANK CHARGES$','^MONTHLY MANAGEMENT FEE$','^FIXED MONTHLY FEE$','^SERVICE AGREEMENT$','^EXCESS INTEREST$','^CREDIT INTEREST$','^RTD-.*'];
+const _DS=['^Please .*','^The Standard Bank .*','^We subscribe to .*','^the Ombudsman .*','^VAT Reg No\\. .*','^Authorised financial .*'];
+const TR=_TS.map(p=>new RegExp(p,'i')),DR=_DS.map(p=>new RegExp(p,'i'));
+const RCM=/\s*\d{4}\*\d{4}.*$/,RPP=/^(M\*|AP \*|IK \*|AE\s+)/i;
+let state={book:null,engagement:null,accounts:[],streams:[],irp5s:[],transactions:[],apportionment:[],rules:[],rulesLibrary:null,isDirty:false,fileHandle:null};
+function isTS(seg){const s=seg.trim();return TR.some(r=>r.test(s))||DR.some(r=>r.test(s));}
+function normDesc(raw){
+  const segs=raw.split(' | '),rem=segs.filter(s=>!isTS(s));
+  let w=rem.join(' '),fb=false;
+  if(!w.trim()){w=raw;fb=true;}
+  const nl=w.indexOf('\n');if(nl!==-1)w=w.slice(0,nl);
+  w=w.replace(RCM,'').replace(RPP,'').trim().toUpperCase();
+  return{normalised:w,fallbackUsed:fb};
+}
+
+/* ── Capitec normaliser ──
+   Capitec descriptions follow these patterns:
+   "Payment Received: Payer Name Ref Number"
+   "PayShap Account Payment Received: Payer Name Ref"
+   "Banking App [Variant] Payment: Recipient Name"
+   "Banking App Transfer to/from Name"
+   "EFT Debit Order (ref): Creditor Name (account)"
+   "Merchant Name (Card NNNN)"
+   "SMS Notification Fee: N notification(s)"
+   "Live Better Interest Sweep / Round-up Transfer"
+   Strategy: strip the type prefix up to ':', keep what follows, then clean.
+*/
+const _CAP_PREFIX=/^(payment received:|payshap\s+[\w\s]+?payment received:|banking app\s+[\w\s]+?payment:|banking app\s+[\w\s]+?transfer\s+(?:to|from|received from)\s*)/i;
+const _CAP_EFT=/^eft debit order\s*\([^)]*\):\s*/i;
+const _CAP_CARD_SUFFIX=/\s*\(Card\s+\d+\)\s*$/i;
+const _CAP_ABBREV_SUFFIX=/\s*\([A-Z0-9\s]{3,20}\)\s*$/; // e.g. "(Card 9888)" already removed, skip remaining
+const _CAP_RTC=/^Rtc\s+[A-Za-z0-9]+\s+/i;           // "Rtc 05c4vs29tl " random code
+const _CAP_REF_TRAIL=/\s+\d{7,}$/;                    // trailing 7+ digit reference
+const _CAP_PAY_TRAIL=/\s+payment\s+\d+$/i;             // "Payment 1622840911"
+const _CAP_XFER_TRAIL=/\s+transfer\s+\d+$/i;
+const _CAP_IKH=/^Ikh\*/i;                             // "Ikh*Merchant Name"
+
+function normDescCapitec(raw){
+  let w=raw;
+  // Step 1: strip "(Card NNNN)" suffix from card purchases
+  w=w.replace(_CAP_CARD_SUFFIX,'').trim();
+  // Step 2: try to strip known type prefix before ':'
+  const efm=_CAP_EFT.exec(w);
+  if(efm){
+    w=w.slice(efm[0].length).trim();
+    // EFT: "Creditor Name (account)" — strip trailing "(account)"
+    w=w.replace(/\s*\([^)]*\)\s*$/,'').trim();
+  } else {
+    const pm=_CAP_PREFIX.exec(w);
+    if(pm) w=w.slice(pm[0].length).trim();
+  }
+  // Step 3: strip "Rtc XXXXXXXX " random transaction codes
+  w=w.replace(_CAP_RTC,'').trim();
+  // Step 4: strip trailing reference/payment numbers
+  w=w.replace(_CAP_REF_TRAIL,'').trim();
+  w=w.replace(_CAP_PAY_TRAIL,'').trim();
+  w=w.replace(_CAP_XFER_TRAIL,'').trim();
+  // Step 5: strip "Ikh*" prefix (third-party processor)
+  w=w.replace(_CAP_IKH,'').trim();
+  // Step 6: uppercase; fallback to raw if nothing left
+  const out=w.toUpperCase();
+  const fallbackUsed=!out||out===raw.toUpperCase();
+  return{normalised:out||raw.toUpperCase(),fallbackUsed:false}; // Capitec rarely needs query flag
+}
+function mToken(n){return n.split(/\s+/).filter(Boolean).slice(0,2).join(' ');}
+function parseCents(s){if(!s&&s!==0)return null;const c=String(s).trim().replace(/,/g,'');if(!c||c==='-')return null;const d=c.indexOf('.');if(d!==-1&&c.length-d-1>2)return null;const f=parseFloat(c);return isFinite(f)?Math.round(f*100):null;}
+function parseDate(s){
+  if(!s)return null;const t=s.trim().replace(/[\/.]/g,'-');
+  let m=t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(m)return m[1]+'-'+m[2].padStart(2,'0')+'-'+m[3].padStart(2,'0');
+  m=t.match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);if(m)return m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+  return t;
+}
+function parseCSV(text){
+  const rows=[];let i=0;const len=text.length;
+  while(i<len){const row=[];
+    while(i<len){
+      if(text[i]==='"'){i++;let f='';while(i<len){if(text[i]==='"'){if(i+1<len&&text[i+1]==='"'){f+='"';i+=2;}else{i++;break;}}else f+=text[i++];}row.push(f);}
+      else{let f='';while(i<len&&text[i]!==','&&text[i]!=='\n'&&text[i]!=='\r')f+=text[i++];row.push(f);}
+      if(i<len&&text[i]===','){i++;}else{if(i<len&&text[i]==='\r')i++;if(i<len&&text[i]==='\n')i++;break;}
+    }
+    if(row.length>0&&!(row.length===1&&row[0]===''))rows.push(row);
+  }
+  return rows;
+}
+function prepareCSV(filename,text){
+  const all=parseCSV(text);if(all.length<2)throw new Error('CSV has no data rows.');
+  const hdr=all[0].map(h=>h.trim().toLowerCase());
+  const cD=hdr.findIndex(h=>h==='date'),cDesc=hdr.findIndex(h=>h==='description'),cA=hdr.findIndex(h=>h==='amount'),cB=hdr.findIndex(h=>h==='balance');
+  if(cD===-1||cDesc===-1||cA===-1)throw new Error('Missing columns: Date, Description, Amount.');
+  const data=all.slice(1).filter(r=>(r[cA]||'').trim()!=='');
+  return{filename,hm:{cD,cDesc,cA,cB},all,data};
+}
+function buildTxns(prepared,accountId){
+  const{filename,hm:{cD,cDesc,cA,cB},data}=prepared;
+  // Detect bank from the account record to pick normaliser
+  const acc=state.accounts.find(a=>a.id===accountId);
+  const isCapitec=acc&&acc.bank==='capitec';
+  // Capitec fee patterns (descriptions that are bank charges, not merchant fees)
+  const _capFee=/^(sms notification fee|sms payment notification|monthly account admin|live better interest|live better round-up|interest received$|banking app correction)/i;
+  return data.map((row,idx)=>{
+    const raw=row[cDesc]||'',amt=parseCents(row[cA]||'');
+    if(amt===null)return null;
+    let dn,fb;
+    if(isCapitec){
+      const r=normDescCapitec(raw);dn=r.normalised;fb=r.fallbackUsed;
+    }else{
+      const r=normDesc(raw);dn=r.normalised;fb=r.fallbackUsed;
+    }
+    const tok=mToken(dn);
+    // Fee auto-suggest: Standard Bank uses "FEE " prefix; Capitec uses specific patterns
+    const isFee=isCapitec?_capFee.test(raw.trim()):/^fee/i.test(raw.trim());
+    return{
+      id:crypto.randomUUID(),
+      accountId,date:parseDate(row[cD]||''),
+      descriptionRaw:raw,descriptionNormalised:dn,merchantToken:tok,
+      amount:amt,
+      runningBalance:cB!==-1&&(row[cB]||'').trim()?parseCents(row[cB]):null,
+      sourceBatch:filename,sourceLineNumber:idx+2,
+      status:'uncategorised',
+      reviewFlag:(fb&&!isFee)?'query':'none',
+      notes:'',
+      allocations:isFee?[{amount:amt,categoryId:'expense_trade_bank_charges',notes:''}]:[],
+      suggestions:[],appliedRuleId:null,
+    };
+  }).filter(Boolean);
+}
+function findDups(newTxns){
+  if(!state.transactions.length)return{unique:newTxns,dups:[]};
+  const dups=[],unique=[];
+  for(const nt of newTxns){const k=nt.descriptionRaw.slice(0,40);state.transactions.some(et=>et.date===nt.date&&et.amount===nt.amount&&et.descriptionRaw.slice(0,40)===k)?dups.push(nt):unique.push(nt);}
+  return{unique,dups};
+}
+function genId(p){return crypto.randomUUID();}
+function recompAcc(id){
+  const a=state.accounts.find(a=>a.id===id);if(!a)return;
+  const sum=state.transactions.filter(t=>t.accountId===id).reduce((s,t)=>s+t.amount,0);
+  a.computedBalance=a.openingBalance!==null?a.openingBalance+sum:null;
+  a.balanceCheckPassed=(a.computedBalance!==null&&a.closingBalance!==null)?a.computedBalance===a.closingBalance:null;
+  a.balanceCheckedAt=nowISO();
+}
+function recompAll(){state.accounts.forEach(a=>recompAcc(a.id));}
+function accLabel(id){const a=state.accounts.find(a=>a.id===id);return a?a.label:id||'';}
+function bankLabel(b){return{standard_bank:'Standard Bank',fnb:'FNB',absa:'ABSA',nedbank:'Nedbank',capitec:'Capitec',other:'Other'}[b]||b;}
+function stLabel(t){return{trade:'Trade',rental:'Rental',employment:'Employment',personal:'Personal',other:'Other'}[t]||t;}
+function catLabel(id){const c=CATEGORIES.find(c=>c.id===id);return c?c.label:id;}
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function fmtR(c){if(c===null||c===undefined)return'--';const a=Math.abs(c),s=(a/100).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');return(c<0?'-':'')+'R '+s;}
+function nowISO(){const d=new Date(),tz=d.getTimezoneOffset(),sg=tz<=0?'+':'-',hh=String(Math.floor(Math.abs(tz)/60)).padStart(2,'0'),mm=String(Math.abs(tz)%60).padStart(2,'0');return d.toISOString().replace('Z',`${sg}${hh}:${mm}`);}
+function setVal(id,v){const e=document.getElementById(id);if(e)e.value=v;}
+function markDirty(){state.isDirty=true;if(window.__itrDirty)window.__itrDirty();}
+
+/* ---- RENDER SETUP ---- */
+function renderAccList(){
+  const el=document.getElementById('account-list');
+  if(!state.accounts.length){el.innerHTML='<div class="text-muted">No accounts yet.</div>';return;}
+  el.innerHTML=state.accounts.map(a=>{
+    const bp=a.balanceCheckPassed===true?'<span style="color:var(--green);font-weight:700;font-size:12px">&#10003; Balance OK</span>':a.balanceCheckPassed===false?'<span style="color:var(--red);font-weight:700;font-size:12px">&#10007; Fail</span>':'<span style="color:var(--gray-mid);font-size:12px">Balance not set</span>';
+    return`<div class="account-card"><div class="account-card-info"><strong>${esc(a.label)}</strong><div class="sub">${esc(bankLabel(a.bank))} &middot; ${esc(a.accountNumberMasked||'')}</div></div><div>${bp}</div><button class="btn btn-secondary btn-sm" data-action="edit-account" data-id="${a.id}">Edit</button></div>`;
+  }).join('');
+}
+function renderStreamList(){
+  const el=document.getElementById('stream-list');
+  const hasEmp=state.streams.some(s=>s.type==='employment');
+  document.getElementById('irp5-section').style.display=hasEmp?'block':'none';
+  if(!state.streams.length){el.innerHTML='<div class="text-muted" style="margin-bottom:8px">No income streams defined yet.</div>';popStreamFilter();popBatchStreamSel();return;}
+  el.innerHTML=state.streams.map(s=>`<div class="stream-item"><span class="stream-badge badge-${s.type}">${stLabel(s.type)}</span><span class="stream-label">${esc(s.label)}</span>${s.notes?`<span style="font-size:11px;color:var(--gray-mid)">${esc(s.notes)}</span>`:''}<button class="btn btn-secondary btn-sm" data-action="edit-stream" data-id="${s.id}">Edit</button><button class="btn btn-danger btn-sm" data-action="del-stream" data-id="${s.id}">&#10005;</button></div>`).join('');
+  popStreamFilter();popBatchStreamSel();
+}
+function renderIrp5List(){
+  const el=document.getElementById('irp5-list');if(!el)return;
+  const empStreams=state.streams.filter(s=>s.type==='employment');
+  if(!empStreams.length){el.innerHTML='';return;}
+  const fields=[{f:'3601_salary',l:'3601 Salary'},{f:'3605_annual_bonus',l:'3605 Annual bonus'},{f:'3606_commission',l:'3606 Commission'},{f:'3713_travel_allowance',l:'3713 Travel allow.'},{f:'3714_reimbursive_travel',l:'3714 Reimb. travel'},{f:'4001_pension_employee',l:'4001 Pension (ee)'},{f:'4002_raf_employee',l:'4002 RAF (ee)'},{f:'4005_medical_aid_employee',l:'4005 Med. aid (ee)'},{f:'4102_paye',l:'4102 PAYE'},{f:'4472_pension_employer',l:'4472 Pension (er)'},{f:'4474_medical_aid_employer',l:'4474 Med. aid (er)'}];
+  el.innerHTML=empStreams.map(s=>{const irp=state.irp5s.find(i=>i.streamId===s.id)||{};return`<div class="irp5-card"><div class="irp5-card-title">&#128196; ${esc(s.label)}</div><div class="irp5-grid">${fields.map(({f,l})=>`<div class="irp5-field field"><label>${l}</label><input id="irp5-${f}-${s.id}" type="text" value="${irp[f]||0}" placeholder="0"></div>`).join('')}</div><div style="margin-top:8px"><button class="btn btn-secondary btn-sm" data-action="save-irp5" data-streamid="${s.id}">Save IRP5</button></div></div>`;}).join('');
+}
+function renderAccBalances(){
+  const card=document.getElementById('account-balances-card');
+  if(!state.accounts.length){card.style.display='none';return;}
+  card.style.display='block';
+  document.getElementById('account-balance-list').innerHTML=state.accounts.map(a=>{
+    const comp=a.computedBalance!==null?fmtR(a.computedBalance):'--';
+    const bc=a.balanceCheckPassed===true?'#d1e7dd;color:#0a3622':a.balanceCheckPassed===false?'#f8d7da;color:#842029':'var(--gray-light);color:var(--gray-mid)';
+    const bt=a.balanceCheckPassed===true?'&#10003; pass':a.balanceCheckPassed===false?'&#10007; fail':'--';
+    return`<div class="account-card" style="flex-wrap:wrap;gap:8px"><div class="account-card-info" style="flex:1"><strong>${esc(a.label)}</strong><div class="account-bal-fields"><label>Opening (R)</label><input type="text" value="${a.openingBalance!==null?(a.openingBalance/100).toFixed(2):''}" placeholder="e.g. 46572.14" data-action="set-opening" data-accid="${a.id}"><label style="margin-left:8px">Closing (R)</label><input type="text" value="${a.closingBalance!==null?(a.closingBalance/100).toFixed(2):''}" placeholder="auto from CSV" data-action="set-closing" data-accid="${a.id}"><span style="margin-left:8px;font-size:12px;color:var(--gray-mid)">Computed: ${comp}</span></div></div><span style="padding:4px 10px;border-radius:12px;font-size:12px;font-weight:700;background:${bc}">${bt}</span></div>`;
+  }).join('');
+}
+function populateAccSels(){
+  const opts=state.accounts.map(a=>`<option value="${a.id}">${esc(a.label)}</option>`).join('');
+  ['import-account-sel','appn-account-sel'].forEach(id=>{const el=document.getElementById(id);if(!el)return;const cur=el.value;el.innerHTML='<option value="">-- select --</option>'+opts;if(cur)el.value=cur;else if(state.accounts.length===1)el.value=state.accounts[0].id;});
+  const tf=document.getElementById('txn-filter-account');if(tf)tf.innerHTML='<option value="">All accounts</option>'+opts;
+  const cf=document.getElementById('cluster-account-filter');if(cf)cf.innerHTML='<option value="">All accounts</option>'+opts;
+}
+
+/* ---- APPORTION ---- */
+function renderApportion(){
+  const hasCat=state.transactions.some(t=>t.status!=='uncategorised');
+  document.getElementById('appn-empty').style.display=hasCat?'none':'block';
+  document.getElementById('appn-content').style.display=hasCat?'block':'none';
+  if(!hasCat)return;
+  const accId=document.getElementById('appn-account-sel').value;if(!accId)return;
+  const txns=state.transactions.filter(t=>t.accountId===accId&&t.status!=='uncategorised');
+  const catTotals={};
+  txns.forEach(t=>{if(!t.allocations[0])return;const cid=t.allocations[0].categoryId;catTotals[cid]=(catTotals[cid]||0)+t.amount;});
+  const cats=Object.keys(catTotals);
+  if(!cats.length){document.getElementById('appn-table-wrap').innerHTML='<div class="text-muted">No categorised transactions in this account yet.</div>';return;}
+  const streamCols=[...state.streams.map(s=>({id:s.id,label:s.label})),{id:'personal',label:'Personal'}];
+  let html=`<div style="overflow-x:auto"><table class="appn-table"><thead><tr><th>Category</th><th class="text-right">Total</th>`;
+  streamCols.forEach(s=>{html+=`<th style="text-align:center;min-width:75px">${esc(s.label)}<br><span style="font-size:10px;font-weight:400">%</span></th>`;});
+  html+=`<th style="text-align:center">Sum</th></tr></thead><tbody>`;
+  cats.forEach(catId=>{
+    const cat=CATEGORIES.find(c=>c.id===catId);
+    const total=catTotals[catId];
+    const existing=state.apportionment.find(a=>a.accountId===accId&&a.categoryId===catId);
+    const splits=existing?existing.splits:[];
+    const flag=cat&&cat.flag?'<span class="flag-note">&#9873;</span>':'';
+    html+=`<tr data-catid="${catId}"><td>${esc(cat?cat.label:catId)}${flag}</td><td class="text-right" style="font-weight:700;${total<0?'color:var(--red)':'color:var(--green)'}">${fmtR(total)}</td>`;
+    let sum=0;
+    streamCols.forEach(s=>{
+      const sp=splits.find(x=>x.target===s.id);
+      const pct=sp?sp.pct:0;sum+=pct;
+      html+=`<td style="text-align:center"><input type="number" class="appn-pct-inp" min="0" max="100" step="1" value="${pct}" data-catid="${catId}" data-target="${s.id}" oninput="updAppnTotal('${catId}')"></td>`;
+    });
+    html+=`<td style="text-align:center"><span id="appn-total-${catId}" class="${sum===100?'appn-total-ok':'appn-total-bad'}">${sum}%</span></td></tr>`;
+  });
+  html+=`</tbody></table></div>`;
+  document.getElementById('appn-table-wrap').innerHTML=html;
+}
+function updAppnTotal(catId){
+  let s=0;document.querySelectorAll(`input[data-catid="${catId}"]`).forEach(i=>s+=parseFloat(i.value)||0);
+  const el=document.getElementById('appn-total-'+catId);if(el){el.textContent=s+'%';el.className=s===100?'appn-total-ok':'appn-total-bad';}
+}
+function saveApportion(){
+  const accId=document.getElementById('appn-account-sel').value;if(!accId)return;
+  state.apportionment=state.apportionment.filter(a=>a.accountId!==accId);
+  const catMap={};
+  document.querySelectorAll('#appn-table-wrap input[data-catid]').forEach(inp=>{
+    const{catid:c,target:t}=inp.dataset;if(!catMap[c])catMap[c]=[];
+    const p=parseFloat(inp.value)||0;if(p>0)catMap[c].push({target:t,pct:p});
+  });
+  Object.entries(catMap).forEach(([catId,splits])=>state.apportionment.push({accountId:accId,categoryId:catId,splits}));
+  markDirty();renderSummary();alert('Apportionment saved.');
+}
+
+/* ---- SUMMARY ---- */
+/* Allocation of a transaction to streams. Precedence: 1) apportionment rule for the
+   account + category (only if its splits total 100%), 2) the transaction's own stream, 3) Personal. */
+function ruleFor(t){
+  const r=state.apportionment.find(a=>a.accountId===t.accountId&&a.categoryId===t.allocations[0].categoryId);
+  if(!r||!r.splits||!r.splits.length)return null;
+  const sum=r.splits.reduce((s,x)=>s+(x.pct||0),0);
+  return Math.abs(sum-100)<0.01?r:null;
+}
+function splitTxn(t,ids){
+  const amt=t.amount,rule=ruleFor(t);
+  if(rule){
+    let used=0;
+    return rule.splits.map((sp,i)=>{
+      const a=i===rule.splits.length-1?amt-used:Math.round(amt*sp.pct/100);
+      used+=a;
+      return{target:ids.has(sp.target)?sp.target:'personal',amt:a,pct:sp.pct};
+    });
+  }
+  if(t.streamId&&ids.has(t.streamId))return[{target:t.streamId,amt,pct:null}];
+  return[{target:'personal',amt,pct:null}];
+}
+function computeStreamTotals(){
+  const txns=state.transactions.filter(t=>t.status!=='uncategorised'&&t.allocations[0]);
+  const allStreams=[...state.streams,{id:'personal',label:'Personal (non-deductible)',type:'personal'}];
+  const result={};allStreams.forEach(s=>{result[s.id]={};});
+  const ids=new Set(allStreams.map(s=>s.id));
+  txns.forEach(t=>{
+    const catId=t.allocations[0].categoryId;
+    splitTxn(t,ids).forEach(p=>{result[p.target][catId]=(result[p.target][catId]||0)+p.amt;});
+  });
+  return{result,allStreams};
+}
+/* Summary block showing every apportionment rule that applies, the amounts it produced, and a reconciliation check */
+function apportionSummary(){
+  const ids=new Set([...state.streams.map(s=>s.id),'personal']);
+  const lbl=id=>id==='personal'?'Personal':((state.streams.find(s=>s.id===id)||{}).label||id);
+  let body='',n=0;
+  state.apportionment.filter(r=>r.splits&&r.splits.length).forEach(r=>{
+    const ts=state.transactions.filter(t=>t.status!=='uncategorised'&&t.allocations[0]&&t.accountId===r.accountId&&t.allocations[0].categoryId===r.categoryId);
+    if(!ts.length)return;
+    n++;
+    const total=ts.reduce((s,t)=>s+t.amount,0),pctSum=r.splits.reduce((s,x)=>s+(x.pct||0),0);
+    body+=`<div class="sum-row" style="font-weight:700;margin-top:6px"><span>${esc(catLabel(r.categoryId))} · ${esc(accLabel(r.accountId))}</span><span class="${total<0?'amt-neg':'amt-pos'}">${fmtR(total)}</span></div>`;
+    if(Math.abs(pctSum-100)>=0.01){body+=`<div class="sum-row" style="color:var(--red)"><span>Not applied: splits total ${pctSum}% (must be 100%)</span><span></span></div>`;return;}
+    const by={};ts.forEach(t=>splitTxn(t,ids).forEach(p=>{by[p.target]=(by[p.target]||0)+p.amt;}));
+    r.splits.forEach(sp=>{const v=by[sp.target]||0;body+=`<div class="sum-row" style="padding-left:14px"><span>${esc(lbl(sp.target))} (${sp.pct}%)</span><span class="${v<0?'amt-neg':'amt-pos'}">${fmtR(v)}</span></div>`;});
+  });
+  if(!n)return'';
+  const{result}=computeStreamTotals();let st=0;Object.values(result).forEach(cm=>Object.values(cm).forEach(v=>{st+=v;}));
+  const raw=state.transactions.filter(t=>t.status!=='uncategorised'&&t.allocations[0]).reduce((s,t)=>s+t.amount,0);
+  body+=`<div class="sum-row" style="margin-top:8px;border-top:1px solid #ddd;padding-top:4px"><span>Check: all streams vs categorised transactions</span><span style="font-weight:700;color:${st===raw?'var(--green)':'var(--red)'}">${st===raw?'✓ agrees':'✗ differs by '+fmtR(st-raw)}</span></div>`;
+  return`<div class="sum-block"><h3>Apportionment applied</h3>${body}</div>`;
+}
+function renderSummary(){
+  const el=document.getElementById('summary-content');
+  const txns=state.transactions;
+  if(!txns.length){el.innerHTML='<div class="text-muted" style="text-align:center;padding:32px">No transactions loaded.</div>';return;}
+  const done=txns.filter(t=>t.status!=='uncategorised').length;
+  const query=txns.filter(t=>t.reviewFlag==='query').length;
+  const unstreamed=state.streams.length?txns.filter(t=>t.status!=='uncategorised'&&!t.streamId).length:0;
+  const{result:st,allStreams}=computeStreamTotals();
+  let html=`<div class="summary-grid"><div><div class="sum-block"><h3>Status overview</h3>`;
+  [[txns.length,'Total transactions'],[done,'Categorised'],[txns.length-done,'Uncategorised'],[query,'Query flags']].forEach(([v,l])=>{html+=`<div class="sum-row"><span>${l}</span><span>${v}</span></div>`;});
+  if(state.streams.length){const uStyle=unstreamed?' style="color:var(--amber);font-weight:700"':'';html+=`<div class="sum-row"${uStyle}><span>No stream assigned</span><span>${unstreamed}</span></div>`;}
+  html+=`</div>`;
+  if(state.accounts.length){
+    html+=`<div class="sum-block"><h3>Account balances</h3>`;
+    state.accounts.forEach(a=>{const ic=a.balanceCheckPassed===true?'var(--green)':a.balanceCheckPassed===false?'var(--red)':'var(--gray-mid)';const ic2=a.balanceCheckPassed===true?'&#10003;':a.balanceCheckPassed===false?'&#10007;':'--';html+=`<div class="sum-row"><span>${esc(a.label)}</span><span style="color:${ic};font-weight:700">${ic2} ${a.closingBalance!==null?fmtR(a.closingBalance):'--'}</span></div>`;});
+    html+=`</div>`;
+  }
+  html+=apportionSummary();
+  html+=`</div><div>`;
+  allStreams.forEach(stream=>{
+    const cm=st[stream.id]||{};if(!Object.keys(cm).length)return;
+    const ic=CATEGORIES.filter(c=>c.kind==='income'),ec=CATEGORIES.filter(c=>c.kind==='expense');
+    let it=0,et=0,ir='',er='';
+    ic.forEach(c=>{const v=cm[c.id]||0;if(!v)return;it+=v;ir+=`<div class="sum-row"><span>${esc(c.label)}</span><span class="${v<0?'amt-neg':'amt-pos'}">${fmtR(v)}</span></div>`;});
+    ec.forEach(c=>{const v=cm[c.id]||0;if(!v)return;et+=v;er+=`<div class="sum-row"><span>${esc(c.label)}${c.flag?' &#9873;':''}</span><span class="${v<0?'amt-neg':'amt-pos'}">${fmtR(v)}</span></div>`;});
+    if(!ir&&!er)return;
+    const bc=stream.type==='trade'?'badge-trade':stream.type==='rental'?'badge-rental':stream.type==='employment'?'badge-employment':'badge-personal';
+    html+=`<div class="sum-block"><h3><span class="stream-badge ${bc}" style="margin-right:6px">${stLabel(stream.type||'personal')}</span>${esc(stream.label||'Personal')}</h3>`;
+    if(ir){html+=`<div style="font-size:11px;font-weight:700;color:var(--gray-mid);margin:6px 0 2px">INCOME</div>${ir}<div class="sum-row" style="font-weight:700;margin-top:4px"><span>Total income</span><span class="${it<0?'amt-neg':'amt-pos'}">${fmtR(it)}</span></div>`;}
+    if(er){html+=`<div style="font-size:11px;font-weight:700;color:var(--gray-mid);margin:6px 0 2px">EXPENSES</div>${er}<div class="sum-row" style="font-weight:700;margin-top:4px"><span>Total expenses</span><span class="${et<0?'amt-neg':'amt-pos'}">${fmtR(et)}</span></div>`;}
+    if(ir&&er){html+=`<div class="sum-row" style="font-weight:700;margin-top:4px"><span>Net</span><span class="${(it+et)<0?'amt-neg':'amt-pos'}">${fmtR(it+et)}</span></div>`;}
+    html+=`</div>`;
+  });
+  html+=`</div></div>`;el.innerHTML=html;
+}
+
+/* ---- TRANSACTION TABLE ---- */
+/* ---- BATCH SELECTION (Transactions tab) ---- */
+const _txnSel=new Set(); // set of txn IDs currently ticked
+
+function updBatchBar(){
+  const n=_txnSel.size;
+  const bar=document.getElementById('batch-bar');
+  if(!bar)return;
+  bar.style.display=n>0?'flex':'none';
+  const lbl=document.getElementById('batch-bar-label');
+  if(lbl)lbl.textContent=`${n} transaction${n!==1?'s':''} selected`;
+}
+
+function assignBatch(){
+  const catId=document.getElementById('batch-cat-sel').value;
+  if(!catId){document.getElementById('batch-cat-sel').focus();return;}
+  const streamId=document.getElementById('batch-stream-sel').value||null;
+  let ch=0;
+  _txnSel.forEach(id=>{
+    const t=state.transactions.find(t=>t.id===id);
+    if(!t)return;
+    t.allocations=[{amount:t.amount,categoryId:catId,notes:''}];
+    t.status='categorised';
+    if(streamId!==null)t.streamId=streamId;
+    ch++;
+  });
+  if(ch){
+    _txnSel.clear();markDirty();
+    updProgress();renderCatTab();renderSummary();
+    updateTxnTable();
+    updBatchBar();
+  }
+}
+
+function popBatchCatSel(){
+  const sel=document.getElementById('batch-cat-sel');if(!sel)return;
+  const groups=[
+    {l:'Income',cc:CATEGORIES.filter(c=>c.group==='income')},
+    {l:'Trade expenses (ITR12)',cc:CATEGORIES.filter(c=>c.group==='trade')},
+    {l:'Commission expenses (ITR12)',cc:CATEGORIES.filter(c=>c.group==='trade')},
+    {l:'Rental expenses',cc:CATEGORIES.filter(c=>c.group==='rental')},
+    {l:'Personal',cc:CATEGORIES.filter(c=>c.group==='personal')},
+    {l:'Other',cc:CATEGORIES.filter(c=>c.group==='other')},
+  ];
+  sel.innerHTML='<option value="">-- pick category --</option>'+
+    groups.map(g=>`<optgroup label="${g.l}">${g.cc.map(c=>`<option value="${c.id}">${esc(c.label)}</option>`).join('')}</optgroup>`).join('');
+}
+function popBatchStreamSel(){
+  const sel=document.getElementById('batch-stream-sel');if(!sel)return;
+  sel.innerHTML='<option value="">-- stream (optional) --</option>'+
+    state.streams.map(s=>`<option value="${s.id}">${esc(s.label)}</option>`).join('');
+}
+
+function streamOpts(sel){
+  const none=`<option value="">-- unassigned --</option>`;
+  if(!state.streams.length)return none;
+  return none+state.streams.map(s=>`<option value="${s.id}"${s.id===sel?' selected':''}>${esc(s.label)}</option>`).join('');
+}
+function popStreamFilter(){
+  const sel=document.getElementById('txn-filter-stream');if(!sel)return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">All streams</option><option value="__unassigned__">Unassigned</option>'+
+    state.streams.map(s=>`<option value="${s.id}"${s.id===cur?' selected':''}>${esc(s.label)}</option>`).join('');
+}
+function updateTxnTable(){
+  const srch=document.getElementById('txn-search').value.toLowerCase();
+  const fA=document.getElementById('txn-filter-account').value;
+  const fS=document.getElementById('txn-filter-status').value;
+  const fF=document.getElementById('txn-filter-flag').value;
+  const fC=document.getElementById('txn-filter-cat').value;
+  const fD=document.getElementById('txn-filter-direction').value;
+  const fSt=document.getElementById('txn-filter-stream').value;
+  let txns=state.transactions;
+  if(srch)txns=txns.filter(t=>{
+    const amtAbs=String(Math.abs(t.amount/100).toFixed(2));
+    const amtFmt=fmtR(t.amount).replace(/[R\s,\-]/g,'');
+    return t.descriptionRaw.toLowerCase().includes(srch)||
+           t.descriptionNormalised.toLowerCase().includes(srch)||
+           t.merchantToken.toLowerCase().includes(srch)||
+           amtAbs.includes(srch)||
+           amtFmt.includes(srch);
+  });
+  if(fA)txns=txns.filter(t=>t.accountId===fA);
+  if(fS)txns=txns.filter(t=>t.status===fS);
+  if(fF)txns=txns.filter(t=>t.reviewFlag===fF);
+  if(fC)txns=txns.filter(t=>t.allocations.some(a=>a.categoryId===fC));
+  if(fD==='debit')txns=txns.filter(t=>t.amount<0);
+  if(fD==='credit')txns=txns.filter(t=>t.amount>0);
+  if(fSt==='__unassigned__')txns=txns.filter(t=>!t.streamId);
+  else if(fSt)txns=txns.filter(t=>t.streamId===fSt);
+  const tb=document.getElementById('txn-tbody'),em=document.getElementById('txn-empty');
+  if(!state.transactions.length){
+    tb.innerHTML='';em.style.display='block';
+    document.getElementById('txn-table').style.display='none';
+    _txnSel.clear();updBatchBar();return;
+  }
+  em.style.display='none';document.getElementById('txn-table').style.display='';
+  // Remove any IDs from _txnSel that are no longer in this filtered view
+  const visibleIds=new Set(txns.slice(0,500).map(t=>t.id));
+  const toRemove=[..._txnSel].filter(id=>!visibleIds.has(id));
+  toRemove.forEach(id=>_txnSel.delete(id));
+  tb.innerHTML=txns.slice(0,500).map(t=>{
+    const cat=t.allocations[0]?catLabel(t.allocations[0].categoryId):'--';
+    const ticked=_txnSel.has(t.id);
+    return`<tr class="${t.reviewFlag==='query'?'flag-query':''}${ticked?' txn-ticked':''}">
+      <td><input type="checkbox" class="txn-chk" data-txnid="${esc(t.id)}" ${ticked?'checked':''} style="width:auto;accent-color:var(--maroon)"></td>
+      <td>${t.date}</td>
+      <td style="font-size:11px;color:var(--gray-mid)">${esc(accLabel(t.accountId).slice(0,12))}</td>
+      <td title="${esc(t.descriptionRaw)}">${esc(t.descriptionNormalised.slice(0,50))}</td>
+      <td>${esc(t.merchantToken)}</td>
+      <td class="text-right ${t.amount<0?'amt-neg':'amt-pos'}">${fmtR(t.amount)}</td>
+      <td>${esc(cat)}</td>
+      <td><select class="txn-stream-sel" data-txnid="${esc(t.id)}" style="font-size:11px;padding:2px 4px;border:1px solid var(--gray-light);border-radius:3px;max-width:115px;background:${t.streamId?'#fff':'#fffbf0'}">${streamOpts(t.streamId||'')}</select></td>
+      <td><span class="status-badge status-${t.status}">${t.status}</span>${t.reviewFlag==='query'?'<span class="review-query">\u2691</span>':''}</td>
+    </tr>`;
+  }).join('');
+  if(txns.length>500)tb.innerHTML+=`<tr><td colspan="9" class="text-muted" style="text-align:center;padding:8px">Showing 500 of ${txns.length}</td></tr>`;
+  updBatchBar();
+}
+function updTxnBadge(){const n=state.transactions.length;document.getElementById('txn-count-badge').textContent=n;document.getElementById('txn-count-badge2').textContent=n;}
+function popCatFilter(){const sel=document.getElementById('txn-filter-cat');if(sel)sel.innerHTML='<option value="">All categories</option>'+CATEGORIES.map(c=>`<option value="${c.id}">${esc(c.label)}</option>`).join('');}
+
+/* ---- CATEGORISE ---- */
+const _CR={},_SR={};let _seq=0;const _rk=()=>String(++_seq);
+/* ---- BATCH SELECTION (Transactions tab) ---- */
+
+function catSummary(txns){
+  const cs=new Set(txns.map(t=>t.allocations[0]?t.allocations[0].categoryId:null));
+  let catState='none',uni=null;
+  if(cs.size===1&&!cs.has(null)){catState='uniform';uni=[...cs][0];}
+  else if(cs.size>1)catState='mixed';
+  return{catState,uni};
+}
+function sortEntries(arr,sort,nameFn){
+  if(sort==='count')arr.sort((a,b)=>b.txns.length-a.txns.length);
+  else if(sort==='token')arr.sort((a,b)=>nameFn(a).localeCompare(nameFn(b)));
+  else arr.sort((a,b)=>b.abs-a.abs);
+}
+function sid(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36);}
+/* transactions visible on the Categorise tab after the filters */
+function catTxns(){
+  const filter=document.getElementById('cluster-filter').value;
+  const srch=document.getElementById('cluster-search').value.trim().toLowerCase();
+  const accF=document.getElementById('cluster-account-filter').value;
+  const dir=document.getElementById('cluster-direction').value;
+  let t=state.transactions;
+  if(accF)t=t.filter(x=>x.accountId===accF);
+  if(dir==='debit')t=t.filter(x=>x.amount<0);
+  if(dir==='credit')t=t.filter(x=>x.amount>0);
+  if(filter==='uncategorised')t=t.filter(x=>x.status==='uncategorised');
+  if(filter==='categorised')t=t.filter(x=>x.status!=='uncategorised');
+  if(srch)t=t.filter(x=>(x.descriptionNormalised||'').toLowerCase().includes(srch)||(x.merchantToken||'').toLowerCase().includes(srch)||(x.descriptionRaw||'').toLowerCase().includes(srch));
+  return t;
+}
+function buildClusters(txns,sort){
+  const map={};txns.forEach(t=>{const k=t.merchantToken||'(blank)';if(!map[k])map[k]=[];map[k].push(t);});
+  const cl=Object.entries(map).map(([token,ts])=>{
+    const total=ts.reduce((s,t)=>s+t.amount,0);
+    return{token,txns:ts,total,abs:Math.abs(total),uc:ts.filter(t=>t.status==='uncategorised').length,...catSummary(ts)};
+  });
+  sortEntries(cl,sort,c=>c.token);
+  return cl;
+}
+
+function buildSeries(accF,dir){
+  let txns=state.transactions;
+  if(accF)txns=txns.filter(t=>t.accountId===accF);
+  if(dir==='debit')txns=txns.filter(t=>t.amount<0);
+  if(dir==='credit')txns=txns.filter(t=>t.amount>0);
+  const map={};txns.forEach(t=>{const k=t.descriptionNormalised+'\x00'+t.amount;if(!map[k])map[k]=[];map[k].push(t);});
+  return Object.values(map).filter(txns=>{if(txns.length<3)return false;return new Set(txns.map(t=>t.date.slice(0,7))).size>=2;}).map(txns=>{
+    const months=new Set(txns.map(t=>t.date.slice(0,7)));
+    return{norm:txns[0].descriptionNormalised,amount:txns[0].amount,txns,total:txns.reduce((s,t)=>s+t.amount,0),months:months.size,uc:txns.filter(t=>t.status==='uncategorised').length};
+  }).sort((a,b)=>Math.abs(b.amount)*b.txns.length-Math.abs(a.amount)*a.txns.length);
+}
+
+function updProgress(){
+  const txns=state.transactions,n=txns.length;
+  if(!n){['progress-text','cat-progress-badge','progress-query-text'].forEach(id=>{const e=document.getElementById(id);if(e)e.textContent='';});const pb=document.getElementById('progress-bar');if(pb)pb.style.width='0%';return;}
+  const done=txns.filter(t=>t.status!=='uncategorised').length,pct=Math.round(done/n*100);
+  const q=txns.filter(t=>t.reviewFlag==='query').length;
+  document.getElementById('progress-text').textContent=`${done} of ${n} categorised (${pct}%)`;
+  document.getElementById('progress-bar').style.width=pct+'%';
+  document.getElementById('cat-progress-badge').textContent=pct+'%';
+  document.getElementById('progress-query-text').textContent=q?`\u2691 ${q} flagged`:'';
+}
+
+function catOpts(sel){
+  const tradeCC=CATEGORIES.filter(c=>c.group==='trade');
+  const groups=[
+    {l:'Income',cc:CATEGORIES.filter(c=>c.group==='income')},
+    {l:'Trade expenses (ITR12)',cc:tradeCC},
+    {l:'Commission expenses (ITR12)',cc:tradeCC},
+    {l:'Rental expenses',cc:CATEGORIES.filter(c=>c.group==='rental')},
+    {l:'Personal',cc:CATEGORIES.filter(c=>c.group==='personal')},
+    {l:'Other',cc:CATEGORIES.filter(c=>c.group==='other')},
+  ];
+  return'<option value="">-- assign --</option>'+groups.map(g=>`<optgroup label="${g.l}">${g.cc.map(c=>`<option value="${c.id}"${c.id===sel?' selected':''}>${esc(c.label)}</option>`).join('')}</optgroup>`).join('');
+}
+
+function assignCluster(rk,onlyUC){
+  const reg=_CR[rk];if(!reg)return;
+  const sel=document.getElementById('bulk-sel-'+rk);
+  const catId=sel?sel.value:'';if(!catId){if(sel)sel.focus();return;}
+  let ch=0;
+  state.transactions.forEach(t=>{
+    if(t.merchantToken!==reg.token)return;
+    if(onlyUC&&t.status!=='uncategorised')return;
+    t.allocations=[{amount:t.amount,categoryId:catId,notes:''}];t.status='categorised';ch++;
+  });
+  if(ch){markDirty();afterAssign(rk);}
+}
+
+function assignSeries(rk){
+  const reg=_SR[rk];if(!reg)return;
+  const sel=document.getElementById('bulk-sel-'+rk);
+  const catId=sel?sel.value:'';if(!catId){if(sel)sel.focus();return;}
+  let ch=0;
+  state.transactions.forEach(t=>{
+    if(t.descriptionNormalised!==reg.norm||t.amount!==reg.amount)return;
+    if(t.status!=='uncategorised')return;
+    t.allocations=[{amount:t.amount,categoryId:catId,notes:''}];t.status='categorised';ch++;
+  });
+  if(ch){markDirty();afterAssign(rk);}
+}
+
+function assignSingle(id,catId){
+  if(!catId)return;
+  const t=state.transactions.find(t=>t.id===id);if(!t)return;
+  t.allocations=[{amount:t.amount,categoryId:catId,notes:''}];t.status='categorised';
+  markDirty();afterAssign(null);
+}
+
+/* afterAssign — called after any categorisation action on the Categorise tab */
+
+function afterAssign(assignedRk){
+  const wasCluster=!!(assignedRk&&(_CR[assignedRk]||_SR[assignedRk]));
+  updProgress();updateTxnTable();renderSummary();
+  renderCatTab();
+  // Working through unmatched merchants: open the next one automatically
+  if(wasCluster&&document.getElementById('cluster-filter').value==='uncategorised'){
+    const d=document.querySelector('#cluster-list .cluster-detail'),r=document.querySelector('#cluster-list .cluster-row');
+    if(d&&r){d.classList.add('open');r.classList.add('expanded');}
+  }
+}
+
+/* ---- merchant groups on the Categorise tab ---- */
+const _GR={},_grpTick=new Map();let _openAfter=null;
+function isTicked(t){return _grpTick.has(t.id)?_grpTick.get(t.id):t.status==='uncategorised';}
+function updGrpBtn(rk){
+  const reg=_GR[rk],b=document.getElementById('grp-btn-'+rk);
+  if(reg&&b)b.textContent='Assign ticked ('+reg.txns.filter(isTicked).length+')';
+}
+function assignGroup(rk){
+  const reg=_GR[rk];if(!reg)return;
+  const sel=document.getElementById('bulk-sel-'+rk);
+  const catId=sel?sel.value:'';if(!catId){if(sel)sel.focus();return;}
+  const targets=reg.txns.filter(isTicked);if(!targets.length)return;
+  targets.forEach(t=>{t.allocations=[{amount:t.amount,categoryId:catId,notes:''}];t.status='categorised';_grpTick.delete(t.id);});
+  markDirty();afterAssign(rk);
+}
+function addToGroup(rk){
+  const reg=_CR[rk];if(!reg)return;
+  const name=document.getElementById('gname-'+rk).value.trim();
+  const gs=document.getElementById('gsel-'+rk);let gid=gs.value;
+  if(!name)return;
+  if(!gid){gs.focus();return;}
+  if(gid==='__new__'){const l=(prompt('New group name:')||'').trim();if(!l)return;const g=mlAddGroup(l);if(!g)return;gid=g.id;}
+  _openAfter='cd-grp-'+gid;
+  if(!mlAddName(gid,name))_openAfter=null;
+}
+function groupCard(e,rk){
+  const g=e.g,pid='grp-'+g.id,ts=e.txns,ac=e.total<0?'amt-neg':'amt-pos';
+  const un=e.uc>0?`<span style="color:var(--amber);font-size:11px">${e.uc} uncategorised</span>`:`<span style="color:var(--green);font-size:11px">✓ done</span>`;
+  const cb=e.catState==='uniform'?`<span class="cat-badge-assigned">${esc(catLabel(e.uni))}</span>`:e.catState==='mixed'?'<span class="cat-badge-mixed">Mixed</span>':'<span class="cat-badge-none">--</span>';
+  const n=ts.filter(isTicked).length;
+  const rows=ts.map(t=>{
+    const ic=t.status!=='uncategorised',cv=t.allocations[0]?t.allocations[0].categoryId:'';
+    return`<tr class="${ic?'already-cat':''}"><td><input type="checkbox" class="grp-chk" data-txnid="${esc(t.id)}" data-regkey="${rk}"${isTicked(t)?' checked':''}></td><td>${t.date}</td><td style="font-size:10px;color:var(--gray-mid)">${esc(accLabel(t.accountId).slice(0,10))}</td><td title="${esc(t.descriptionNormalised)}">${esc(t.descriptionNormalised.slice(0,48))}</td><td class="text-right ${t.amount<0?'amt-neg':'amt-pos'}">${fmtR(t.amount)}</td><td><select class="txn-cat-sel" data-txnid="${esc(t.id)}" style="font-size:11px;padding:2px 4px;border:1px solid #ccc;border-radius:3px;width:170px">${catOpts(cv)}</select></td><td>${t.reviewFlag==='query'?'<span class="review-query">&#9873;</span>':''}${ic?'<span class="status-badge status-categorised">done</span>':''}</td></tr>`;
+  }).join('');
+  return`<div class="cluster-list"><div class="cluster-row" id="cr-${pid}" data-toggleid="${pid}"><div class="cluster-token">${esc(g.label)}<div class="sub">${ts.length} txn${ts.length!==1?'s':''} · ${un}</div></div><div class="cluster-count">${ts.length}</div><div class="cluster-total ${ac}">${fmtR(e.total)}</div><div class="cluster-cat">${cb}</div><div class="cluster-expand">▼</div></div><div class="cluster-detail" id="cd-${pid}"><div class="cluster-assign-row"><label>Assign to:</label><select id="bulk-sel-${rk}" style="flex:1;max-width:250px;font-size:13px;padding:5px 8px;border:1px solid #ccc;border-radius:4px">${catOpts(e.uni||'')}</select><button class="btn btn-primary btn-sm" id="grp-btn-${rk}" data-action="assign-group" data-regkey="${rk}">Assign ticked (${n})</button></div><table class="cluster-mini-table"><thead><tr><th style="width:26px"><input type="checkbox" class="grp-chk-all" data-regkey="${rk}"${n===ts.length?' checked':''}></th><th style="width:88px">Date</th><th style="width:88px">Account</th><th>Description</th><th class="text-right" style="width:88px">Amount</th><th style="width:175px">Category</th><th style="width:65px"></th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+}
+
+/* mini table: pass showOnlyUncategorised to hide done rows when filter is active */
+function miniTable(txns,showOnlyUncat){
+  const rows=txns
+    .filter(t=>!showOnlyUncat||t.status==='uncategorised')
+    .map(t=>{
+      const ic=t.status!=='uncategorised',cv=t.allocations[0]?t.allocations[0].categoryId:'';
+      return`<tr class="${ic?'already-cat':''}"><td>${t.date}</td><td style="font-size:10px;color:var(--gray-mid)">${esc(accLabel(t.accountId).slice(0,10))}</td><td title="${esc(t.descriptionNormalised)}">${esc(t.descriptionNormalised.slice(0,48))}</td><td class="text-right ${t.amount<0?'amt-neg':'amt-pos'}">${fmtR(t.amount)}</td><td><select class="txn-cat-sel" data-txnid="${esc(t.id)}" style="font-size:11px;padding:2px 4px;border:1px solid #ccc;border-radius:3px;width:170px">${catOpts(cv)}</select></td><td>${t.reviewFlag==='query'?'<span class="review-query">&#9873;</span>':''}${ic?'<span class="status-badge status-categorised">done</span>':''}</td></tr>`;
+    }).join('');
+  if(!rows)return`<div style="padding:8px 0;font-size:12px;color:var(--green)">&#10003; All transactions in this cluster are categorised.</div>`;
+  return`<table class="cluster-mini-table"><thead><tr><th style="width:88px">Date</th><th style="width:88px">Account</th><th>Description</th><th class="text-right" style="width:88px">Amount</th><th style="width:175px">Category</th><th style="width:65px"></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function oneCluster(pid,label,txns,total,uc,catState,uni,rk,isSeries,showOnlyUncat){
+  const ac=total<0?'amt-neg':'amt-pos';
+  const un=uc>0?`<span style="color:var(--amber);font-size:11px">${uc} uncategorised</span>`:`<span style="color:var(--green);font-size:11px">✓ done</span>`;
+  const sg=uni||(txns[0]&&txns[0].allocations[0]?txns[0].allocations[0].categoryId:'');
+  const cb=catState==='uniform'?`<span class="cat-badge-assigned">${esc(catLabel(uni))}</span>`:catState==='mixed'?'<span class="cat-badge-mixed">Mixed</span>':'<span class="cat-badge-none">--</span>';
+  // label may contain safe HTML (Unicode emoji + esc'd text) — use as-is for series, esc for plain token
+  const labelHtml=isSeries?label:esc(label);
+  const addRow=isSeries?'':`<div class="cluster-assign-row"><label>Add name to group:</label><input id="gname-${rk}" value="${esc(label)}" style="max-width:200px;font-size:13px;padding:5px 8px"><select id="gsel-${rk}" style="max-width:200px;font-size:13px;padding:5px 8px;border:1px solid #ccc;border-radius:4px"><option value="">-- group --</option>${mlGroupOpts()}<option value="__new__">+ New group...</option></select><button class="btn btn-secondary btn-sm" data-action="add-to-group" data-regkey="${rk}">Add</button></div>`;
+  return`<div class="cluster-list"><div class="cluster-row" id="cr-${pid}" data-toggleid="${pid}"><div class="cluster-token">${labelHtml}<div class="sub">${txns.length} txn${txns.length!==1?'s':''} · ${un}</div></div><div class="cluster-count">${txns.length}</div><div class="cluster-total ${ac}">${isSeries?fmtR(txns[0].amount)+' each':fmtR(total)}</div><div class="cluster-cat">${cb}</div><div class="cluster-expand">▼</div></div><div class="cluster-detail" id="cd-${pid}"><div class="cluster-assign-row"><label>Assign to:</label><select id="bulk-sel-${rk}" style="flex:1;max-width:250px;font-size:13px;padding:5px 8px;border:1px solid #ccc;border-radius:4px">${catOpts(sg)}</select><button class="btn btn-primary btn-sm" data-action="${isSeries?'assign-series':'assign-cluster'}" data-regkey="${rk}" data-uncat="1">Apply to ${uc} uncategorised</button>${!isSeries?`<button class="btn btn-secondary btn-sm" data-action="assign-cluster" data-regkey="${rk}" data-uncat="0">Re-assign all ${txns.length}</button>`:''}</div>${addRow}${miniTable(txns,showOnlyUncat)}</div></div>`;
+}
+
+/* updBatchBar and assignBatch are defined earlier in the Transactions batch section */
+
+function renderCatTab(){
+  const has=state.transactions.length>0;
+  document.getElementById('cat-empty').style.display=has?'none':'block';
+  document.getElementById('cat-content').style.display=has?'block':'none';
+  if(!has)return;
+  updProgress();
+  const openIds=new Set();
+  document.querySelectorAll('#cat-content .cluster-detail.open').forEach(el=>openIds.add(el.id));
+  if(_openAfter){openIds.add(_openAfter);_openAfter=null;}
+  const sort=document.getElementById('cluster-sort').value;
+  const filter=document.getElementById('cluster-filter').value;
+  const accF=document.getElementById('cluster-account-filter').value;
+  const dir=document.getElementById('cluster-direction').value;
+  const showOnlyUncat=filter==='uncategorised';
+  Object.keys(_CR).forEach(k=>delete _CR[k]);Object.keys(_SR).forEach(k=>delete _SR[k]);Object.keys(_GR).forEach(k=>delete _GR[k]);
+  // Recurring series
+  const series=buildSeries(accF,dir);
+  const filteredSeries = filter==='uncategorised' ? series.filter(s=>s.uc>0)
+                       : filter==='categorised'   ? series.filter(s=>s.uc===0)
+                       : series;
+  const rs=document.getElementById('recurring-section');
+  document.getElementById('recurring-badge-count').textContent=filteredSeries.length;
+  if(filteredSeries.length>0){
+    rs.style.display='block';
+    document.getElementById('recurring-list').innerHTML=filteredSeries.map(s=>{
+      const pid='rec-'+sid(s.norm+'|'+s.amount),rk=_rk();_SR[rk]={norm:s.norm,amount:s.amount};
+      const{catState,uni}=catSummary(s.txns);
+      return oneCluster(pid,`🔁 ${s.norm.slice(0,48)} · ${s.txns.length}× · ${s.months} months`,s.txns,s.total,s.uc,catState,uni,rk,true,showOnlyUncat);
+    }).join('');
+  }else{rs.style.display='none';}
+  // Split visible transactions into merchant groups and unmatched
+  const txns=catTxns(),idx=mlIndex(),byG=new Map(),rest=[];
+  txns.forEach(t=>{const g=mlMatch(t,idx);if(g){if(!byG.has(g.id))byG.set(g.id,{g,txns:[]});byG.get(g.id).txns.push(t);}else rest.push(t);});
+  const ents=[...byG.values()].map(e=>{const total=e.txns.reduce((s,t)=>s+t.amount,0);return{...e,total,abs:Math.abs(total),uc:e.txns.filter(t=>t.status==='uncategorised').length,...catSummary(e.txns)};});
+  sortEntries(ents,sort,e=>e.g.label);
+  document.getElementById('grp-badge-count').textContent=ents.length;
+  document.getElementById('group-list').innerHTML=ents.length?ents.map(e=>{const rk=_rk();_GR[rk]={gid:e.g.id,txns:e.txns};return groupCard(e,rk);}).join(''):'<div class="text-muted" style="text-align:center;padding:16px">No transactions match a merchant group. Add names on the Merchants tab.</div>';
+  const clusters=buildClusters(rest,sort);
+  document.getElementById('all-clusters-badge-count').textContent=clusters.length;
+  document.getElementById('cluster-list').innerHTML=clusters.length?clusters.map(c=>{
+    const pid='cl-'+sid(c.token),rk=_rk();_CR[rk]={token:c.token};
+    return oneCluster(pid,c.token,c.txns,c.total,c.uc,c.catState,c.uni,rk,false,false);
+  }).join(''):'<div class="text-muted" style="text-align:center;padding:24px">Nothing unmatched.</div>';
+  openIds.forEach(id=>{const el=document.getElementById(id);if(el){el.classList.add('open');const r=document.getElementById('cr-'+id.slice(3));if(r)r.classList.add('expanded');}});
+}
+
+document.getElementById('cat-content').addEventListener('click',function(e){
+  const tr=e.target.closest('[data-toggleid]');
+  if(tr&&!e.target.closest('select')&&!e.target.closest('button')&&!e.target.closest('input')){
+    const pid=tr.dataset.toggleid;const d=document.getElementById('cd-'+pid),r=document.getElementById('cr-'+pid);
+    if(d&&r){const o=d.classList.contains('open');d.classList.toggle('open',!o);r.classList.toggle('expanded',!o);}return;
+  }
+  const btn=e.target.closest('button[data-action]');
+  if(btn){const a=btn.dataset.action,rk=btn.dataset.regkey,uo=btn.dataset.uncat==='1';if(a==='assign-cluster')assignCluster(rk,uo);if(a==='assign-series')assignSeries(rk);if(a==='assign-group')assignGroup(rk);if(a==='add-to-group')addToGroup(rk);}
+});
+document.getElementById('cat-content').addEventListener('change',function(e){
+  const s=e.target.closest('select.txn-cat-sel');if(s&&s.dataset.txnid){assignSingle(s.dataset.txnid,s.value);return;}
+  const c=e.target.closest('input.grp-chk');
+  if(c){_grpTick.set(c.dataset.txnid,c.checked);updGrpBtn(c.dataset.regkey);return;}
+  const a=e.target.closest('input.grp-chk-all');
+  if(a){const reg=_GR[a.dataset.regkey];if(!reg)return;reg.txns.forEach(t=>_grpTick.set(t.id,a.checked));a.closest('.cluster-detail').querySelectorAll('input.grp-chk').forEach(i=>i.checked=a.checked);updGrpBtn(a.dataset.regkey);}
+});
+
+/* ---- MERCHANT LIBRARY ---- */
+const ML_KEY='tutin-merchant-library-v1';
+function mlMk(label,names){return{id:'mg-'+(label.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||Date.now().toString(36)),label,active:true,names:names.map(n=>({text:n,active:true}))};}
+function mlSeed(){return{fileType:'tutin-merchant-library',schemaVersion:'1.0.0',groups:[
+  mlMk('Groceries',['WOOLWORTHS','WOOLIES','SPAR','PICK N PAY','PNP','CHECKERS','SHOPRITE','USAVE','FOOD LOVERS','BOXER','OK FOODS','MAKRO']),
+  mlMk('Service stations',['SASOL','SHELL','TOTAL','ONE STOP','ENGEN','CALTEX','ASTRON','PUMA ENERGY']),
+  mlMk('Restaurants and takeaways',['KFC','MCDONALD','NANDO','STEERS','WIMPY','DEBONAIRS','SPUR','OCEAN BASKET','MUGG & BEAN','VIDA E CAFFE','CHICKEN LICKEN','FISHAWAY','ROMANS PIZZA','UBER EATS','MR D FOOD']),
+  mlMk('Pharmacies',['CLICKS','DIS-CHEM','DISCHEM','MEDIRITE']),
+  mlMk('Telecoms',['VODACOM','MTN','TELKOM','CELL C','AFRIHOST','VUMATEL','OPENSERVE']),
+  mlMk('Hardware',['BUILDERS WAREHOUSE','BUILDERS EXPRESS','CASHBUILD','MICA HARDWARE']),
+  mlMk('Online shopping',['TAKEALOT','AMAZON','TEMU','SHEIN','BIDORBUY'])
+]};}
+function mlNormalise(obj){
+  if(!obj||obj.fileType!=='tutin-merchant-library'||!Array.isArray(obj.groups))throw new Error('Not a Tutin merchant library file.');
+  const used=new Set();
+  const groups=obj.groups.map(g=>{
+    let id=String(g.id||'').trim()||('mg-'+Date.now().toString(36));
+    while(used.has(id))id+='x';used.add(id);
+    const names=(Array.isArray(g.names)?g.names:[]).map(n=>typeof n==='string'?{text:n,active:true}:{text:String(n&&n.text||''),active:!n||n.active!==false}).filter(n=>n.text.trim());
+    return{id,label:String(g.label||id),active:g.active!==false,names};
+  });
+  return{fileType:'tutin-merchant-library',schemaVersion:obj.schemaVersion||'1.0.0',groups};
+}
+let merchantLib=mlSeed(),mlDirty=false,mlHandle=null,mlSource='shared list';
+function mlCache(){if(window.mlQueueSave)window.mlQueueSave();}
+function mlChanged(){mlDirty=true;mlCache();renderMerchants();renderCatTab();}
+function mlIndex(){return merchantLib.groups.filter(g=>g.active).map(g=>({g,names:g.names.filter(n=>n.active&&n.text.trim()).map(n=>n.text.trim().toUpperCase())})).filter(e=>e.names.length);}
+function mlMatch(t,idx){const d=(t.descriptionNormalised||t.descriptionRaw||'').toUpperCase();for(const e of idx){if(e.names.some(n=>d.includes(n)))return e.g;}return null;}
+function mlGroupOpts(){return merchantLib.groups.filter(g=>g.active).map(g=>`<option value="${esc(g.id)}">${esc(g.label)}</option>`).join('');}
+function mlAddGroup(label){
+  label=(label||'').trim();if(!label)return null;
+  if(merchantLib.groups.some(g=>g.label.toUpperCase()===label.toUpperCase())){alert('A group called "'+label+'" already exists.');return null;}
+  const g=mlMk(label,[]);while(merchantLib.groups.some(x=>x.id===g.id))g.id+='x';
+  merchantLib.groups.push(g);mlChanged();return g;
+}
+function mlAddName(gid,text){
+  text=(text||'').trim();if(!text)return false;
+  const up=text.toUpperCase(),grp=merchantLib.groups.find(g=>g.id===gid);if(!grp)return false;
+  for(const g of merchantLib.groups){
+    const n=g.names.find(n=>n.text.trim().toUpperCase()===up);
+    if(n){
+      if(g.id===gid){if(n.active){alert('"'+text+'" is already in this group.');return false;}n.active=true;mlChanged();return true;}
+      alert('"'+text+'" is already in the group "'+g.label+'".');return false;
+    }
+  }
+  grp.names.push({text,active:true});mlChanged();return true;
+}
+function renderMerchants(){
+  const el=document.getElementById('mer-list');if(!el)return;
+  const q=document.getElementById('mer-search').value.trim().toUpperCase();
+  const act=merchantLib.groups.filter(g=>g.active).length;
+  document.getElementById('mer-status').textContent=`Source: ${mlSource} · ${merchantLib.groups.length} groups (${act} active)`+(mlDirty?' · saving…':' · saved');
+  const gs=merchantLib.groups.filter(g=>!q||g.label.toUpperCase().includes(q)||g.names.some(n=>n.text.toUpperCase().includes(q)));
+  el.innerHTML=gs.length?gs.map(g=>`<div class="mer-group${g.active?'':' mer-off'}" data-gid="${esc(g.id)}"><div class="mer-head"><input class="mer-label" data-act="rename" value="${esc(g.label)}"><label><input type="checkbox" data-act="toggle-group"${g.active?' checked':''}> Active</label></div><div class="mer-names">${g.names.map((n,i)=>`<span class="mer-chip${n.active?'':' mer-off'}"><span class="mer-txt">${esc(n.text)}</span><button data-act="toggle-name" data-i="${i}" title="${n.active?'Make inactive':'Make active'}">${n.active?'&times;':'&#8635;'}</button></span>`).join('')||'<span class="text-muted">No names yet.</span>'}</div><div class="mer-add"><input class="mer-newname" placeholder="Add name..."><button class="btn btn-secondary btn-sm" data-act="add-name">Add</button></div></div>`).join(''):'<div class="text-muted" style="padding:12px">No groups match.</div>';
+}
+document.getElementById('mer-search').addEventListener('input',renderMerchants);
+document.getElementById('mer-addgroup').addEventListener('click',()=>{const i=document.getElementById('mer-newgroup');if(mlAddGroup(i.value))i.value='';});
+document.getElementById('mer-newgroup').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('mer-addgroup').click();});
+document.getElementById('tab-merchants').addEventListener('click',function(e){
+  const b=e.target.closest('button[data-act]');if(!b)return;
+  const box=b.closest('.mer-group');const g=box&&merchantLib.groups.find(x=>x.id===box.dataset.gid);if(!g)return;
+  if(b.dataset.act==='toggle-name'){const n=g.names[+b.dataset.i];if(n){n.active=!n.active;mlChanged();}}
+  if(b.dataset.act==='add-name'){const i=box.querySelector('.mer-newname');if(mlAddName(g.id,i.value))renderMerchants();}
+});
+document.getElementById('tab-merchants').addEventListener('change',function(e){
+  const i=e.target.closest('input[data-act]');if(!i)return;
+  const box=i.closest('.mer-group');const g=box&&merchantLib.groups.find(x=>x.id===box.dataset.gid);if(!g)return;
+  if(i.dataset.act==='rename'){const v=i.value.trim();if(v)g.label=v;mlChanged();}
+  if(i.dataset.act==='toggle-group'){g.active=i.checked;mlChanged();}
+});
+document.getElementById('tab-merchants').addEventListener('keydown',function(e){
+  if(e.key==='Enter'&&e.target.classList.contains('mer-newname')){const box=e.target.closest('.mer-group');if(box)box.querySelector('button[data-act="add-name"]').click();}
+});
+/* ---- BUILD / SAVE / OPEN ---- */
+function buildObj(){
+  const now=nowISO();
+  return{fileType:'tax-working-paper-engagement',schemaVersion:SCHEMA_VERSION,producedBy:PRODUCED_BY,categorySetVersion:CATEGORY_SET_VERSION,
+    engagement:{clientName:document.getElementById('m-clientName').value.trim(),clientIdentifier:document.getElementById('m-clientId').value.trim(),clientIdentifierType:document.getElementById('m-clientIdType').value,taxYear:document.getElementById('m-taxYear').value.trim(),periodStart:document.getElementById('m-periodStart').value,periodEnd:document.getElementById('m-periodEnd').value,practitioner:document.getElementById('m-practitioner').value.trim(),practitionerRegistration:document.getElementById('m-practReg').value.trim(),createdAt:(state.engagement&&state.engagement.createdAt)||now,lastModifiedAt:now},
+    accounts:state.accounts,streams:state.streams,irp5s:state.irp5s,transactions:state.transactions,apportionment:state.apportionment,rules:state.rules,categories:CATEGORIES.map(c=>({id:c.id,label:c.label,kind:c.kind,group:c.group})),notes:'',extensions:{}};
+}
+function toJson(obj){return JSON.stringify(obj,(k,v)=>{if(v&&typeof v==='object'&&!Array.isArray(v))return Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]]));return v;},2);}
+function validateObj(obj){
+  const e=[];
+  if(!obj.schemaVersion||!obj.schemaVersion.match(/^1\.[012]\./))e.push('schemaVersion must be 1.0.x, 1.1.x or 1.2.x');
+  if(obj.fileType!=='tax-working-paper-engagement')e.push('Invalid fileType');
+  (obj.transactions||[]).forEach((t,i)=>{
+    if(!VALID_ENUMS.status.includes(t.status))e.push(`Txn ${i}: invalid status`);
+    if(!VALID_ENUMS.reviewFlag.includes(t.reviewFlag))e.push(`Txn ${i}: invalid reviewFlag`);
+    if(!Number.isInteger(t.amount))e.push(`Txn ${i}: amount not integer`);
+    if(t.allocations.length){const s=t.allocations.reduce((s,a)=>s+a.amount,0);if(s!==t.amount)e.push(`Txn ${i}: alloc sum ${s} != ${t.amount}`);}
+  });
+  return e;
+}
+function promptFile(){return new Promise(res=>{const i=document.createElement('input');i.type='file';i.accept='.json';i.onchange=async()=>res(i.files[0]?await i.files[0].text():null);i.click();});}
+function refreshAll(){
+  renderAccList();renderStreamList();renderIrp5List();populateAccSels();renderAccBalances();
+  updateTxnTable();updTxnBadge();popCatFilter();popStreamFilter();renderCatTab();renderSummary();
+  updRulesBanner();refreshPreview();
+}
+function refreshPreview(){const obj=buildObj(),json=toJson(obj);document.getElementById('json-preview').textContent=json.length>8000?json.slice(0,8000)+'\n\n...(truncated)':json;document.getElementById('validation-result').style.display='none';}
+function updRulesBanner(){const b=document.getElementById('rules-banner');if(state.rulesLibrary&&state.rulesLibrary.rules&&state.rulesLibrary.rules.length){b.textContent=`Rules library: ${state.rulesLibrary.rules.length} rules loaded`;b.className='has-rules';}else{b.textContent='No rules library loaded';b.className='no-rules';}}
+function switchTab(name){
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+  document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+name));
+  if(name==='export')refreshPreview();if(name==='summary')renderSummary();
+  if(name==='transactions')updateTxnTable();if(name==='categorise')renderCatTab();
+  if(name==='apportion')renderApportion();if(name==='merchants')renderMerchants();if(name==='setup'){renderAccList();renderStreamList();renderIrp5List();}
+}
+
+/* ---- CSV + DUPLICATES ---- */
+let _pCSV=null,_dupP={unique:[],dups:[]};
+function showPreview(prep){
+  _pCSV=prep;
+  document.getElementById('drop-zone').style.display='none';
+  document.getElementById('preview-info').textContent=`${prep.filename} -- ${prep.data.length} data rows. First 5:`;
+  document.getElementById('preview-table-wrap').innerHTML=`<table><thead><tr>${prep.all[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${prep.data.slice(0,5).map(r=>`<tr>${r.map(c=>`<td>${esc(c.slice(0,60))}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  document.getElementById('preview-section').style.display='block';
+}
+function cancelImp(){_pCSV=null;document.getElementById('preview-section').style.display='none';document.getElementById('drop-zone').style.display='';document.getElementById('csv-file-input').value='';}
+async function confirmImp(){
+  if(!_pCSV)return;
+  const accId=document.getElementById('import-account-sel').value;
+  if(!accId){alert('Please select an account to import into (add one on the Setup tab).');return;}
+  let txns;try{txns=buildTxns(_pCSV,accId);}catch(e){alert('Import error: '+e.message);return;}
+  const badD=txns.filter(t=>!/^\d{4}-\d{2}-\d{2}$/.test(t.date||''));
+  if(badD.length){alert('Import stopped: '+badD.length+' row(s) have a date the engine cannot read (first: "'+(badD[0].date||'')+'" on line '+badD[0].sourceLineNumber+'). Nothing was imported.');return;}
+  document.getElementById('preview-section').style.display='none';document.getElementById('drop-zone').style.display='';
+  const{unique,dups}=findDups(txns);
+  if(dups.length>0){_dupP={unique,dups};showDupModal();}else{completeImp(txns,accId);}
+}
+function completeImp(txns,accId){
+  state.transactions=state.transactions.concat(txns);
+  const acc=state.accounts.find(a=>a.id===accId);
+  if(acc){const lb=[...txns].reverse().find(t=>t.runningBalance!==null);if(lb)acc.closingBalance=lb.runningBalance;}
+  recompAll();markDirty();updateTxnTable();updTxnBadge();renderAccBalances();renderSummary();renderCatTab();
+  const fees=txns.filter(t=>t.allocations.length>0).length,q=txns.filter(t=>t.reviewFlag==='query').length;
+  const acc2=state.accounts.find(a=>a.id===accId);const ok=acc2&&acc2.balanceCheckPassed;
+  document.getElementById('import-stats').innerHTML=`<span class="import-stat stat-blue">${txns.length} transactions imported</span><span class="import-stat stat-amber">${fees} fee rows auto-assigned to Bank charges</span><span class="import-stat stat-red">${q} auto-flagged as Query</span><span class="import-stat stat-${ok?'green':'amber'}">Balance: ${ok?'&#10003; pass':'-- enter opening balance on Import tab'}</span>`;
+  document.getElementById('import-result').style.display='block';
+}
+function showDupModal(){
+  document.getElementById('dup-info').textContent=`${_dupP.dups.length} possible duplicate${_dupP.dups.length!==1?'s':''} found.`;
+  document.getElementById('dup-tbody').innerHTML=_dupP.dups.map((t,i)=>`<tr id="dr-${i}"><td>${t.date}</td><td title="${esc(t.descriptionRaw)}">${esc(t.descriptionRaw.slice(0,60))}</td><td class="text-right ${t.amount<0?'amt-neg':'amt-pos'}">${fmtR(t.amount)}</td><td style="text-align:center"><button class="btn btn-secondary" style="font-size:11px;padding:3px 8px" onclick="setDA(${i},'skip')">Skip</button> <button class="btn btn-primary" style="font-size:11px;padding:3px 8px" onclick="setDA(${i},'keep')">Keep</button></td></tr>`).join('');
+  document.getElementById('dup-modal').classList.add('open');
+}
+function setDA(i,a){const r=document.getElementById('dr-'+i);r.style.background=a==='keep'?'#d1e7dd':'#f8d7da';_dupP.dups[i]._action=a;}
+function closeDup(){document.getElementById('dup-modal').classList.remove('open');}
+
+/* ---- WIRING ---- */
+document.querySelectorAll('.tab-btn').forEach(b=>b.addEventListener('click',()=>switchTab(b.dataset.tab)));
+['m-clientName','m-clientId','m-clientIdType','m-taxYear','m-periodStart','m-periodEnd','m-practitioner','m-practReg'].forEach(id=>{const el=document.getElementById(id);if(el){el.addEventListener('change',markDirty);el.addEventListener('input',markDirty);}});
+const dz=document.getElementById('drop-zone'),fi=document.getElementById('csv-file-input');
+dz.addEventListener('click',()=>fi.click());
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('drag-over');});
+dz.addEventListener('dragleave',()=>dz.classList.remove('drag-over'));
+dz.addEventListener('drop',async e=>{e.preventDefault();dz.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f)await handleCSV(f);});
+fi.addEventListener('change',async()=>{if(fi.files[0])await handleCSV(fi.files[0]);});
+async function handleCSV(f){try{showPreview(prepareCSV(f.name,await f.text()));}catch(e){alert('Could not read CSV: '+e.message);}}
+document.getElementById('btn-confirm-import').addEventListener('click',confirmImp);
+document.getElementById('btn-cancel-import').addEventListener('click',cancelImp);
+document.getElementById('account-balance-list').addEventListener('change',function(e){
+  const inp=e.target;if(!inp.dataset.action||!inp.dataset.accid)return;
+  const acc=state.accounts.find(a=>a.id===inp.dataset.accid);if(!acc)return;
+  const c=parseCents(inp.value);
+  if(inp.dataset.action==='set-opening')acc.openingBalance=c;
+  if(inp.dataset.action==='set-closing')acc.closingBalance=c;
+  recompAcc(acc.id);renderAccBalances();markDirty();renderSummary();
+});
+// Populate batch cat + stream selects
+(function(){popBatchCatSel();popBatchStreamSel();})();
+['cluster-sort','cluster-filter','cluster-account-filter','cluster-direction'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener('change',renderCatTab);});
+document.getElementById('cluster-search').addEventListener('input',renderCatTab);
+/* ---- BOOT ---- */
+(function(){popCatFilter();popStreamFilter();updRulesBanner();renderAccList();renderStreamList();updateTxnTable();updTxnBadge();renderCatTab();renderSummary();refreshPreview();})();
+// Checkbox + stream dropdown delegation on transaction table
+document.getElementById('txn-tbody').addEventListener('change',function(e){
+  const chk=e.target.closest('input.txn-chk');
+  if(chk){
+    const id=chk.dataset.txnid;
+    if(chk.checked)_txnSel.add(id);else _txnSel.delete(id);
+    const row=chk.closest('tr');
+    if(row)row.classList.toggle('txn-ticked',chk.checked);
+    updBatchBar();return;
+  }
+  const sel=e.target.closest('select.txn-stream-sel');
+  if(sel){
+    const t=state.transactions.find(t=>t.id===sel.dataset.txnid);
+    if(!t)return;
+    t.streamId=sel.value||null;
+    // Update background to indicate assigned vs unassigned
+    sel.style.background=t.streamId?'#fff':'#fffbf0';
+    markDirty();renderSummary();
+  }
+});
+// Select-all checkbox
+document.getElementById('txn-chk-all').addEventListener('change',function(){
+  const checked=this.checked;
+  document.querySelectorAll('#txn-tbody input.txn-chk').forEach(chk=>{
+    chk.checked=checked;
+    const id=chk.dataset.txnid;
+    if(checked)_txnSel.add(id);else _txnSel.delete(id);
+    const row=chk.closest('tr');if(row)row.classList.toggle('txn-ticked',checked);
+  });
+  updBatchBar();
+});
+// Batch bar buttons
+document.getElementById('btn-batch-apply').addEventListener('click',assignBatch);
+document.getElementById('btn-batch-clear').addEventListener('click',function(){
+  _txnSel.clear();
+  document.querySelectorAll('#txn-tbody input.txn-chk').forEach(c=>{c.checked=false;const r=c.closest('tr');if(r)r.classList.remove('txn-ticked');});
+  const all=document.getElementById('txn-chk-all');if(all)all.checked=false;
+  updBatchBar();
+});
+['txn-search','txn-filter-account','txn-filter-status','txn-filter-flag','txn-filter-cat','txn-filter-direction','txn-filter-stream'].forEach(id=>{const el=document.getElementById(id);if(el){el.addEventListener('input',updateTxnTable);el.addEventListener('change',updateTxnTable);}});
+document.getElementById('tab-setup').addEventListener('click',function(e){
+  const btn=e.target.closest('[data-action]');if(!btn)return;
+  const{action,id,streamid}=btn.dataset;
+  if(action==='edit-account')openAccModal(id);
+  if(action==='edit-stream')openStreamModal(id);
+  if(action==='del-stream'){if(confirm('Delete this income stream?')){state.streams=state.streams.filter(s=>s.id!==id);state.irp5s=state.irp5s.filter(i=>i.streamId!==id);renderStreamList();renderIrp5List();populateAccSels();markDirty();}}
+  if(action==='save-irp5')saveIrp5(streamid);
+});
+document.getElementById('btn-add-account').addEventListener('click',()=>openAccModal(null));
+document.getElementById('btn-add-trade').addEventListener('click',()=>openStreamModal(null,'trade'));
+document.getElementById('btn-add-rental').addEventListener('click',()=>openStreamModal(null,'rental'));
+document.getElementById('btn-add-employment').addEventListener('click',()=>openStreamModal(null,'employment'));
+let _eaId=null;
+function openAccModal(id){_eaId=id;const a=id?state.accounts.find(a=>a.id===id):null;document.getElementById('account-modal-title').textContent=id?'Edit account':'Add bank account';setVal('acc-label',a?a.label:'');setVal('acc-bank',a?a.bank:'standard_bank');setVal('acc-number',a?a.accountNumberMasked:'');document.getElementById('account-modal').classList.add('open');}
+document.getElementById('account-modal-close').addEventListener('click',()=>document.getElementById('account-modal').classList.remove('open'));
+document.getElementById('btn-account-cancel').addEventListener('click',()=>document.getElementById('account-modal').classList.remove('open'));
+document.getElementById('btn-account-save').addEventListener('click',()=>{
+  const label=document.getElementById('acc-label').value.trim();if(!label){alert('Please enter an account label.');return;}
+  const bank=document.getElementById('acc-bank').value,num=document.getElementById('acc-number').value.trim();
+  if(_eaId){const a=state.accounts.find(a=>a.id===_eaId);if(a){a.label=label;a.bank=bank;a.accountNumberMasked=num;}}
+  else state.accounts.push({id:genId('acc'),label,bank,accountNumberMasked:num,openingBalance:null,closingBalance:null,computedBalance:null,balanceCheckPassed:null,balanceCheckedAt:null});
+  document.getElementById('account-modal').classList.remove('open');renderAccList();populateAccSels();renderAccBalances();markDirty();
+});
+let _esId=null;
+function openStreamModal(id,typeHint){_esId=id;const s=id?state.streams.find(s=>s.id===id):null;const type=s?s.type:typeHint||'trade';document.getElementById('stream-modal-title').textContent=(id?'Edit':'Add')+' -- '+stLabel(type);setVal('stream-label-inp',s?s.label:'');setVal('stream-notes-inp',s?s.notes:'');setVal('stream-type-inp',type);setVal('stream-edit-id',id||'');document.getElementById('stream-modal').classList.add('open');}
+document.getElementById('stream-modal-close').addEventListener('click',()=>document.getElementById('stream-modal').classList.remove('open'));
+document.getElementById('btn-stream-cancel').addEventListener('click',()=>document.getElementById('stream-modal').classList.remove('open'));
+document.getElementById('btn-stream-save').addEventListener('click',()=>{
+  const label=document.getElementById('stream-label-inp').value.trim();if(!label){alert('Please enter a label.');return;}
+  const type=document.getElementById('stream-type-inp').value,notes=document.getElementById('stream-notes-inp').value.trim(),eid=document.getElementById('stream-edit-id').value;
+  if(eid){const s=state.streams.find(s=>s.id===eid);if(s){s.label=label;s.type=type;s.notes=notes;}}
+  else state.streams.push({id:genId('stream'),type,label,notes});
+  document.getElementById('stream-modal').classList.remove('open');renderStreamList();renderIrp5List();markDirty();
+});
+function saveIrp5(sid){
+  const fields=['3601_salary','3605_annual_bonus','3606_commission','3713_travel_allowance','3714_reimbursive_travel','4001_pension_employee','4002_raf_employee','4005_medical_aid_employee','4102_paye','4472_pension_employer','4474_medical_aid_employer'];
+  let ex=state.irp5s.find(i=>i.streamId===sid);if(!ex){ex={id:genId('irp5'),streamId:sid};state.irp5s.push(ex);}
+  const stream=state.streams.find(s=>s.id===sid);ex.employerName=stream?stream.label:'';
+  fields.forEach(f=>{const el=document.getElementById(`irp5-${f}-${sid}`);if(el)ex[f]=parseCents(el.value)||0;});
+  markDirty();alert('IRP5 saved.');
+}
+document.getElementById('btn-load-rules').addEventListener('click',async()=>{
+  try{let text;if(window.showOpenFilePicker){const[fh]=await window.showOpenFilePicker({types:[{description:'Rules JSON',accept:{'application/json':['.json']}}]});text=await(await fh.getFile()).text();}else text=await promptFile();
+  if(!text)return;const lib=JSON.parse(text);if(lib.fileType!=='tutin-rules-library'){alert('Not a Tutin rules library file.');return;}
+  state.rulesLibrary=lib;document.getElementById('rules-lib-status').textContent=`${lib.rules?lib.rules.length:0} rules loaded`;updRulesBanner();}
+  catch(e){if(e.name!=='AbortError')alert('Could not load: '+e.message);}
+});
+document.getElementById('appn-account-sel').addEventListener('change',renderApportion);
+document.getElementById('btn-save-appn').addEventListener('click',saveApportion);
+document.getElementById('dup-modal-close').addEventListener('click',()=>{if(confirm('Cancel import?')){closeDup();_dupP={unique:[],dups:[]};}});
+document.getElementById('btn-dup-skip-all').addEventListener('click',()=>{const id=document.getElementById('import-account-sel').value;closeDup();completeImp(_dupP.unique,id);});
+document.getElementById('btn-dup-proceed').addEventListener('click',()=>{const id=document.getElementById('import-account-sel').value;const kept=_dupP.dups.filter(t=>t._action==='keep');const add=_dupP.unique.concat(kept);add.forEach(t=>delete t._action);closeDup();completeImp(add,id);});
+document.getElementById('btn-refresh-preview').addEventListener('click',refreshPreview);
+document.getElementById('btn-validate').addEventListener('click',()=>{const obj=buildObj();const e=validateObj(obj);const el=document.getElementById('validation-result');el.style.display='block';if(!e.length){el.className='ok';el.textContent='&#10003; Validation passed.';}else{el.className='err';el.textContent='&#10007; '+e.join('\n');}});
+document.getElementById('btn-export-json').addEventListener('click',()=>{const obj=buildObj();const json=toJson(obj);const slug=(obj.engagement.clientName||'engagement').toLowerCase().replace(/\s+/g,'-').replace(/[^a-z0-9-]/g,'');const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([json],{type:'application/json'})),download:`${slug}-${obj.engagement.taxYear||'xxxx'}.twp.json`});a.click();});
+
+/* ---- QUERY REPORT ---- */
+function getFilteredTxns(){
+  const srch=document.getElementById('txn-search').value.toLowerCase();
+  const fA=document.getElementById('txn-filter-account').value;
+  const fS=document.getElementById('txn-filter-status').value;
+  const fF=document.getElementById('txn-filter-flag').value;
+  const fC=document.getElementById('txn-filter-cat').value;
+  const fD=document.getElementById('txn-filter-direction').value;
+  let txns=state.transactions;
+  if(srch)txns=txns.filter(t=>{
+    const amtAbs=String(Math.abs(t.amount/100).toFixed(2));
+    const amtFmt=fmtR(t.amount).replace(/[R\s,\-]/g,'');
+    return t.descriptionRaw.toLowerCase().includes(srch)||
+           t.descriptionNormalised.toLowerCase().includes(srch)||
+           t.merchantToken.toLowerCase().includes(srch)||
+           amtAbs.includes(srch)||
+           amtFmt.includes(srch);
+  });
+  if(fA)txns=txns.filter(t=>t.accountId===fA);
+  if(fS)txns=txns.filter(t=>t.status===fS);
+  if(fF)txns=txns.filter(t=>t.reviewFlag===fF);
+  if(fC)txns=txns.filter(t=>t.allocations.some(a=>a.categoryId===fC));
+  if(fD==='debit')txns=txns.filter(t=>t.amount<0);
+  if(fD==='credit')txns=txns.filter(t=>t.amount>0);
+  return txns;
+}
+
+function exportQueryReport(){
+  const txns=getFilteredTxns();
+  if(!txns.length){alert('No transactions match the current filters.');return;}
+  const eng=state.engagement||{};
+  const clientName=eng.clientName||document.getElementById('m-clientName').value.trim()||'Client';
+  const taxYear=eng.taxYear||document.getElementById('m-taxYear').value.trim()||'';
+  const practitioner=eng.practitioner||document.getElementById('m-practitioner').value.trim()||'';
+  const practReg=eng.practitionerRegistration||document.getElementById('m-practReg').value.trim()||'';
+  const dateProduced=new Date().toLocaleDateString('en-ZA',{year:'numeric',month:'long',day:'numeric'});
+  function escH(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  // Group by merchantToken, sorted by abs total desc
+  const groups={};
+  txns.forEach(t=>{const k=t.merchantToken||'(unknown)';if(!groups[k])groups[k]=[];groups[k].push(t);});
+  const sorted=Object.entries(groups).sort((a,b)=>Math.abs(b[1].reduce((s,t)=>s+t.amount,0))-Math.abs(a[1].reduce((s,t)=>s+t.amount,0)));
+  // Filter description
+  const fp=[];
+  const srch=document.getElementById('txn-search').value.trim();
+  const fS=document.getElementById('txn-filter-status').value;
+  const fD=document.getElementById('txn-filter-direction').value;
+  const fF=document.getElementById('txn-filter-flag').value;
+  if(srch)fp.push(`Search: "${srch}"`);
+  if(fS)fp.push(fS.charAt(0).toUpperCase()+fS.slice(1)+' transactions');
+  if(fD==='debit')fp.push('Debits only');
+  if(fD==='credit')fp.push('Credits only');
+  if(fF==='query')fp.push('Query-flagged only');
+  const filterDesc=fp.length?fp.join(' \u00b7 '):'All transactions';
+  const grandTotal=txns.reduce((s,t)=>s+t.amount,0);
+  const groupsHtml=sorted.map(([token,rows])=>{
+    const total=rows.reduce((s,t)=>s+t.amount,0);
+    const rowsHtml=rows.map(t=>`<tr><td>${escH(t.date)}</td><td>${escH(t.descriptionNormalised)}</td><td class="amt ${t.amount<0?'neg':'pos'}">${fmtR(t.amount)}</td></tr>`).join('');
+    return`<div class="group"><div class="group-header"><span class="group-token">${escH(token)}</span><span class="group-meta">${rows.length} transaction${rows.length!==1?'s':''}</span><span class="group-total ${total<0?'neg':'pos'}">${fmtR(total)}</span></div><table><thead><tr><th style="width:100px">Date</th><th>Description</th><th style="width:120px;text-align:right">Amount</th></tr></thead><tbody>${rowsHtml}<tr class="gt"><td colspan="2" style="text-align:right;font-weight:700;padding:5px 8px;font-size:9pt">Group total</td><td class="amt ${total<0?'neg':'pos'}" style="font-weight:700;padding:5px 8px;text-align:right">${fmtR(total)}</td></tr></tbody></table></div>`;
+  }).join('');
+  const html=`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Transaction Query Schedule \u2014 ${escH(clientName)}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:11pt;color:#222;background:#fff;padding:18mm}
+.hdr{border-bottom:2.5px solid #840811;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start}
+.hdr-left h1{font-size:15pt;color:#840811;margin-bottom:3px}
+.hdr-left .sub{font-size:9pt;color:#666}
+.hdr-right{font-size:8.5pt;color:#555;text-align:right;line-height:1.7}
+.meta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:12px 0 14px}
+.meta-item label{font-weight:700;color:#777;display:block;font-size:7.5pt;text-transform:uppercase;letter-spacing:.4px}
+.meta-item span{font-size:10pt}
+.summary{background:#f5f5f5;border:1px solid #ddd;border-radius:3px;padding:7px 12px;margin-bottom:16px;font-size:9pt;display:flex;gap:20px;flex-wrap:wrap}
+.summary strong{color:#840811}
+.intro{font-size:9.5pt;color:#444;margin-bottom:18px;line-height:1.65;border-left:3px solid #840811;padding-left:10px;font-style:italic}
+.group{margin-bottom:20px;break-inside:avoid;page-break-inside:avoid}
+.group-header{display:flex;align-items:baseline;gap:10px;background:#840811;color:#fff;padding:6px 10px;border-radius:3px 3px 0 0}
+.group-token{font-weight:700;font-size:11pt;flex:1}
+.group-meta{font-size:8pt;opacity:.8}
+.group-total{font-weight:700;font-size:11pt;white-space:nowrap}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}
+th{background:#f0f0f0;padding:5px 8px;text-align:left;font-size:8.5pt;border-bottom:1px solid #ccc;color:#444}
+td{padding:4px 8px;border-bottom:1px solid #eee}
+.gt td{background:#fafafa;border-top:1px solid #bbb;font-weight:700}
+.grand{display:flex;justify-content:space-between;font-weight:700;font-size:11pt;background:#f0f0f0;border-top:2px solid #840811;padding:8px 10px;margin-top:10px}
+.amt{text-align:right}
+.neg{color:#c0392b}.pos{color:#2a7a2a}
+.footer{margin-top:20px;padding-top:8px;border-top:1px solid #ddd;font-size:8pt;color:#999;display:flex;justify-content:space-between}
+@media print{body{padding:8mm 10mm}@page{margin:12mm}.group{break-inside:avoid}}
+</style></head><body>
+<div class="hdr">
+  <div class="hdr-left">
+    <h1>Transaction Query Schedule</h1>
+    <div class="sub">For Client Response \u00b7 ${escH(filterDesc)}</div>
+  </div>
+  <div class="hdr-right"><strong>${escH(practitioner)}</strong><br>Registered Tax Practitioner<br>Reg no: ${escH(practReg)}<br>Tutin Tax</div>
+</div>
+<div class="meta">
+  <div class="meta-item"><label>Client</label><span>${escH(clientName)}</span></div>
+  <div class="meta-item"><label>Tax year</label><span>${escH(taxYear)}</span></div>
+  <div class="meta-item"><label>Date produced</label><span>${escH(dateProduced)}</span></div>
+</div>
+<div class="summary">
+  <span><strong>${txns.length}</strong> transactions</span>
+  <span><strong>${sorted.length}</strong> merchant group${sorted.length!==1?'s':''}</span>
+  <span>Grand total: <strong class="${grandTotal<0?'neg':'pos'}">${fmtR(grandTotal)}</strong></span>
+</div>
+<div class="intro">Please review the transactions below and advise whether each group relates to deductible business expenses, personal expenditure, or another category. Where a group contains both business and personal items, please indicate which specific transactions are business-related.</div>
+${groupsHtml}
+<div class="grand"><span>Grand total \u2014 ${txns.length} transaction${txns.length!==1?'s':''}</span><span class="${grandTotal<0?'neg':'pos'}">${fmtR(grandTotal)}</span></div>
+<div class="footer"><span>ITR12 Engine v0.8.0 \u2014 Confidential \u2014 ${escH(clientName)} \u2014 ${escH(taxYear)}</span><span>Produced: ${escH(dateProduced)}</span></div>
+</body></html>`;
+  const w=window.open('','_blank','width=920,height=720');
+  if(!w){alert('Please allow pop-ups for this page to open the report.');return;}
+  w.document.write(html);w.document.close();
+  setTimeout(()=>{w.focus();w.print();},500);
+}
+document.getElementById('btn-export-query').addEventListener('click',exportQueryReport);
+/* ---- EXPENSE WORKING PAPER ---- */
+function wpStreams(){
+  const {result,allStreams}=computeStreamTotals();
+  return allStreams.filter(x=>x.id!=='personal'||Object.keys(result.personal||{}).length).map(x=>x.id==='personal'?{id:'personal',label:'No stream assigned / personal',type:'personal'}:x);
+}
+function wpRebuildCats(){
+  const {result}=computeStreamTotals();
+  const ids=[...document.querySelectorAll('.wp-chk:checked')].map(c=>c.value);
+  const prev=new Set([...document.querySelectorAll('.wp-cat-chk:checked')].map(c=>c.value));
+  const first=!document.querySelector('.wp-cat-chk');
+  const used=CATEGORIES.filter(c=>ids.some(id=>(result[id]||{})[c.id]));
+  document.getElementById('wp-cat-list').innerHTML=used.map(c=>`<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--gray);margin-bottom:5px"><input type="checkbox" class="wp-cat-chk" value="${esc(c.id)}" ${first||prev.has(c.id)?'checked':''} style="width:auto;accent-color:var(--maroon)"> ${esc(c.label)}</label>`).join('')||'<div class="text-muted">No categorised transactions in the ticked streams.</div>';
+}
+function openWpModal(){
+  const sl=wpStreams();
+  if(!sl.length){alert('Nothing categorised yet.');return;}
+  document.getElementById('wp-stream-list').innerHTML=sl.map(s=>`<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--gray);margin-bottom:8px"><input type="checkbox" class="wp-chk" value="${esc(s.id)}" checked style="width:auto;accent-color:var(--maroon)"> <span class="stream-badge badge-${s.type}">${stLabel(s.type)}</span> ${esc(s.label)}</label>`).join('');
+  document.getElementById('wp-stream-list').querySelectorAll('.wp-chk').forEach(c=>c.addEventListener('change',wpRebuildCats));
+  document.getElementById('wp-cat-list').innerHTML='';
+  wpRebuildCats();
+  document.getElementById('wp-summary-chk').checked=true;
+  document.getElementById('wp-detail-chk').checked=false;
+  document.getElementById('wp-cat-box').style.display='none';
+  document.getElementById('wp-modal').classList.add('open');
+}
+function wpDetail(result){
+  const detail={},ids=new Set(Object.keys(result));
+  state.transactions.filter(t=>t.status!=='uncategorised'&&t.allocations[0]).forEach(t=>{
+    const catId=t.allocations[0].categoryId;
+    splitTxn(t,ids).forEach(p=>{((detail[p.target]=detail[p.target]||{})[catId]=(detail[p.target][catId]||[])).push({t,amt:p.amt,pct:p.pct});});
+  });
+  return detail;
+}
+function exportWorkingPaper(){
+  const ids=[...document.querySelectorAll('.wp-chk:checked')].map(c=>c.value);
+  if(!ids.length){alert('Tick at least one stream.');return;}
+  document.getElementById('wp-modal').classList.remove('open');
+  const eng=state.engagement||{};
+  const val=(f,i)=>eng[f]||document.getElementById(i).value.trim()||'';
+  const clientName=val('clientName','m-clientName')||'Client',clientId=val('clientIdentifier','m-clientId'),taxYear=val('taxYear','m-taxYear');
+  const practitioner=val('practitioner','m-practitioner'),practReg=val('practitionerRegistration','m-practReg');
+  const dateProduced=new Date().toLocaleDateString('en-ZA',{year:'numeric',month:'long',day:'numeric'});
+  const escH=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const {result}=computeStreamTotals();
+  const expCats=CATEGORIES.filter(c=>c.kind==='expense');
+  const unc=state.transactions.filter(t=>t.status==='uncategorised');
+  const qry=state.transactions.filter(t=>t.reviewFlag==='query');
+  const sum=a=>a.reduce((s,t)=>s+t.amount,0);
+  let warn='';
+  if(unc.length||qry.length){
+    const parts=[];
+    if(unc.length)parts.push(`<strong>${unc.length}</strong> uncategorised transaction${unc.length!==1?'s':''} (${fmtR(sum(unc))})`);
+    if(qry.length)parts.push(`<strong>${qry.length}</strong> transaction${qry.length!==1?'s':''} flagged as query (${fmtR(sum(qry))})`);
+    warn=`<div class="warn">DRAFT &mdash; outstanding items not included in the totals below: ${parts.join(' and ')}.</div>`;
+  }
+  const withSummary=document.getElementById('wp-summary-chk').checked;
+  const withDetail=document.getElementById('wp-detail-chk').checked;
+  const catSel=new Set([...document.querySelectorAll('.wp-cat-chk:checked')].map(c=>c.value));
+  if(!withSummary&&!withDetail){alert('Tick Summary and/or Transaction detail.');return;}
+  if(withDetail&&!catSel.size){alert('Tick at least one category for the detail.');return;}
+  const detail=withDetail?wpDetail(result):{};
+  let flagged=false,grand=0;
+  const blocks=!withSummary?'':ids.map(id=>{
+    const s=wpStreams().find(x=>x.id===id);if(!s)return'';
+    const cm=result[id]||{};
+    let tot=0;
+    const rows=expCats.filter(c=>cm[c.id]).map(c=>{
+      const v=-cm[c.id];tot+=v;
+      if(c.flag)flagged=true;
+      return`<tr><td>${escH(c.label)}${c.flag?' <span class="fl">&#9873;</span>':''}</td><td class="amt">${fmtR(v)}</td></tr>`;
+    }).join('');
+    grand+=tot;
+    return`<div class="stream"><div class="sh"><span class="st">${escH(s.label)}</span><span class="sty">${escH(stLabel(s.type))}</span></div>${rows?`<table><thead><tr><th>ITR12 expense category</th><th style="width:140px;text-align:right">Amount</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><td>Total expenses</td><td class="amt">${fmtR(tot)}</td></tr></tfoot></table>`:'<div class="none">No expenses allocated to this stream.</div>'}</div>`;
+  }).join('');
+  let detailHtml='';
+  if(withDetail){
+    let gInc=0,gExp=0,gHasInc=false,gHasExp=false;
+    const tl=(inc,exp,hi,he,label)=>`<div class="dgt">${hi?`<div><span>Total income &mdash; ${label}</span><span>${fmtR(inc)}</span></div>`:''}${he?`<div><span>Total expenses &mdash; ${label}</span><span>${fmtR(exp)}</span></div>`:''}</div>`;
+    detailHtml=ids.map(id=>{
+      const st=wpStreams().find(x=>x.id===id);if(!st)return'';
+      const dm=detail[id]||{};
+      const cats=CATEGORIES.filter(c=>dm[c.id]&&catSel.has(c.id));
+      if(!cats.length)return'';
+      let sInc=0,sExp=0,sHasInc=false,sHasExp=false;
+      const body=cats.map(c=>{
+        const sg=c.kind==='expense'?-1:1,items=dm[c.id],tot=sg*items.reduce((a,x)=>a+x.amt,0);
+        if(c.kind==='expense'){sExp+=tot;sHasExp=true;}else{sInc+=tot;sHasInc=true;}
+        return`<div class="dcat"><div class="dch"><span>${escH(c.label)} <span class="pc">(${c.kind==='income'?'income':'expense'})</span></span><span>${items.length} transaction${items.length!==1?'s':''} &middot; ${fmtR(tot)}</span></div><table><thead><tr><th style="width:90px">Date</th><th>Description</th><th style="width:120px;text-align:right">Amount</th></tr></thead><tbody>${items.map(x=>`<tr><td>${escH(x.t.date)}</td><td>${escH(x.t.descriptionNormalised)}${x.pct!==null?` <span class="pc">(${x.pct}% apportioned)</span>`:''}</td><td class="amt">${fmtR(sg*x.amt)}</td></tr>`).join('')}<tr class="gt"><td colspan="2" style="text-align:right">Category total</td><td class="amt">${fmtR(tot)}</td></tr></tbody></table></div>`;
+      }).join('');
+      gInc+=sInc;gExp+=sExp;gHasInc=gHasInc||sHasInc;gHasExp=gHasExp||sHasExp;
+      return`<div class="dstream"><div class="sh"><span class="st">${escH(st.label)}</span></div>`+body+tl(sInc,sExp,sHasInc,sHasExp,escH(st.label))+'</div>';
+    }).join('');
+    if(ids.length>1&&detailHtml.includes('class="dcat"'))detailHtml+=tl(gInc,gExp,gHasInc,gHasExp,'all selected streams');
+    if(!detailHtml.includes('class="dcat"'))detailHtml='<div class="none">No transactions found for the ticked streams and categories. Tick the stream(s) the transactions are allocated to (see the Stream column on the Transactions tab).</div>';
+    detailHtml='<div class="dpage'+(withSummary?'':' first')+'"><h2>Supporting detail</h2>'+detailHtml+'</div>';
+  }
+  const html=`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Expense Working Paper — ${escH(clientName)}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:11pt;color:#222;background:#fff;padding:18mm}
+.hdr{border-bottom:2.5px solid #840811;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start}
+.hdr h1{font-size:15pt;color:#840811;margin-bottom:3px}
+.hdr .sub{font-size:9pt;color:#666}
+.hdr-right{font-size:8.5pt;color:#555;text-align:right;line-height:1.7}
+.meta{display:grid;grid-template-columns:2fr 1.5fr 1fr 1.5fr;gap:8px;margin:12px 0 14px}
+.meta label{font-weight:700;color:#777;display:block;font-size:7.5pt;text-transform:uppercase;letter-spacing:.4px}
+.meta span{font-size:10pt}
+.warn{background:#fff3cd;color:#856404;border:1px solid #f0d98a;border-radius:3px;padding:7px 12px;margin-bottom:14px;font-size:9.5pt}
+.stream{margin-bottom:20px;break-inside:avoid;page-break-inside:avoid}
+.sh{display:flex;align-items:baseline;gap:10px;background:#840811;color:#fff;padding:6px 10px;border-radius:3px 3px 0 0}
+.st{font-weight:700;font-size:11pt;flex:1}.sty{font-size:8pt;opacity:.85;text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:10pt}
+th{background:#f0f0f0;padding:5px 8px;text-align:left;font-size:8.5pt;border-bottom:1px solid #ccc;color:#444}
+td{padding:4px 8px;border-bottom:1px solid #eee}
+tfoot{display:table-row-group}tfoot td{font-weight:700;background:#fafafa;border-top:1px solid #bbb}.gt td{font-weight:700;background:#fafafa;border-top:1px solid #bbb}.dgt div{display:flex;justify-content:space-between;font-weight:700;padding:6px 10px;background:#f0f0f0;border-top:2px solid #840811;margin-top:6px}
+.amt{text-align:right}
+.fl{color:#c47a00}
+.none{padding:8px 10px;font-size:9.5pt;color:#777;border:1px solid #eee}
+.note{font-size:8.5pt;color:#666;margin-top:6px}
+.footer{margin-top:20px;padding-top:8px;border-top:1px solid #ddd;font-size:8pt;color:#999;display:flex;justify-content:space-between}
+.dpage{page-break-before:always;break-before:page}.dpage.first{page-break-before:auto;break-before:auto}.dpage h2{font-size:13pt;color:#840811;margin-bottom:12px}.dstream{margin-bottom:18px}.dcat{margin:10px 0 14px}.dch{display:flex;justify-content:space-between;font-weight:700;font-size:10pt;background:#f0f0f0;padding:5px 8px;break-after:avoid}.pc{color:#777;font-size:8.5pt}.dcat tr{break-inside:avoid}
+@media print{body{padding:8mm 10mm}@page{margin:12mm}}
+</style></head><body>
+<div class="hdr"><div><h1>${withSummary?'Expense Working Paper':'Expense Transaction Detail'}</h1><div class="sub">${withSummary?'Summary of expenses by ITR12 category':'Supporting transactions by category'}</div></div>
+<div class="hdr-right"><strong>${escH(practitioner)}</strong><br>Registered Tax Practitioner<br>Reg no: ${escH(practReg)}<br>Tutin Tax</div></div>
+<div class="meta"><div><label>Client</label><span>${escH(clientName)}</span></div><div><label>Identifier</label><span>${escH(clientId)}</span></div><div><label>Tax year</label><span>${escH(taxYear)}</span></div><div><label>Date produced</label><span>${escH(dateProduced)}</span></div></div>
+${warn}
+${blocks}
+${withSummary&&flagged?'<div class="note">&#9873; Full amount shown. Special rules apply to this category (entertainment 50% limit / home office s23B) and must be applied when completing the return.</div>':''}
+${withSummary&&ids.length>1?`<div class="stream"><table><tfoot><tr><td>Total expenses &mdash; all selected streams</td><td class="amt" style="width:140px">${fmtR(grand)}</td></tr></tfoot></table></div>`:''}
+${detailHtml}
+<div class="footer"><span>ITR12 Engine v0.8.0 — Confidential — ${escH(clientName)} — ${escH(taxYear)}</span><span>Produced: ${escH(dateProduced)}</span></div>
+</body></html>`;
+  const w=window.open('','_blank','width=920,height=720');
+  if(!w){alert('Please allow pop-ups for this page to open the report.');return;}
+  w.document.write(html);w.document.close();
+  setTimeout(()=>{w.focus();w.print();},500);
+}
+/* ---- CLIENT REVIEW PACK (v0.7.0) ---- */
+const RP_INCOME_IDS=['income_trade','income_commission','income_rental','income_salary'];
+const RP_NOTES={
+  expense_trade_entertainment:'Entertainment: only part of this expense is deductible. The limit is applied when the return is completed.',
+  expense_trade_home_office:'Home office: special rules apply (section 23B). Please confirm the area used for business.',
+  expense_trade_travel_local:'Local travel: a logbook is required to support the business travel claim.'
+};
+const RP_CREDIT_REASON={
+  income_gift:'Gift or support received. Not business income.',
+  income_reimbursement:'Reimbursement received. Not taxable income.',
+  income_donation_spousal:'Inter-spousal donation. Not income.',
+  transfer_own:'Transfer between your own accounts.',
+  income_interest:'Interest received. Not part of the selected streams.',
+  income_other:'Other income. Not part of the selected streams.',
+  personal:'Personal. Not business income.'
+};
+function rpDkey(d){d=String(d||'');return /^\d{4}-/.test(d)?d:d.split('-').reverse().join('-');}
+function rpCat(t){const id=t.allocations[0].categoryId;return CATEGORIES.find(c=>c.id===id)||{id,label:id,kind:'expense',group:'other'};}
+function rpIsBiz(c){return !!c&&(c.group==='trade'||c.group==='rental'||RP_INCOME_IDS.includes(c.id));}
+/* Outstanding items that make a pack unreliable. Used by the modal and printed on the pack if any exist. */
+function rpIssues(){
+  const unc=state.transactions.filter(t=>t.status==='uncategorised');
+  const qry=state.transactions.filter(t=>t.reviewFlag==='query');
+  const done=state.transactions.filter(t=>t.status!=='uncategorised'&&t.allocations[0]);
+  const noStream=state.streams.length?done.filter(t=>!t.streamId&&rpIsBiz(rpCat(t))&&!ruleFor(t)):[];
+  const sum=a=>a.reduce((s,t)=>s+t.amount,0),out=[];
+  if(unc.length)out.push(`<strong>${unc.length}</strong> uncategorised transaction${unc.length!==1?'s':''} (${fmtR(sum(unc))})`);
+  if(qry.length)out.push(`<strong>${qry.length}</strong> transaction${qry.length!==1?'s':''} flagged as query (${fmtR(sum(qry))})`);
+  if(noStream.length)out.push(`<strong>${noStream.length}</strong> business transaction${noStream.length!==1?'s':''} with no income stream (${fmtR(sum(noStream))})`);
+  return{list:out,noStream};
+}
+function openRpModal(){
+  if(!state.streams.length){alert('Add an income stream and allocate transactions first.');return;}
+  document.getElementById('rp-stream-list').innerHTML=state.streams.map(s=>`<label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;color:var(--gray);margin-bottom:8px"><input type="checkbox" class="rp-chk" value="${esc(s.id)}" checked style="width:auto;accent-color:var(--maroon)"> <span class="stream-badge badge-${s.type}">${stLabel(s.type)}</span> ${esc(s.label)}</label>`).join('');
+  const is=rpIssues();
+  const w=document.getElementById('rp-warn');
+  w.style.display=is.list.length?'block':'none';
+  w.innerHTML=is.list.length?'Outstanding items (they will be printed on the pack):<br>'+is.list.join('<br>'):'';
+  document.getElementById('rp-modal').classList.add('open');
+}
+function buildReviewPackHtml(ids){
+  const eng=state.engagement||{};
+  const val=(f,i)=>eng[f]||document.getElementById(i).value.trim()||'';
+  const clientName=val('clientName','m-clientName')||'Client',taxYear=val('taxYear','m-taxYear');
+  const pStart=val('periodStart','m-periodStart'),pEnd=val('periodEnd','m-periodEnd');
+  const practitioner=val('practitioner','m-practitioner'),practReg=val('practitionerRegistration','m-practReg');
+  const dateProduced=new Date().toLocaleDateString('en-ZA',{year:'numeric',month:'long',day:'numeric'});
+  const allIds=new Set([...state.streams.map(s=>s.id),'personal']);
+  const sel=new Set(ids);
+  const done=state.transactions.filter(t=>t.status!=='uncategorised'&&t.allocations[0]);
+  const issues=rpIssues();
+  const shown=new Set(),by={};
+  ids.forEach(id=>{by[id]={};});
+  done.forEach(t=>{
+    const c=rpCat(t);if(!rpIsBiz(c))return;
+    splitTxn(t,allIds).forEach(p=>{
+      if(!sel.has(p.target))return;
+      (by[p.target][c.id]=by[p.target][c.id]||[]).push({t,amt:p.amt,pct:p.pct});
+      shown.add(t.id);
+    });
+  });
+  const outside=done.filter(t=>!shown.has(t.id));
+  const noStreamSet=new Set(issues.noStream.map(t=>t.id));
+  const rest=outside.filter(t=>!rpIsBiz(rpCat(t)));
+  const dateCmp=(a,b)=>rpDkey(a.date).localeCompare(rpDkey(b.date));
+  const confirmNotes=new Map();
+  let indexHtml='',partsHtml='';
+  /* ---- one part per ticked stream ---- */
+  ids.forEach((id,k)=>{
+    const st=state.streams.find(s=>s.id===id);if(!st)return;
+    const n=k+1,cm=by[id];
+    const cl=CATEGORIES.filter(c=>cm[c.id]);
+    let i=0,incT=0,expT=0,incRows='',expRows='',body='';
+    cl.forEach(c=>{
+      i++;
+      const sid=`sec-${n}-${i}`,items=cm[c.id].slice().sort((a,b)=>dateCmp(a.t,b.t));
+      const sg=c.kind==='income'?1:-1,tot=sg*items.reduce((a,x)=>a+x.amt,0);
+      if(c.kind==='income')incT+=tot;else expT+=tot;
+      if(RP_NOTES[c.id])confirmNotes.set(c.id,`<a href="#${sid}">Section ${n}.${i}</a> &mdash; ${esc(RP_NOTES[c.id])}`);
+      const row=`<tr><td>${n}.${i}</td><td><a href="#${sid}">${esc(c.label)}</a></td><td class="num">${items.length}</td><td class="amt">${fmtR(tot)}</td></tr>`;
+      if(c.kind==='income')incRows+=row;else expRows+=row;
+      body+=`<div class="sec" id="${sid}"><div class="dch"><span>${n}.${i} &nbsp;${esc(c.label)}</span><span>${items.length} transaction${items.length!==1?'s':''} &middot; ${fmtR(tot)}</span></div>${RP_NOTES[c.id]?`<div class="note">&#9873; ${esc(RP_NOTES[c.id])}</div>`:''}<table><thead><tr><th style="width:90px">Date</th><th>Description</th><th style="width:110px;text-align:right">Amount</th></tr></thead><tbody>${items.map(x=>`<tr><td>${esc(x.t.date)}</td><td>${esc(x.t.descriptionNormalised||x.t.descriptionRaw)}${x.pct!==null?` <span class="pc">(${x.pct}% apportioned)</span>`:''}</td><td class="amt">${fmtR(sg*x.amt)}</td></tr>`).join('')}</tbody><tfoot><tr><td colspan="2" style="text-align:right">Total</td><td class="amt">${fmtR(tot)}</td></tr></tfoot></table><div class="back"><a href="#index">&uarr; Back to index</a></div></div>`;
+    });
+    indexHtml+=`<div class="stream"><div class="sh"><span class="st">Part ${n} &mdash; ${esc(st.label)}</span><span class="sty">${esc(stLabel(st.type))}</span></div>${cl.length?`<table class="ix"><thead><tr><th style="width:50px">Section</th><th>Category</th><th style="width:90px;text-align:right">Transactions</th><th style="width:120px;text-align:right">Amount</th></tr></thead><tbody>${incRows?`<tr class="grp"><td colspan="4">Income</td></tr>${incRows}<tr class="tt"><td colspan="3">Total income</td><td class="amt">${fmtR(incT)}</td></tr>`:''}${expRows?`<tr class="grp"><td colspan="4">Expenses</td></tr>${expRows}<tr class="tt"><td colspan="3">Total expenses</td><td class="amt">${fmtR(expT)}</td></tr>`:''}</tbody></table>`:'<div class="none">No allocated transactions for this stream.</div>'}</div>`;
+    partsHtml+=`<div class="part"><h2>Part ${n} &mdash; ${esc(st.label)}</h2>${body||'<div class="none">No allocated transactions for this stream.</div>'}</div>`;
+  });
+  /* ---- Part A: items outside the selected streams ---- */
+  const grp=(arr,keyFn)=>{const m=new Map();arr.forEach(t=>{const k=keyFn(t);const e=m.get(k)||{n:0,tot:0,key:k};e.n++;e.tot+=t.amount;m.set(k,e);});return[...m.values()];};
+  let aIdx='',aBody='',a=0;
+  const aRow=(no,sid,label,n,tot)=>`<tr><td>${no}</td><td><a href="#${sid}">${esc(label)}</a></td><td class="num">${n}</td><td class="amt">${fmtR(tot)}</td></tr>`;
+  const credits=rest.filter(t=>t.amount>0);
+  if(credits.length){
+    a++;const sid='sec-A-'+a,rows=grp(credits,t=>rpCat(t).id).sort((x,y)=>y.tot-x.tot);
+    const tot=credits.reduce((s,t)=>s+t.amount,0);
+    aIdx+=aRow('A.'+a,sid,'Credits not treated as income of the selected streams',credits.length,tot);
+    aBody+=`<div class="sec" id="${sid}"><div class="dch"><span>A.${a} &nbsp;Credits not treated as income of the selected streams</span><span>${credits.length} &middot; ${fmtR(tot)}</span></div><table><thead><tr><th>Category</th><th>Treatment</th><th style="width:70px;text-align:right">Count</th><th style="width:110px;text-align:right">Amount</th></tr></thead><tbody>${rows.map(r=>{const c=CATEGORIES.find(c=>c.id===r.key);return`<tr><td>${esc(c?c.label:r.key)}</td><td>${esc(RP_CREDIT_REASON[r.key]||'Not part of the selected streams.')}</td><td class="num">${r.n}</td><td class="amt">${fmtR(r.tot)}</td></tr>`;}).join('')}</tbody><tfoot><tr><td colspan="3" style="text-align:right">Total</td><td class="amt">${fmtR(tot)}</td></tr></tfoot></table><div class="back"><a href="#index">&uarr; Back to index</a></div></div>`;
+  }
+  const otherDeb=rest.filter(t=>t.amount<0&&rpCat(t).id!=='personal');
+  if(otherDeb.length){
+    a++;const sid='sec-A-'+a,rows=grp(otherDeb,t=>rpCat(t).id).sort((x,y)=>x.tot-y.tot);
+    const tot=-otherDeb.reduce((s,t)=>s+t.amount,0);
+    aIdx+=aRow('A.'+a,sid,'Other payments outside the selected streams',otherDeb.length,tot);
+    aBody+=`<div class="sec" id="${sid}"><div class="dch"><span>A.${a} &nbsp;Other payments outside the selected streams</span><span>${otherDeb.length} &middot; ${fmtR(tot)}</span></div><table><thead><tr><th>Category</th><th style="width:70px;text-align:right">Count</th><th style="width:130px;text-align:right">Amount paid</th></tr></thead><tbody>${rows.map(r=>{const c=CATEGORIES.find(c=>c.id===r.key);return`<tr><td>${esc(c?c.label:r.key)}</td><td class="num">${r.n}</td><td class="amt">${fmtR(-r.tot)}</td></tr>`;}).join('')}</tbody><tfoot><tr><td style="text-align:right">Total</td><td class="num">${otherDeb.length}</td><td class="amt">${fmtR(tot)}</td></tr></tfoot></table><div class="back"><a href="#index">&uarr; Back to index</a></div></div>`;
+  }
+  const pers=rest.filter(t=>t.amount<0&&rpCat(t).id==='personal');
+  if(pers.length){
+    a++;const sid='sec-A-'+a,mi=mlIndex();
+    const rows=grp(pers,t=>{const g=mlMatch(t,mi);return g?g.label:(t.merchantToken||t.descriptionNormalised||'OTHER');}).sort((x,y)=>x.tot-y.tot);
+    const top=rows.slice(0,25),more=rows.slice(25);
+    const tot=-pers.reduce((s,t)=>s+t.amount,0);
+    aIdx+=aRow('A.'+a,sid,'Personal spending (not claimed)',pers.length,tot);
+    aBody+=`<div class="sec" id="${sid}"><div class="dch"><span>A.${a} &nbsp;Personal spending (not claimed)</span><span>${pers.length} &middot; ${fmtR(tot)}</span></div><table><thead><tr><th>Merchant or group</th><th style="width:70px;text-align:right">Count</th><th style="width:130px;text-align:right">Amount paid</th></tr></thead><tbody>${top.map(r=>`<tr><td>${esc(r.key)}</td><td class="num">${r.n}</td><td class="amt">${fmtR(-r.tot)}</td></tr>`).join('')}${more.length?`<tr><td>All other (${more.length} merchants)</td><td class="num">${more.reduce((s,r)=>s+r.n,0)}</td><td class="amt">${fmtR(-more.reduce((s,r)=>s+r.tot,0))}</td></tr>`:''}</tbody><tfoot><tr><td style="text-align:right">Total</td><td class="num">${pers.length}</td><td class="amt">${fmtR(tot)}</td></tr></tfoot></table><div class="back"><a href="#index">&uarr; Back to index</a></div></div>`;
+  }
+  const ns=done.filter(t=>noStreamSet.has(t.id));
+  if(ns.length){
+    a++;const sid='sec-A-'+a,tot=ns.reduce((s,t)=>s+t.amount,0);
+    aIdx+=aRow('A.'+a,sid,'Business items not yet assigned to an income stream',ns.length,tot);
+    aBody+=`<div class="sec" id="${sid}"><div class="dch"><span>A.${a} &nbsp;Business items not yet assigned to an income stream</span><span>${ns.length} &middot; ${fmtR(tot)}</span></div><table><thead><tr><th style="width:90px">Date</th><th>Description</th><th>Category</th><th style="width:110px;text-align:right">Amount</th></tr></thead><tbody>${ns.slice().sort(dateCmp).map(t=>`<tr><td>${esc(t.date)}</td><td>${esc(t.descriptionNormalised||t.descriptionRaw)}</td><td>${esc(rpCat(t).label)}</td><td class="amt">${fmtR(t.amount)}</td></tr>`).join('')}</tbody></table><div class="back"><a href="#index">&uarr; Back to index</a></div></div>`;
+  }
+  if(aIdx)indexHtml+=`<div class="stream"><div class="sh"><span class="st">Part A &mdash; Items outside the selected streams</span></div><table class="ix"><thead><tr><th style="width:50px">Section</th><th>Description</th><th style="width:90px;text-align:right">Transactions</th><th style="width:120px;text-align:right">Amount</th></tr></thead><tbody>${aIdx}</tbody></table></div>`;
+  if(aBody)partsHtml+=`<div class="part"><h2>Part A &mdash; Items outside the selected streams</h2>${aBody}</div>`;
+  const warn=issues.list.length?`<div class="warn">DRAFT &mdash; outstanding items: ${issues.list.join(' and ')}.</div>`:'';
+  const confirmHtml=confirmNotes.size?`<h3>Please confirm</h3><ul>${[...confirmNotes.values()].map(x=>`<li>${x}</li>`).join('')}</ul>`:'';
+  const period=pStart&&pEnd?`${esc(pStart)} to ${esc(pEnd)}`:'';
+  return`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>Client Review Pack — ${esc(clientName)} ${esc(taxYear)}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:10.5pt;color:#222;background:#fff;padding:14mm}
+a{color:#840811}
+.hdr{border-bottom:2.5px solid #840811;padding-bottom:12px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:flex-start}
+.hdr h1{font-size:16pt;color:#840811;margin-bottom:3px}.hdr .sub{font-size:9pt;color:#666}
+.hdr-right{font-size:8.5pt;color:#555;text-align:right;line-height:1.7}
+.meta{display:grid;grid-template-columns:2fr 1.5fr 1fr 1.5fr;gap:8px;margin:12px 0 14px}
+.meta label{font-weight:700;color:#777;display:block;font-size:7.5pt;text-transform:uppercase;letter-spacing:.4px}.meta span{font-size:10pt}
+.warn{background:#fff3cd;color:#856404;border:1px solid #f0d98a;border-radius:3px;padding:7px 12px;margin-bottom:14px;font-size:9.5pt}
+.box{border:1.5px solid #840811;border-radius:4px;padding:12px 16px;margin:14px 0;font-size:10.5pt;line-height:1.5}
+.box h3,.cover h3{color:#840811;font-size:11pt;margin-bottom:6px}.cover ul{margin:6px 0 0 18px;font-size:10pt;line-height:1.5}.cover p{margin-bottom:8px;line-height:1.5}
+.stream{margin-bottom:20px;break-inside:avoid;page-break-inside:avoid}
+.sh{display:flex;align-items:baseline;gap:10px;background:#840811;color:#fff;padding:6px 10px;border-radius:3px 3px 0 0}.st{font-weight:700;font-size:11pt;flex:1}.sty{font-size:8pt;opacity:.85;text-transform:uppercase}
+table{width:100%;border-collapse:collapse;font-size:9.5pt}
+th{background:#f0f0f0;padding:5px 8px;text-align:left;font-size:8.5pt;border-bottom:1px solid #ccc;color:#444}
+td{padding:3.5px 8px;border-bottom:1px solid #eee}tr{break-inside:avoid}
+tfoot td{font-weight:700;background:#fafafa;border-top:1px solid #bbb}
+tr.grp td{font-weight:700;font-size:8.5pt;text-transform:uppercase;color:#777;background:#fafafa}tr.tt td{font-weight:700;border-top:1px solid #bbb}
+.amt,.num{text-align:right}.pc{color:#777;font-size:8.5pt}
+.none{padding:8px 10px;font-size:9.5pt;color:#777;border:1px solid #eee}
+.part{page-break-before:always;break-before:page}.part h2{font-size:14pt;color:#840811;margin-bottom:12px}
+.sec{margin:0 0 18px}.dch{display:flex;justify-content:space-between;font-weight:700;font-size:10pt;background:#f0f0f0;padding:5px 8px;break-after:avoid}
+.note{font-size:8.5pt;color:#8a5a00;padding:4px 8px}.back{font-size:8.5pt;margin-top:4px;text-align:right}
+@page{size:A4;margin:12mm 10mm 16mm;@bottom-center{content:"Page " counter(page) " of " counter(pages);font:8pt Arial,sans-serif;color:#888}}
+@media print{body{padding:0}}
+</style></head><body>
+<div class="cover">
+<div class="hdr"><div><h1>Client Review Pack</h1><div class="sub">Analysis of your bank transactions for the tax return</div></div>
+<div class="hdr-right"><strong>${esc(practitioner)}</strong><br>Registered Tax Practitioner<br>Reg no: ${esc(practReg)}<br>Tutin Tax</div></div>
+<div class="meta"><div><label>Client</label><span>${esc(clientName)}</span></div><div><label>Tax year</label><span>${esc(taxYear)}</span></div><div><label>Period</label><span>${period}</span></div><div><label>Date produced</label><span>${esc(dateProduced)}</span></div></div>
+${warn}
+<div class="box"><h3>What we need from you</h3><p>This pack lists the bank transactions we used to prepare your return. Please check that the income is complete and that the expenses are business expenses.</p><p>If everything is correct, reply to our email with <strong>&ldquo;approved&rdquo;</strong>. If something needs to change, reply with the section number and the correction, for example &ldquo;Section 1.3: the payment on 12-05-2022 was personal&rdquo;.</p></div>
+${confirmHtml}
+</div>
+<h2 id="index" class="part" style="font-size:14pt;color:#840811;margin:0 0 10px">Index</h2>
+${indexHtml}
+${partsHtml}
+</body></html>`;
+}
+function exportReviewPack(){
+  const ids=[...document.querySelectorAll('.rp-chk:checked')].map(c=>c.value);
+  if(!ids.length){alert('Tick at least one stream.');return;}
+  document.getElementById('rp-modal').classList.remove('open');
+  const html=buildReviewPackHtml(ids);
+  const w=window.open('','_blank','width=920,height=720');
+  if(!w){alert('Please allow pop-ups for this page to open the report.');return;}
+  w.document.write(html);w.document.close();
+  setTimeout(()=>{w.focus();w.print();},500);
+}
+document.getElementById('btn-review-pack').addEventListener('click',openRpModal);
+document.getElementById('rp-modal-close').addEventListener('click',()=>document.getElementById('rp-modal').classList.remove('open'));
+document.getElementById('btn-rp-cancel').addEventListener('click',()=>document.getElementById('rp-modal').classList.remove('open'));
+document.getElementById('btn-rp-go').addEventListener('click',exportReviewPack);
+/* ---- CSV EXPORT ---- */
+function csvCell(v){const s=String(v==null?'':v);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}
+function csvRand(c){return (c/100).toFixed(2);}
+function downloadCsv(name,rows){
+  const txt='﻿'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n');
+  const a=Object.assign(document.createElement('a'),{href:URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})),download:name});
+  document.body.appendChild(a);a.click();a.remove();
+}
+function fileSlug(){
+  const eng=state.engagement||{};
+  const n=(eng.clientName||document.getElementById('m-clientName').value||'client').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'client';
+  const y=(eng.taxYear||document.getElementById('m-taxYear').value||'').trim();
+  return n+(y?'-'+y:'');
+}
+function exportQueryCsv(){
+  const txns=getFilteredTxns();
+  if(!txns.length){alert('No transactions match the current filters.');return;}
+  const groups={};txns.forEach(t=>{const k=t.merchantToken||'(unknown)';if(!groups[k])groups[k]=[];groups[k].push(t);});
+  const sorted=Object.entries(groups).sort((a,b)=>Math.abs(b[1].reduce((s,t)=>s+t.amount,0))-Math.abs(a[1].reduce((s,t)=>s+t.amount,0)));
+  const rows=[['Group','Date','Description','Amount']];
+  sorted.forEach(([k,ts])=>ts.forEach(t=>rows.push([k,t.date,t.descriptionNormalised,csvRand(t.amount)])));
+  downloadCsv(fileSlug()+'-query-list.csv',rows);
+}
+function exportWorkingPaperCsv(){
+  const ids=[...document.querySelectorAll('.wp-chk:checked')].map(c=>c.value);
+  if(!ids.length){alert('Tick at least one stream.');return;}
+  const withSummary=document.getElementById('wp-summary-chk').checked,withDetail=document.getElementById('wp-detail-chk').checked;
+  const catSel=new Set([...document.querySelectorAll('.wp-cat-chk:checked')].map(c=>c.value));
+  if(!withSummary&&!withDetail){alert('Tick Summary and/or Transaction detail.');return;}
+  if(withDetail&&!catSel.size){alert('Tick at least one category for the detail.');return;}
+  const{result}=computeStreamTotals(),slug=fileSlug(),files=[];
+  if(withSummary){
+    const rows=[['Stream','Category','Amount']];
+    ids.forEach(id=>{const s=wpStreams().find(x=>x.id===id);if(!s)return;const cm=result[id]||{};CATEGORIES.filter(c=>c.kind==='expense'&&cm[c.id]).forEach(c=>rows.push([s.label,c.label,csvRand(-cm[c.id])]));});
+    files.push([slug+'-working-paper-summary.csv',rows]);
+  }
+  if(withDetail){
+    const detail=wpDetail(result),rows=[['Stream','Category','Date','Description','Amount','Apportioned %']];
+    ids.forEach(id=>{const s=wpStreams().find(x=>x.id===id);if(!s)return;const dm=detail[id]||{};
+      CATEGORIES.filter(c=>dm[c.id]&&catSel.has(c.id)).forEach(c=>{const sg=c.kind==='expense'?-1:1;dm[c.id].forEach(x=>rows.push([s.label,c.label,x.t.date,x.t.descriptionNormalised,csvRand(sg*x.amt),x.pct===null?'':x.pct]));});});
+    if(rows.length>1)files.push([slug+'-working-paper-detail.csv',rows]);
+    else if(!withSummary){alert('No transactions found for the ticked streams and categories.');return;}
+  }
+  document.getElementById('wp-modal').classList.remove('open');
+  files.forEach((f,i)=>setTimeout(()=>downloadCsv(f[0],f[1]),i*400));
+}
+document.getElementById('btn-export-query-csv').addEventListener('click',exportQueryCsv);
+document.getElementById('btn-wp-csv').addEventListener('click',exportWorkingPaperCsv);
+document.getElementById('btn-export-wp').addEventListener('click',openWpModal);
+document.getElementById('wp-modal-close').addEventListener('click',()=>document.getElementById('wp-modal').classList.remove('open'));
+document.getElementById('btn-wp-cancel').addEventListener('click',()=>document.getElementById('wp-modal').classList.remove('open'));
+document.getElementById('btn-wp-go').addEventListener('click',exportWorkingPaper);
+document.getElementById('wp-detail-chk').addEventListener('change',e=>{document.getElementById('wp-cat-box').style.display=e.target.checked?'block':'none';});
+document.getElementById('wp-cat-all').addEventListener('click',e=>{e.preventDefault();document.querySelectorAll('.wp-cat-chk').forEach(c=>c.checked=true);});
+document.getElementById('wp-cat-none').addEventListener('click',e=>{e.preventDefault();document.querySelectorAll('.wp-cat-chk').forEach(c=>c.checked=false);});
+
+
+/* ---- BOOT ---- */
+(function(){popCatFilter();popStreamFilter();updRulesBanner();renderAccList();renderStreamList();updateTxnTable();updTxnBadge();renderCatTab();renderSummary();refreshPreview();})();
+</script>
+<script>
+/* ===== ITR12 Engine: Supabase storage, book list, autosave (Hub page) ===== */
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const sb=()=>Tutin.sb;
+let clients=[],isAdmin=false,books=[],saveTimer=null,saving=false,again=false,mlTimer=null,mlSnap=new Map();
+const snap={acc:new Map(),str:new Map(),irp:new Map(),txn:new Map(),app:new Map(),book:''};
+const BID=()=>state.book&&state.book.id;
+const fmtDT=d=>{try{return new Date(d).toLocaleString('en-ZA',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})}catch(e){return''}};
+function badge(t,cls){const b=$('dirty-badge');b.style.display=t?'':'none';b.textContent=t;b.className=cls||'';}
+function busy(on,txt){const b=$('bk-busy');b.style.display=on?'flex':'none';if(txt)b.textContent=txt;}
+
+/* ---------- row mappers (memory <-> database) ---------- */
+const rowAcc=(a,i)=>({id:a.id,book_id:BID(),label:a.label,bank:a.bank||'other',account_number_masked:a.accountNumberMasked||'',opening_cents:a.openingBalance==null?null:a.openingBalance,closing_cents:a.closingBalance==null?null:a.closingBalance,sort:i});
+const rowStr=(s,i)=>({id:s.id,book_id:BID(),type:s.type,label:s.label,notes:s.notes||'',sort:i});
+const rowIrp=i=>{const{id,streamId,employerName,...rest}=i;return{id,book_id:BID(),stream_id:streamId,employer_name:employerName||'',data:rest};};
+const rowTxn=t=>{const a=t.allocations&&t.allocations[0];return{id:t.id,book_id:BID(),account_id:t.accountId,txn_date:t.date,description_raw:t.descriptionRaw||'',description_norm:t.descriptionNormalised||'',merchant_token:t.merchantToken||'',amount_cents:t.amount,running_balance_cents:t.runningBalance==null?null:t.runningBalance,source_batch:t.sourceBatch||'',source_line:t.sourceLineNumber==null?null:t.sourceLineNumber,status:t.status,review_flag:t.reviewFlag,notes:t.notes||'',category_id:a?a.categoryId:null,alloc_notes:a?(a.notes||''):'',stream_id:t.streamId||null};};
+const rowApp=a=>({book_id:BID(),account_id:a.accountId,category_id:a.categoryId,splits:a.splits||[]});
+const fromTxn=r=>({id:r.id,accountId:r.account_id,date:r.txn_date,descriptionRaw:r.description_raw,descriptionNormalised:r.description_norm,merchantToken:r.merchant_token,amount:Number(r.amount_cents),runningBalance:r.running_balance_cents==null?null:Number(r.running_balance_cents),sourceBatch:r.source_batch,sourceLineNumber:r.source_line,status:r.status,reviewFlag:r.review_flag,notes:r.notes||'',allocations:r.category_id?[{amount:Number(r.amount_cents),categoryId:r.category_id,notes:r.alloc_notes||''}]:[],streamId:r.stream_id||undefined,suggestions:[],appliedRuleId:null});
+function bookRow(){
+  const ty=parseInt($('m-taxYear').value,10);
+  return{tax_year:isNaN(ty)?null:ty,period_start:$('m-periodStart').value||null,period_end:$('m-periodEnd').value||null,client_id_type:$('m-clientIdType').value,practitioner:$('m-practitioner').value.trim(),practitioner_reg:$('m-practReg').value.trim()};
+}
+
+/* ---------- save: only rows that changed are written ---------- */
+async function sync(table,rows,keyFn,conflict,map,delFn){
+  const cur=new Map(rows.map(r=>[keyFn(r),r])),up=[];
+  cur.forEach((r,k)=>{const sg=JSON.stringify(r);if(map.get(k)!==sg)up.push([k,r,sg]);});
+  for(let i=0;i<up.length;i+=400){
+    const ch=up.slice(i,i+400);
+    const{error}=await sb().from(table).upsert(ch.map(x=>x[1]),{onConflict:conflict});
+    if(error)throw new Error(table+': '+error.message);
+    ch.forEach(x=>map.set(x[0],x[2]));
+  }
+  const gone=[...map.keys()].filter(k=>!cur.has(k));
+  if(gone.length){await delFn(gone);gone.forEach(k=>map.delete(k));}
+}
+const delIds=table=>async ids=>{for(let i=0;i<ids.length;i+=200){const{error}=await sb().from(table).delete().in('id',ids.slice(i,i+200));if(error)throw new Error(table+': '+error.message);}};
+async function save(){
+  if(!state.book)return;
+  if(saving){again=true;return;}
+  saving=true;clearTimeout(saveTimer);
+  const bid=BID();
+  try{
+    state.isDirty=false;
+    await sync('itr_accounts',state.accounts.map(rowAcc),r=>r.id,'id',snap.acc,delIds('itr_accounts'));
+    await sync('itr_streams',state.streams.map(rowStr),r=>r.id,'id',snap.str,delIds('itr_streams'));
+    await sync('itr_irp5s',state.irp5s.map(rowIrp),r=>r.id,'id',snap.irp,delIds('itr_irp5s'));
+    await sync('itr_transactions',state.transactions.map(rowTxn),r=>r.id,'id',snap.txn,delIds('itr_transactions'));
+    await sync('itr_apportionment',state.apportionment.map(rowApp),r=>r.account_id+'|'+r.category_id,'book_id,account_id,category_id',snap.app,async keys=>{
+      for(const k of keys){const[a,c]=k.split('|');const{error}=await sb().from('itr_apportionment').delete().eq('book_id',bid).eq('account_id',a).eq('category_id',c);if(error)throw new Error('itr_apportionment: '+error.message);}
+    });
+    const br=bookRow();
+    if(br.tax_year===null)throw new Error('Tax year must be a number.');
+    const sg=JSON.stringify(br);
+    if(sg!==snap.book){
+      const{error}=await sb().from('itr_books').update({...br,updated_at:new Date().toISOString()}).eq('id',bid);
+      if(error)throw new Error(error.message);
+      snap.book=sg;
+    }else if(snap.touched){
+      await sb().from('itr_books').update({updated_at:new Date().toISOString()}).eq('id',bid);
+    }
+    snap.touched=false;
+    if(!again&&!state.isDirty)badge('Saved','ok');
+  }catch(e){
+    state.isDirty=true;badge('Not saved: '+e.message,'err');
+    saveTimer=setTimeout(save,8000);
+  }finally{saving=false;if(again){again=false;save();}}
+}
+window.__itrDirty=function(){
+  if(!state.book)return;
+  snap.touched=true;badge('Saving…');
+  clearTimeout(saveTimer);saveTimer=setTimeout(save,1200);
+};
+async function flush(){
+  clearTimeout(saveTimer);
+  for(let i=0;i<50&&saving;i++)await sleep(100);
+  if(state.book&&state.isDirty)await save();
+  for(let i=0;i<50&&saving;i++)await sleep(100);
+  if(mlTimer){clearTimeout(mlTimer);mlTimer=null;await mlSave();}
+}
+window.__tutinFlush=flush;
+window.addEventListener('beforeunload',e=>{if(state.isDirty||mlTimer){e.preventDefault();e.returnValue='';}});
+
+/* ---------- shared merchant library ---------- */
+const mlRows=()=>merchantLib.groups.map((g,i)=>({id:g.id,label:g.label,active:g.active!==false,names:g.names,sort:i}));
+async function mlSave(){
+  try{
+    const rows=mlRows(),up=[];
+    rows.forEach(r=>{const sg=JSON.stringify(r);if(mlSnap.get(r.id)!==sg)up.push([r,sg]);});
+    if(up.length){const{error}=await sb().from('itr_merchant_groups').upsert(up.map(x=>x[0]),{onConflict:'id'});if(error)throw new Error(error.message);up.forEach(x=>mlSnap.set(x[0].id,x[1]));}
+    mlDirty=false;
+  }catch(e){console.warn('merchant save',e);alert('Could not save the merchant list: '+e.message);}
+  renderMerchants();
+}
+window.mlQueueSave=function(){clearTimeout(mlTimer);mlTimer=setTimeout(()=>{mlTimer=null;mlSave();},1200);};
+async function loadMerchants(){
+  const{data,error}=await sb().from('itr_merchant_groups').select('*').order('sort');
+  if(error){console.warn('merchants',error);return;}
+  if(!data.length){merchantLib=mlSeed();mlSnap.clear();await mlSave();}
+  else{
+    merchantLib={fileType:'tutin-merchant-library',schemaVersion:'1.0.0',groups:data.map(r=>({id:r.id,label:r.label,active:r.active,names:r.names||[]}))};
+    mlSnap.clear();mlRows().forEach(r=>mlSnap.set(r.id,JSON.stringify(r)));
+  }
+  mlDirty=false;renderMerchants();renderCatTab();
+}
+
+/* ---------- list of books ---------- */
+const curClient=()=>Tutin.currentClientId();
+function closeBook(){
+  clearTimeout(saveTimer);
+  Object.assign(state,{book:null,engagement:null,accounts:[],streams:[],irp5s:[],transactions:[],apportionment:[],rules:[],isDirty:false});
+  _txnSel.clear();_grpTick.clear();
+  ['txn-search','txn-filter-account','txn-filter-status','txn-filter-flag','txn-filter-cat','txn-filter-direction','txn-filter-stream','cluster-search'].forEach(id=>{const e=$(id);if(e)e.value='';});
+  try{cancelImp();}catch(e){}
+  $('import-result').style.display='none';
+  document.body.classList.remove('in-book');
+  badge('');
+}
+async function showList(){
+  await flush();closeBook();
+  const cid=curClient(),body=$('bk-body'),act=$('bk-actions');
+  act.innerHTML='';$('bk-title').textContent='Open an ITR12 book';
+  if(!cid){$('bk-sub').textContent='';body.innerHTML='<div class="bk-empty">Choose a client at the top of the Hub, then open or create their ITR12 book.</div>';return;}
+  const c=clients.find(x=>x.id===cid);
+  $('bk-sub').innerHTML='<b>'+esc(c?c.name:'')+'</b>';
+  act.innerHTML='<button id="bk-imp">Import JSON file</button><button class="bk-p" id="bk-new">+ Create new book</button>';
+  $('bk-new').onclick=()=>newBook(cid);
+  $('bk-imp').onclick=()=>pickImport(cid);
+  body.innerHTML='<div class="bk-mut">Loading…</div>';
+  const{data,error}=await sb().from('itr_books').select('id,client_id,name,tax_year,period_start,period_end,updated_at').eq('client_id',cid).order('tax_year',{ascending:false});
+  if(error){body.innerHTML='<div class="bk-empty">Could not load books: '+esc(error.message)+'</div>';return;}
+  books=data;
+  if(!books.length){body.innerHTML='<div class="bk-empty"><div style="font-size:17px;font-weight:600;color:#111827;margin-bottom:6px">No ITR12 book exists for '+esc(c?c.name:'this client')+' yet</div><button class="bk-p" id="bk-new2" style="font-size:15px;padding:10px 20px">Create new book</button></div>';$('bk-new2').onclick=()=>newBook(cid);return;}
+  body.innerHTML='<table><thead><tr><th>Book</th><th>Tax year</th><th>Period</th><th>Last edited</th><th></th></tr></thead><tbody>'+books.map(b=>'<tr><td class="bk-name">'+esc(b.name)+'</td><td>'+esc(b.tax_year)+'</td><td class="bk-mut">'+esc((b.period_start||'')+(b.period_end?' to '+b.period_end:''))+'</td><td class="bk-mut">'+esc(fmtDT(b.updated_at))+'</td><td style="white-space:nowrap"><button class="bk-p" data-a="open" data-id="'+b.id+'">Open</button><button data-a="rename" data-id="'+b.id+'">Rename</button>'+(isAdmin?'<button data-a="del" data-id="'+b.id+'">Delete</button>':'')+'</td></tr>').join('')+'</tbody></table>';
+}
+window.__bookList=showList;
+$('bk-body').addEventListener('click',async e=>{
+  const t=e.target.closest('button[data-a]');if(!t)return;
+  const b=books.find(x=>x.id===t.dataset.id);if(!b)return;
+  try{
+    if(t.dataset.a==='open')return openBook(b.id);
+    if(t.dataset.a==='rename'){const n=prompt('Book name:',b.name);if(!n||n.trim()===b.name)return;const{error}=await sb().from('itr_books').update({name:n.trim()}).eq('id',b.id);if(error)throw new Error(error.message);return showList();}
+    if(t.dataset.a==='del'){if(!confirm('Delete "'+b.name+'" and everything in it? This cannot be undone.'))return;const{error}=await sb().from('itr_books').delete().eq('id',b.id);if(error)throw new Error(error.message);return showList();}
+  }catch(err){alert(err.message);showList();}
+});
+
+
+/* ---------- import an earlier .twp.json file as a new book ---------- */
+function pickImport(cid){
+  const i=document.createElement('input');i.type='file';i.accept='.json,application/json';
+  i.onchange=async()=>{if(i.files[0])await importFile(cid,i.files[0]);};i.click();
+}
+async function importFile(cid,file){
+  const c=clients.find(x=>x.id===cid)||{};
+  let o;
+  try{o=JSON.parse(await file.text());}catch(e){return alert('That file is not valid JSON.');}
+  if(!o||o.fileType!=='tax-working-paper-engagement'||!/^1\.[012]\./.test(o.schemaVersion||''))return alert('This is not an ITR12 working paper file (.twp.json) from the categoriser.');
+  const eg=o.engagement||{},ty=parseInt(eg.taxYear,10);
+  if(!ty)return alert('The file has no tax year, so it cannot become a book.');
+  if(eg.clientName&&c.name&&eg.clientName.trim().toLowerCase()!==c.name.trim().toLowerCase()&&!confirm('The file is for "'+eg.clientName+'" but the client selected in the Hub is "'+c.name+'". Import it into "'+c.name+'"?'))return;
+  const ex=await sb().from('itr_books').select('id').eq('client_id',cid).eq('tax_year',ty);
+  if(ex.data&&ex.data.length)return alert('A book for '+ty+' already exists for this client. Nothing was imported.');
+  /* new ids for everything (the old files used text ids) */
+  const am=new Map(),sm=new Map();
+  let accs=(o.accounts&&o.accounts.length)?o.accounts:[{id:'acc-legacy',label:(eg.bank||'Bank')+' '+(eg.accountNumberMasked||''),bank:eg.bank||'other',accountNumberMasked:eg.accountNumberMasked||'',openingBalance:(o.balances||{}).openingBalance??null,closingBalance:(o.balances||{}).closingBalance??null}];
+  const txIn=o.transactions||[];
+  if(!(o.accounts&&o.accounts.length))txIn.forEach(t=>{if(!t.accountId)t.accountId='acc-legacy';});
+  applyLegacyRemap(txIn);
+  const badD=[];
+  const txns=txIn.map(t=>{const d=parseDate(t.date||'');if(!/^\d{4}-\d{2}-\d{2}$/.test(d||''))badD.push(t.date);return{...t,date:d};});
+  if(badD.length)return alert('Import stopped: '+badD.length+' transaction(s) have a date that cannot be read (first: "'+badD[0]+'"). Nothing was imported.');
+  if(txns.some(t=>!Number.isInteger(t.amount)))return alert('Import stopped: a transaction amount is not a whole number of cents. Nothing was imported.');
+  busy(true,'Importing…');
+  let bid=null;
+  try{
+    const p=Tutin.profile||{};
+    const ins=await sb().from('itr_books').insert({client_id:cid,name:(c.name||eg.clientName||'')+' – '+ty+' tax year',tax_year:ty,period_start:eg.periodStart||null,period_end:eg.periodEnd||null,client_id_type:['sa_id','passport','other'].includes(eg.clientIdentifierType)?eg.clientIdentifierType:'sa_id',practitioner:eg.practitioner||'Johan Muller',practitioner_reg:eg.practitionerRegistration||'PR0095616',created_by:p.email||p.name||null}).select('id').single();
+    if(ins.error)throw new Error(ins.error.message);
+    bid=ins.data.id;
+    accs.forEach(a=>am.set(a.id,crypto.randomUUID()));
+    (o.streams||[]).forEach(x=>sm.set(x.id,crypto.randomUUID()));
+    const stS={book:{id:bid},accounts:accs.map(a=>({id:am.get(a.id),label:a.label||'Account',bank:a.bank||'other',accountNumberMasked:a.accountNumberMasked||'',openingBalance:a.openingBalance==null?null:a.openingBalance,closingBalance:a.closingBalance==null?null:a.closingBalance})),
+      streams:(o.streams||[]).map(x=>({id:sm.get(x.id),type:['trade','rental','employment','other'].includes(x.type)?x.type:'other',label:x.label||'Stream',notes:x.notes||''})),
+      irp5s:(o.irp5s||[]).filter(r=>sm.has(r.streamId)).map(r=>{const{id,streamId,...rest}=r;return{id:crypto.randomUUID(),streamId:sm.get(streamId),...rest};}),
+      transactions:txns.filter(t=>am.has(t.accountId)).map(t=>({...t,id:crypto.randomUUID(),accountId:am.get(t.accountId),streamId:t.streamId&&sm.has(t.streamId)?sm.get(t.streamId):undefined})),
+      apportionment:(o.apportionment||[]).filter(r=>am.has(r.accountId)).map(r=>({accountId:am.get(r.accountId),categoryId:remapCatId(r.categoryId),splits:(r.splits||[]).map(x=>({target:sm.get(x.target)||x.target,pct:x.pct}))}))};
+    const dropped=txns.length-stS.transactions.length;
+    const keep=state.book;state.book={id:bid};
+    try{
+      const none=()=>new Map();
+      await sync('itr_accounts',stS.accounts.map(rowAcc),r=>r.id,'id',none(),delIds('itr_accounts'));
+      await sync('itr_streams',stS.streams.map(rowStr),r=>r.id,'id',none(),delIds('itr_streams'));
+      await sync('itr_irp5s',stS.irp5s.map(rowIrp),r=>r.id,'id',none(),delIds('itr_irp5s'));
+      await sync('itr_transactions',stS.transactions.map(rowTxn),r=>r.id,'id',none(),delIds('itr_transactions'));
+      await sync('itr_apportionment',stS.apportionment.map(rowApp),r=>r.account_id+'|'+r.category_id,'book_id,account_id,category_id',none(),async()=>{});
+    }finally{state.book=keep;}
+    busy(false);
+    if(dropped)alert(dropped+' transaction(s) pointed to an account that is not in the file and were skipped.');
+    await openBook(bid);
+  }catch(e){
+    busy(false);
+    if(bid)await sb().from('itr_books').delete().eq('id',bid);   // leave nothing half-imported
+    alert('Import failed and nothing was kept: '+e.message);
+  }
+}
+
+/* ---------- create a book ---------- */
+function febEnd(y){return y+'-02-'+String(new Date(y,2,0).getDate()).padStart(2,'0');}
+function newBook(cid){
+  const c=clients.find(x=>x.id===cid)||{};
+  const now=new Date(),y0=now.getFullYear(),defY=now.toISOString().slice(0,10)>febEnd(y0)?y0:y0-1;
+  const yrs=[];for(let y=y0+1;y>=y0-8;y--)yrs.push(y);
+  const m=document.createElement('div');m.id='bk-newmodal';
+  m.innerHTML='<div class="bk-mbox"><h2>Create new ITR12 book</h2><div class="bk-mut" style="margin-bottom:14px">One book for one client and one tax year.</div>'
+   +'<label class="bkf"><span>Client<em>from Clients</em></span><input id="nb-client" readonly value="'+esc(c.name||'')+'"></label>'
+   +'<label class="bkf'+(c.reg_no?'':' need')+'"><span>ID / registration number'+(c.reg_no?'<em>from Clients</em>':'<em class="n">missing on the Clients record</em>')+'</span><input id="nb-reg" readonly value="'+esc(c.reg_no||'')+'"></label>'
+   +'<div class="bkg"><label class="bkf"><span>Tax year (year of assessment)</span><select id="nb-year">'+yrs.map(y=>'<option value="'+y+'"'+(y===defY?' selected':'')+'>'+y+'</option>').join('')+'</select></label>'
+   +'<label class="bkf"><span>Identifier type</span><select id="nb-idt"><option value="sa_id">SA ID</option><option value="passport">Passport</option><option value="other">Other</option></select></label></div>'
+   +'<div class="bkg"><label class="bkf"><span>Period start</span><input id="nb-ps" type="date"></label><label class="bkf"><span>Period end</span><input id="nb-pe" type="date"></label></div>'
+   +'<label class="bkf"><span>Name of this book</span><input id="nb-name"></label>'
+   +'<div class="bk-act"><button id="nb-cancel">Cancel</button><button class="bk-p" id="nb-go">Create book</button></div><div id="nb-err" class="bk-err"></div></div>';
+  document.body.appendChild(m);
+  const g=id=>m.querySelector('#'+id);
+  const fill=()=>{const y=parseInt(g('nb-year').value,10);g('nb-ps').value=(y-1)+'-03-01';g('nb-pe').value=febEnd(y);g('nb-name').value=(c.name||'')+' – '+y+' tax year';};
+  fill();g('nb-year').onchange=fill;
+  g('nb-cancel').onclick=()=>m.remove();
+  g('nb-go').onclick=async()=>{
+    const err=t=>{g('nb-err').textContent=t;};
+    const name=g('nb-name').value.trim();if(!name)return err('Give the book a name.');
+    g('nb-go').disabled=true;g('nb-go').textContent='Creating…';
+    const p=Tutin.profile||{};
+    const{data,error}=await sb().from('itr_books').insert({client_id:cid,name,tax_year:parseInt(g('nb-year').value,10),period_start:g('nb-ps').value||null,period_end:g('nb-pe').value||null,client_id_type:g('nb-idt').value,practitioner:'Johan Muller',practitioner_reg:'PR0095616',created_by:p.email||p.name||null}).select('id').single();
+    if(error){g('nb-go').disabled=false;g('nb-go').textContent='Create book';return err(error.code==='23505'?'A book for '+g('nb-year').value+' already exists for this client.':'Could not create the book: '+error.message);}
+    m.remove();await openBook(data.id);
+  };
+}
+
+/* ---------- open a book ---------- */
+async function fetchAll(table,bid,order){
+  let out=[],from=0;
+  for(;;){
+    const{data,error}=await sb().from(table).select('*').eq('book_id',bid).order(order).range(from,from+999);
+    if(error)throw new Error(table+': '+error.message);
+    out=out.concat(data);if(data.length<1000)break;from+=1000;
+  }
+  return out;
+}
+async function openBook(id){
+  busy(true,'Opening book…');
+  try{
+    const{data:b,error}=await sb().from('itr_books').select('*').eq('id',id).single();
+    if(error)throw new Error(error.message);
+    const[accs,strs,irps,txs,apps]=await Promise.all([fetchAll('itr_accounts',id,'sort'),fetchAll('itr_streams',id,'sort'),fetchAll('itr_irp5s',id,'id'),fetchAll('itr_transactions',id,'seq'),fetchAll('itr_apportionment',id,'category_id')]);
+    const c=clients.find(x=>x.id===b.client_id)||{};
+    state.accounts=accs.map(r=>({id:r.id,label:r.label,bank:r.bank,accountNumberMasked:r.account_number_masked,openingBalance:r.opening_cents==null?null:Number(r.opening_cents),closingBalance:r.closing_cents==null?null:Number(r.closing_cents),computedBalance:null,balanceCheckPassed:null,balanceCheckedAt:null}));
+    state.streams=strs.map(r=>({id:r.id,type:r.type,label:r.label,notes:r.notes}));
+    state.irp5s=irps.map(r=>({id:r.id,streamId:r.stream_id,employerName:r.employer_name,...(r.data||{})}));
+    state.transactions=txs.map(fromTxn);
+    state.apportionment=apps.map(r=>({accountId:r.account_id,categoryId:r.category_id,splits:r.splits||[]}));
+    state.rules=[];state.engagement={createdAt:b.created_at};
+    state.book={id:b.id,client_id:b.client_id,name:b.name};
+    setVal('m-clientName',c.name||'');setVal('m-clientId',c.reg_no||'');setVal('m-clientIdType',b.client_id_type||'sa_id');
+    setVal('m-taxYear',String(b.tax_year));setVal('m-periodStart',b.period_start||'');setVal('m-periodEnd',b.period_end||'');
+    setVal('m-practitioner',b.practitioner||'Johan Muller');setVal('m-practReg',b.practitioner_reg||'PR0095616');
+    snap.acc=new Map(state.accounts.map(rowAcc).map(r=>[r.id,JSON.stringify(r)]));
+    snap.str=new Map(state.streams.map(rowStr).map(r=>[r.id,JSON.stringify(r)]));
+    snap.irp=new Map(state.irp5s.map(rowIrp).map(r=>[r.id,JSON.stringify(r)]));
+    snap.txn=new Map(state.transactions.map(rowTxn).map(r=>[r.id,JSON.stringify(r)]));
+    snap.app=new Map(state.apportionment.map(rowApp).map(r=>[r.account_id+'|'+r.category_id,JSON.stringify(r)]));
+    snap.book=JSON.stringify(bookRow());snap.touched=false;
+    recompAll();
+    $('book-label').textContent=(c.name||'')+' · '+b.name;
+    document.body.classList.add('in-book');
+    badge('');refreshAll();switchTab('setup');
+  }catch(e){alert('Could not open the book: '+e.message);document.body.classList.remove('in-book');state.book=null;showList();}
+  finally{busy(false);}
+}
+
+/* ---------- start ---------- */
+$('btn-books').addEventListener('click',showList);
+Tutin.onClientChange(()=>{if(!state.book)showList();});
+Tutin.ready().then(async p=>{
+  isAdmin=String((Tutin.profile||p||{}).role||'').toLowerCase()==='admin';
+  try{clients=await Tutin.clients();}catch(e){clients=[];}
+  loadMerchants();
+  showList();
+});
+})();
+
+</script>
+</body>
+</html>
