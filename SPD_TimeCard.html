@@ -378,7 +378,7 @@ const Engine = (function () {
 
 </script><script>
 'use strict';
-const APP_VERSION='15';   // change this number each time a new version is released
+const APP_VERSION='16';   // change this number each time a new version is released
 const DAY_TYPES=Engine.DAY_TYPES;
 const $=id=>document.getElementById(id);
 $('appVer').textContent='v'+APP_VERSION;
@@ -460,6 +460,11 @@ async function loadPeriod(){
     (pd.glass[n]=pd.glass[n]||[]).push({id:f.id,date:d,qty:Number(f.quantity)||0});}
   const fr=dbOk(await sb.from('time_finalised').select('employee_name').eq('period_end',end));
   for(const f of fr)pd.fin.add(f.employee_name);
+  // imported clock cards and their flags live in Supabase, so a review can be interrupted and picked up again
+  const ir=dbOk(await sb.from('time_import').select('*').eq('period_end',end));
+  const imp={};
+  for(const f of ir){if(pd.fin.has(f.employee_name))continue;(imp[f.employee_name]=imp[f.employee_name]||{})[f.work_date]={type:f.day_type||'',start:f.start_time||'',end:f.end_time||'',note:f.note||''};}
+  S.imp=imp;S.stash={};
   S.pd=pd;
 }
 
@@ -491,9 +496,25 @@ function showTab(t,force){
 /* ---------- shared ---------- */
 const isDirty=()=>S.dirty||Object.keys(S.stash).length>0;
 const confirmLeave=()=>{if(!isDirty())return true;if(!confirm('Some employees have changes that are not saved. Leave without saving?'))return false;S.stash={};S.dirty=false;return true;};
+// The draft of the employee on screen (times, types and the amber flags) is kept in Supabase while the review is under way
+let impTimer=null;
+async function persistDraft(n,draft,flags){
+  if(!n||S.pd.fin.has(n))return;
+  const rows=S.days.map(d=>({period_end:S.periodEnd,employee_name:n,work_date:d,day_type:draft[d].type||'',start_time:draft[d].start||'',end_time:draft[d].end||'',note:flags[d]||''}));
+  S.imp[n]={};for(const r of rows)S.imp[n][r.work_date]={type:r.day_type,start:r.start_time,end:r.end_time,note:r.note};
+  try{dbOk(await sb.from('time_import').upsert(rows,{onConflict:'period_end,employee_name,work_date'}));}
+  catch(e){toast('Could not keep your review progress: '+e.message,'err',6000);}
+}
+function saveSoon(){
+  clearTimeout(impTimer);
+  const n=S.selEmp,draft=JSON.parse(JSON.stringify(S.draft)),flags={...S.flags};
+  impTimer=setTimeout(()=>persistDraft(n,draft,flags),600);
+}
+function flushDraft(){if(impTimer){clearTimeout(impTimer);impTimer=null;persistDraft(S.selEmp,JSON.parse(JSON.stringify(S.draft)),{...S.flags});}}
 // Moving to another employee (or tab) keeps the unsaved changes so you can come back to them
 function stashCurrent(){
   const n=S.selEmp; if(!n)return;
+  flushDraft();
   if(S.dirty)S.stash[n]={draft:JSON.parse(JSON.stringify(S.draft)),flags:{...S.flags}}; else delete S.stash[n];
   S.dirty=false;
 }
@@ -606,6 +627,8 @@ async function saveCapture(){
         else if(have.dayType!==r.type||have.start!==st||have.end!==en){dbOk(await sb.from('time_cards').update(fields).eq('id',have.id));Object.assign(have,{dayType:r.type,start:st,end:en});}
       }else if(have){dbOk(await sb.from('time_cards').delete().eq('id',have.id));delete ex[d];}
     }
+    clearTimeout(impTimer);impTimer=null;
+    dbOk(await sb.from('time_import').delete().eq('period_end',S.periodEnd).eq('employee_name',n));
     delete S.imp[n];delete S.stash[n];buildDraft();recalc();ok=true;
   }catch(e){toast('Could not save: '+e.message,'err',8000);try{await loadPeriod();}catch(_){}}
   S.busy=false;$('finBtn').disabled=false;setStatus('');
@@ -885,12 +908,20 @@ async function importFile(file){
   }
   if(!used){toast('No rows in this file fall inside the open pay period ('+dShort(S.days[0])+' to '+dShort(S.days[13])+').','err',8000);return;}
   if(!confirmLeave())return;
-  S.imp=imp;S.stash={};
   const names=Object.keys(imp).sort((a,b)=>a.localeCompare(b));
-  if(!S.imp[S.selEmp])S.selEmp=names[0];
+  const keep=names.filter(n=>!S.pd.fin.has(n)); const skipped=names.filter(n=>S.pd.fin.has(n));
+  for(const n of skipped)delete imp[n];
+  try{
+    for(const n of keep)dbOk(await sb.from('time_import').delete().eq('period_end',S.periodEnd).eq('employee_name',n));
+    const rows=[];for(const n of keep)for(const d of Object.keys(imp[n]))rows.push({period_end:S.periodEnd,employee_name:n,work_date:d,day_type:imp[n][d].type,start_time:imp[n][d].start,end_time:imp[n][d].end,note:imp[n][d].note||''});
+    if(rows.length)dbOk(await sb.from('time_import').upsert(rows,{onConflict:'period_end,employee_name,work_date'}));
+  }catch(e){toast('Could not save the imported file: '+e.message,'err',8000);return;}
+  S.imp=imp;S.stash={};
+  if(!S.imp[S.selEmp])S.selEmp=keep[0]||S.selEmp;
   renderCapture();
-  let m='Imported '+used+' days for '+names.length+' employees. Nothing is saved yet: go through each employee and press Finalise.';
+  let m='Imported '+used+' days for '+names.length+' employees. The review is kept, so you can stop and carry on later. Go through each employee and press Finalise.';
   if(outside)m+=' '+outside+' rows outside this pay period were skipped.';
+  if(skipped.length)m+=' Already finalised, left as is: '+skipped.join('; ')+'.';
   if(unknown.size)m+=' Names not found: '+[...unknown].join('; ')+'.';
   if(bad)m+=' '+bad+' rows could not be read.';
   toast(m,unknown.size||bad?'err':'ok',12000);
@@ -957,15 +988,15 @@ $('capBody').addEventListener('input',e=>{
     r.type=e.target.value;
     if(r.type!=='Worked'){r.start='';r.end='';tr.querySelector('[data-f=start]').value='';tr.querySelector('[data-f=end]').value='';}
   }else r[f]=e.target.value;
-  recalc();
+  recalc();saveSoon();
   if(f==='type'&&r.type==='Worked'){const s=tr.querySelector('[data-f=start]');if(s)s.focus();}
 });
 $('capBody').addEventListener('focusout',e=>{
   const f=e.target.dataset&&e.target.dataset.f; if(f!=='start'&&f!=='end')return;
-  const d=e.target.closest('tr').dataset.d, v=normTime(e.target.value.trim()); if(v!==e.target.value){e.target.value=v;S.draft[d][f]=v;recalc();}
+  const d=e.target.closest('tr').dataset.d, v=normTime(e.target.value.trim()); if(v!==e.target.value){e.target.value=v;S.draft[d][f]=v;recalc();saveSoon();}
 });
 
-$('capBody').addEventListener('click',e=>{const b=e.target.closest('[data-ok]');if(b){const tr=document.querySelector(`#capBody tr[data-d="${b.dataset.ok}"]`);if(tr)clearFlag(tr,b.dataset.ok);}});
+$('capBody').addEventListener('click',e=>{const b=e.target.closest('[data-ok]');if(b){const tr=document.querySelector(`#capBody tr[data-d="${b.dataset.ok}"]`);if(tr){clearFlag(tr,b.dataset.ok);saveSoon();}}});
 $('impBtn').addEventListener('click',()=>$('impFile').click());
 $('impFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f).catch(err=>toast('Import failed: '+err.message,'err',8000));});
 $('cardSel').addEventListener('change',e=>{cardKey=e.target.value;showCard();});
