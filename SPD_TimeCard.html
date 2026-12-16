@@ -54,11 +54,15 @@ input.bad{border-color:#dc2626;background:var(--red-dim)}
 #capTable tr.flag td{background:#fef3c7}
 #capTable td.num{white-space:nowrap}
 main.wide{max-width:1500px}
-#capTable td.chk{font-size:12px;color:var(--amber);min-width:170px}
+#capTable tr.flagnote td{background:#fef3c7;font-size:12px;color:var(--amber);padding:4px 10px 6px}
+#empSel{max-width:230px}
+.capbar .l{display:none}
+#capTable select{width:150px}
+#capTable input.t{width:68px}
 .capwrap{display:flex;gap:16px;align-items:flex-start}
 .capmain{flex:1 1 620px;min-width:0}
 .capbar{position:sticky;top:101px;z-index:18;background:#fff;padding:12px 0 10px;margin:-12px 0 4px;border-bottom:1px solid var(--rule)}
-.cardprev{flex:0 1 400px;min-width:300px;position:sticky;top:172px;height:calc(100vh - 192px);border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;background:#f8fafc;display:flex;flex-direction:column}
+.cardprev{flex:0 1 340px;min-width:260px;position:sticky;top:172px;height:calc(100vh - 192px);border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;background:#f8fafc;display:flex;flex-direction:column}
 .cardprev .ctl{padding:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--rule);background:#fff}
 .cardprev .none{padding:16px;color:var(--ink-light);font-size:13px}
 #cvp{position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none;background:#e5e7eb}
@@ -152,7 +156,7 @@ main.wide{max-width:1500px}
         <div class="capmain">
           <div class="tablewrap">
             <table id="capTable">
-              <thead><tr><th>Day</th><th>Type</th><th>Start</th><th>End</th><th class="num">Lunch</th><th class="num">Hours</th><th>Check</th></tr></thead>
+              <thead><tr><th>Day</th><th>Type</th><th>Start</th><th>End</th><th class="num">Lunch</th><th class="num">Hours</th></tr></thead>
               <tbody id="capBody"></tbody>
             </table>
           </div>
@@ -374,7 +378,7 @@ const Engine = (function () {
 
 </script><script>
 'use strict';
-const APP_VERSION='13';   // change this number each time a new version is released
+const APP_VERSION='15';   // change this number each time a new version is released
 const DAY_TYPES=Engine.DAY_TYPES;
 const $=id=>document.getElementById(id);
 $('appVer').textContent='v'+APP_VERSION;
@@ -532,12 +536,12 @@ function renderCapture(){
       <td><select data-f="type">${opts}</select></td>
       <td><input class="t" type="text" inputmode="numeric" placeholder="07:00" data-f="start" value="${esc(r.start)}"></td>
       <td><input class="t" type="text" inputmode="numeric" placeholder="16:30" data-f="end" value="${esc(r.end)}"></td>
-      <td class="num" data-c="lunch"></td><td class="num" data-c="hrs"></td><td class="chk" data-c="chk">${S.flags[d]?esc(S.flags[d])+' <button class="btn small" data-ok="'+d+'">OK</button>':''}</td></tr>`;
+      <td class="num" data-c="lunch"></td><td class="num" data-c="hrs"></td></tr>${S.flags[d]?`<tr class="flagnote"><td colspan="6">⚠ ${esc(S.flags[d])} <button class="btn small" data-ok="${d}">OK</button></td></tr>`:''}`;
   }).join('');
   const fin=S.pd.fin.has(S.selEmp);
   { const pos=o.list.indexOf(S.selEmp), done=o.list.filter(x=>S.pd.fin.has(x)).length;
     $('ePrev').disabled=pos<=0; $('eNext').disabled=pos<0||pos>=o.list.length-1;
-    $('eCount').textContent='Employee '+(pos+1)+' of '+o.list.length+' · '+done+' finalised'+(pos===o.list.length-1?' · last employee':''); }
+    $('eCount').textContent=(pos+1)+' of '+o.list.length+' · '+done+' finalised'+(pos===o.list.length-1?' · last':''); }
   if(fin)$('capBody').querySelectorAll('select,input,button').forEach(x=>x.disabled=true);
   $('finBtn').hidden=fin;$('reopenBtn').hidden=!fin;
   recalc();showCard();
@@ -851,7 +855,7 @@ async function removeHoliday(id){
 
 
 /* ---------- IMPORT clock cards (CSV: Employee, Date, Type, Start, End, Check) ---------- */
-function clearFlag(tr,d){if(S.flags[d]){delete S.flags[d];tr.classList.remove('flag');const c=tr.querySelector('[data-c=chk]');if(c)c.textContent='';}}
+function clearFlag(tr,d){if(S.flags[d]){delete S.flags[d];tr.classList.remove('flag');const n=tr.nextElementSibling;if(n&&n.classList.contains('flagnote'))n.remove();}}
 function parseCsv(t){
   t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
   for(let i=0;i<t.length;i++){const c=t[i];
@@ -961,13 +965,14 @@ $('capBody').addEventListener('focusout',e=>{
   const d=e.target.closest('tr').dataset.d, v=normTime(e.target.value.trim()); if(v!==e.target.value){e.target.value=v;S.draft[d][f]=v;recalc();}
 });
 
-$('capBody').addEventListener('click',e=>{const b=e.target.closest('[data-ok]');if(b)clearFlag(b.closest('tr'),b.dataset.ok);});
+$('capBody').addEventListener('click',e=>{const b=e.target.closest('[data-ok]');if(b){const tr=document.querySelector(`#capBody tr[data-d="${b.dataset.ok}"]`);if(tr)clearFlag(tr,b.dataset.ok);}});
 $('impBtn').addEventListener('click',()=>$('impFile').click());
 $('impFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f).catch(err=>toast('Import failed: '+err.message,'err',8000));});
 $('cardSel').addEventListener('change',e=>{cardKey=e.target.value;showCard();});
 (function(){
   const v=cvp();
-  v.addEventListener('wheel',e=>{e.preventDefault();const r=v.getBoundingClientRect();czoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  v.addEventListener('wheel',e=>{if(!e.ctrlKey)return;   // plain wheel scrolls the page; hold Ctrl to zoom the card
+    e.preventDefault();const r=v.getBoundingClientRect();czoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
   v.addEventListener('pointerdown',e=>{if(e.target.closest('.zb'))return;cdrag={x:e.clientX,y:e.clientY,tx:ctx,ty:cty};v.setPointerCapture(e.pointerId);v.classList.add('dr')});
   v.addEventListener('pointermove',e=>{if(!cdrag)return;ctx=cdrag.tx+e.clientX-cdrag.x;cty=cdrag.ty+e.clientY-cdrag.y;capply()});
   const end=()=>{cdrag=null;v.classList.remove('dr')};
