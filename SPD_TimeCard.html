@@ -57,7 +57,8 @@ main.wide{max-width:1500px}
 #capTable td.chk{font-size:12px;color:var(--amber);min-width:170px}
 .capwrap{display:flex;gap:16px;align-items:flex-start}
 .capmain{flex:1 1 620px;min-width:0}
-.cardprev{flex:0 1 400px;min-width:300px;position:sticky;top:106px;height:calc(100vh - 126px);border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;background:#f8fafc;display:flex;flex-direction:column}
+.capbar{position:sticky;top:101px;z-index:18;background:#fff;padding:12px 0 10px;margin:-12px 0 4px;border-bottom:1px solid var(--rule)}
+.cardprev{flex:0 1 400px;min-width:300px;position:sticky;top:172px;height:calc(100vh - 192px);border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;background:#f8fafc;display:flex;flex-direction:column}
 .cardprev .ctl{padding:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--rule);background:#fff}
 .cardprev .none{padding:16px;color:var(--ink-light);font-size:13px}
 #cvp{position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none;background:#e5e7eb}
@@ -137,7 +138,7 @@ main.wide{max-width:1500px}
   <!-- CAPTURE -->
   <section id="view-capture" class="hidden">
     <div class="card">
-      <div class="row" style="margin-bottom:12px">
+      <div class="row capbar">
         <label class="l" for="empSel">Employee</label>
         <select id="empSel"></select>
         <button class="btn small" id="ePrev">◀ Previous</button>
@@ -373,7 +374,7 @@ const Engine = (function () {
 
 </script><script>
 'use strict';
-const APP_VERSION='12';   // change this number each time a new version is released
+const APP_VERSION='13';   // change this number each time a new version is released
 const DAY_TYPES=Engine.DAY_TYPES;
 const $=id=>document.getElementById(id);
 $('appVer').textContent='v'+APP_VERSION;
