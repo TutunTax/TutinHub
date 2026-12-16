@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign Documents — Tutin</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1d2433;font-size:14px;display:flex;flex-direction:column}
+button,select,input{font:inherit}
+button{cursor:pointer;border-radius:7px;border:1px solid #d1d5db;background:#fff;padding:7px 14px;color:#1d2433}
+button.p{background:#840811;color:#fff;border-color:#840811;font-weight:600}
+button.s{padding:4px 10px;font-size:13px}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=text]{padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#1d2433}
+#hd{background:#fff;border-bottom:1px solid #e3e6ec;padding:14px 24px 0}
+#hd h1{margin:0;font-size:22px}
+#hd .meta{color:#5b6475;font-size:13px;margin-top:3px}
+.tabs{display:flex;gap:4px;margin-top:10px}
+.tab{padding:10px 16px;cursor:pointer;color:#5b6475;border-bottom:3px solid transparent;font-weight:600}
+.tab.on{color:#840811;border-bottom-color:#840811}
+#pane{flex:1;overflow:auto;padding:16px 24px 60px}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:16px;margin-bottom:16px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.sp{flex:1}
+.mut{color:#6b7280;font-size:12px}
+.empty{padding:30px;text-align:center;color:#6b7280}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;padding:8px 10px;border-bottom:1px solid #e3e6ec;background:#fafafa;white-space:nowrap}
+td{padding:8px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.badge.g{background:#dcfce7;color:#166534}.badge.n{background:#eef0f4;color:#4b5563}.badge.y{background:#fef9c3;color:#854d0e}.badge.r{background:#fee2e2;color:#991b1b}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:200}
+#pv{display:flex;flex-direction:column;gap:12px;align-items:center;background:#e5e7eb;padding:12px;border-radius:8px;max-height:70vh;overflow:auto}
+.pg{position:relative;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);width:100%;max-width:760px;cursor:crosshair;user-select:none;touch-action:none}
+.pg canvas{display:block;width:100%;height:auto;pointer-events:none}
+.bx{position:absolute;border:2px solid;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden;cursor:default}
+.bx i{position:absolute;top:0;right:0;background:#1d2433;color:#fff;font-style:normal;padding:0 5px;cursor:pointer;font-size:12px;line-height:16px}
+.lk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
+.lk input{width:260px;font-size:12px}
+</style></head><body>
+<div id="hd">
+  <h1>Sign Documents</h1><div class="meta" id="meta"></div>
+  <div class="tabs" id="tabs"></div>
+</div>
+<div id="pane"><div class="empty">Loading…</div></div>
+<div id="toast"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="tutin-core.js"></script>
+<script>
+'use strict';
+let sb;const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(toast._t);toast._t=setTimeout(()=>t.style.display='none',3000)}
+const fail=(e,m)=>{console.error(e);toast((m||'Something went wrong')+': '+(e.message||e))};
+const COL=['#840811','#1d4ed8','#047857'];
+const S={cid:null,client:'',tab:'new',pdfBytes:null,pdfName:'',pages:0,boxes:[],tool:{type:'signature',signer:1},signers:1,folder:'',docName:'',created:null,list:[]};
+
+pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+
+async function loadClient(cid){
+  S.cid=cid;S.client='';S.list=[];
+  const [c,l,last]=await Promise.all([
+    sb.from('clients').select('name').eq('id',cid).maybeSingle(),
+    sb.from('sg_requests').select('*, sg_signers(*)').eq('client_id',cid).order('created_at',{ascending:false}),
+    sb.from('sg_requests').select('target_folder').eq('client_id',cid).not('target_folder','is',null).order('created_at',{ascending:false}).limit(1)]);
+  [c,l,last].forEach(x=>{if(x.error)throw x.error});
+  S.client=c.data?c.data.name:'';S.list=l.data;
+  if(!S.folder&&last.data[0])S.folder=last.data[0].target_folder;
+  $('meta').textContent=S.client;
+}
+const TABS=[['new','New document'],['docs','Documents']];
+function drawTabs(){$('tabs').innerHTML=TABS.map(t=>'<div class="tab'+(t[0]===S.tab?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</div>').join('')}
+$('tabs').onclick=e=>{const t=e.target.closest('[data-t]');if(!t)return;S.tab=t.dataset.t;render()};
+function render(){
+  drawTabs();
+  if(!S.cid){$('pane').innerHTML='<div class="empty">Select a client to prepare a document for signing.</div>';return}
+  if(S.tab==='new')drawNew();else drawDocs();
+}
+
+/* ---------- New document ---------- */
+function drawNew(){
+  if(S.created)return drawCreated();
+  const signerOpts=n=>[1,2,3].map(i=>'<option value="'+i+'"'+(i===n?' selected':'')+'>Signer '+i+'</option>').join('');
+  $('pane').innerHTML='<div class="card">'+
+    '<div class="row"><b>1. Choose the PDF</b><input type="file" id="fl" accept="application/pdf"><span class="mut">The PDF to be signed (save letters from Word as PDF first)</span></div>'+
+    (S.pdfBytes?
+    '<div class="row"><label class="mut">Name of the document</label><input type="text" id="dn" value="'+esc(S.docName)+'" style="width:280px"><span class="mut">The signed copy is saved as <b>'+esc(S.docName)+'.S'+S.boxes.filter(b=>b.type==='signature').length+'.pdf</b></span></div>'+
+    '<div class="row"><label class="mut">Number of people signing</label><select id="ns">'+[1,2,3].map(i=>'<option'+(i===S.signers?' selected':'')+'>'+i+'</option>').join('')+'</select>'+
+    '<span class="sp"></span><label class="mut">Folder to save the signed copy in</label><input type="text" id="fo" value="'+esc(S.folder)+'" placeholder="e.g. 01 GRBN/01 Company Information" style="width:340px"></div>'+
+    '<div class="row"><b>2. Mark where to sign</b><select id="tt"><option value="signature"'+(S.tool.type==='signature'?' selected':'')+'>Signature</option><option value="date"'+(S.tool.type==='date'?' selected':'')+'>Date</option></select>'+
+    '<select id="ts">'+signerOpts(S.tool.signer).split('</option>').slice(0,S.signers).join('</option>')+'</option></select><span class="mut">Then drag a box on the page. Click ✕ on a box to remove it.</span></div>'+
+    '<div id="pv"></div>'+
+    '<div class="row" style="margin-top:12px"><b>3.</b><button class="p" id="mk">Create signing link'+(S.signers>1?'s':'')+'</button><span class="mut" id="mkm"></span></div>':'')+
+    '</div>';
+  if(S.pdfBytes)renderPreview();
+}
+async function renderPreview(){
+  const pdf=await pdfjsLib.getDocument({data:S.pdfBytes.slice()}).promise;S.pages=pdf.numPages;
+  const pv=$('pv');pv.innerHTML='';
+  for(let i=0;i<pdf.numPages;i++){
+    const pg=await pdf.getPage(i+1),vp=pg.getViewport({scale:1.4}),cv=document.createElement('canvas');
+    cv.width=vp.width;cv.height=vp.height;
+    await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    const w=document.createElement('div');w.className='pg';w.dataset.p=i;w.appendChild(cv);pv.appendChild(w);
+    attachDraw(w,i);
+  }
+  drawBoxes();
+}
+function attachDraw(w,page){
+  let st=null,ghost=null;
+  const pt=e=>{const r=w.getBoundingClientRect();return[Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]};
+  w.onpointerdown=e=>{if(e.target.closest('.bx'))return;st=pt(e);w.setPointerCapture(e.pointerId);ghost=document.createElement('div');ghost.className='bx';ghost.style.borderColor=COL[S.tool.signer-1];ghost.style.borderStyle='dashed';w.appendChild(ghost)};
+  w.onpointermove=e=>{if(!st)return;const p=pt(e),x=Math.min(st[0],p[0]),y=Math.min(st[1],p[1]);ghost.style.cssText+=';left:'+x*100+'%;top:'+y*100+'%;width:'+Math.abs(p[0]-st[0])*100+'%;height:'+Math.abs(p[1]-st[1])*100+'%'};
+  w.onpointerup=e=>{
+    if(!st)return;const p=pt(e);ghost.remove();ghost=null;
+    let x=Math.min(st[0],p[0]),y=Math.min(st[1],p[1]),bw=Math.abs(p[0]-st[0]),bh=Math.abs(p[1]-st[1]);st=null;
+    if(bw<.02||bh<.01){bw=S.tool.type==='date'?.18:.25;bh=S.tool.type==='date'?.03:.06;x=Math.min(x,1-bw);y=Math.min(y,1-bh)}   // a plain click places a standard-size box
+    S.boxes.push({id:crypto.randomUUID(),page,x,y,w:bw,h:bh,signer:S.tool.signer,type:S.tool.type});
+    drawBoxes();refreshName();
+  };
+}
+function drawBoxes(){
+  document.querySelectorAll('#pv .bx').forEach(b=>b.remove());
+  S.boxes.forEach(b=>{
+    const w=document.querySelector('#pv .pg[data-p="'+b.page+'"]');if(!w)return;
+    const e=document.createElement('div');e.className='bx';e.style.cssText='left:'+b.x*100+'%;top:'+b.y*100+'%;width:'+b.w*100+'%;height:'+b.h*100+'%;border-color:'+COL[b.signer-1]+';color:'+COL[b.signer-1]+';background:'+COL[b.signer-1]+'1a';
+    e.textContent='Signer '+b.signer+(b.type==='date'?' date':' signature');
+    const x=document.createElement('i');x.textContent='✕';x.onpointerdown=ev=>ev.stopPropagation();x.onclick=()=>{S.boxes=S.boxes.filter(q=>q.id!==b.id);drawBoxes();refreshName()};
+    e.appendChild(x);w.appendChild(e);
+  });
+}
+function refreshName(){
+  const sp=document.querySelectorAll('#pane .mut');sp.forEach(s=>{if(s.textContent.startsWith('The signed copy'))s.innerHTML='The signed copy is saved as <b>'+esc(S.docName)+'.S'+S.boxes.filter(b=>b.type==='signature').length+'.pdf</b>'})}
+
+$('pane').addEventListener('change',async e=>{
+  if(e.target.id==='fl'){
+    const f=e.target.files[0];if(!f)return;
+    S.pdfBytes=new Uint8Array(await f.arrayBuffer());S.pdfName=f.name;S.docName=f.name.replace(/\.pdf$/i,'').replace(/[^\p{L}\p{N} ._-]/gu,' ').replace(/\s+/g,' ').trim();S.boxes=[];drawNew();
+  }
+  if(e.target.id==='ns'){S.signers=+e.target.value;S.boxes=S.boxes.filter(b=>b.signer<=S.signers);if(S.tool.signer>S.signers)S.tool.signer=1;drawNew()}
+  if(e.target.id==='tt')S.tool.type=e.target.value;
+  if(e.target.id==='ts')S.tool.signer=+e.target.value;
+});
+$('pane').addEventListener('input',e=>{
+  if(e.target.id==='dn'){S.docName=e.target.value;refreshName()}
+  if(e.target.id==='fo')S.folder=e.target.value;
+});
+$('pane').addEventListener('click',async e=>{
+  if(e.target.id==='mk')return create();
+  const cp=e.target.closest('[data-cp]');
+  if(cp){try{await navigator.clipboard.writeText(cp.dataset.cp);toast('Link copied')}catch(x){prompt('Copy this link',cp.dataset.cp)}}
+  const cancel=e.target.closest('[data-cancel]');
+  if(cancel){
+    if(!confirm('Cancel this signing request? The client link will stop working.'))return;
+    const r=await sb.from('sg_requests').update({status:'Cancelled'}).eq('id',cancel.dataset.cancel);
+    if(r.error)return fail(r.error);await loadClient(S.cid);render();
+  }
+  const dl=e.target.closest('[data-dl]');
+  if(dl){const r=await sb.storage.from('sign-docs').createSignedUrl(dl.dataset.dl,300,{download:dl.dataset.nm});if(r.error)return fail(r.error,'Could not open');location.href=r.data.signedUrl}
+  const fi=e.target.closest('[data-file]');
+  if(fi){
+    const req=S.list.find(x=>x.id===fi.dataset.file);
+    let folder=req.target_folder||'';
+    folder=prompt('Folder in SharePoint to save the signed copy in (inside the Shared Documents library):',folder);
+    if(!folder)return;
+    fi.disabled=true;
+    const r=await sb.functions.invoke('sign',{body:{action:'file',request_id:req.id,target_folder:folder.trim().replace(/^\/+|\/+$/g,'')}});
+    if(r.error)toast('Could not file it');else toast(r.data.filed_status==='Filed'?'Filed in SharePoint':(r.data.filed_note||'Not filed'));
+    await loadClient(S.cid);render();
+  }
+});
+const linkFor=t=>new URL('SignDoc.html?t='+t,location.href).href;
+
+async function create(){
+  const sigs=S.boxes.filter(b=>b.type==='signature');
+  if(!S.docName.trim())return toast('Give the document a name');
+  if(!sigs.length)return toast('Mark at least one place to sign');
+  for(let i=1;i<=S.signers;i++)if(!sigs.some(b=>b.signer===i))return toast('Signer '+i+' has no signature box');
+  $('mk').disabled=true;$('mkm').textContent='Creating…';
+  try{
+    const id=crypto.randomUUID(),path=id+'/original.pdf';
+    const up=await sb.storage.from('sign-docs').upload(path,new Blob([S.pdfBytes],{type:'application/pdf'}),{contentType:'application/pdf'});
+    if(up.error)throw up.error;
+    const who=(await sb.auth.getUser()).data.user;
+    const folder=S.folder.trim().replace(/^\/+|\/+$/g,'');
+    const r1=await sb.from('sg_requests').insert({id,client_id:S.cid,doc_name:S.docName.trim(),original_path:path,boxes:S.boxes,target_folder:folder||null,created_by:who?who.email:null});
+    if(r1.error)throw r1.error;
+    const r2=await sb.from('sg_signers').insert(Array.from({length:S.signers},(_,i)=>({request_id:id,signer_no:i+1}))).select();
+    if(r2.error)throw r2.error;
+    S.created={id,doc:S.docName.trim(),signers:r2.data.sort((a,b)=>a.signer_no-b.signer_no)};
+    await loadClient(S.cid);drawNew();
+  }catch(e){fail(e,'Could not create');$('mk').disabled=false;$('mkm').textContent=''}
+}
+function waLink(url,doc){return 'https://wa.me/?text='+encodeURIComponent('Good day, please sign "'+doc+'" using this link: '+url)}
+function mailLink(url,doc){return 'mailto:?subject='+encodeURIComponent('Please sign: '+doc)+'&body='+encodeURIComponent('Good day,\n\nPlease use this link to sign "'+doc+'":\n'+url+'\n\nKind regards\nTutin Tax')}
+function linkRows(doc,signers){
+  return signers.map(s=>{const u=linkFor(s.token);
+    return '<div class="lk"><b>Signer '+s.signer_no+'</b>'+(s.status==='Signed'?'<span class="badge g">Signed</span>':'<input type="text" readonly value="'+esc(u)+'" onclick="this.select()"><button class="s" data-cp="'+esc(u)+'">Copy link</button><a href="'+esc(waLink(u,doc))+'" target="_blank" rel="noopener"><button class="s">WhatsApp</button></a><a href="'+esc(mailLink(u,doc))+'"><button class="s">Email</button></a>')+'</div>'}).join('');
+}
+function drawCreated(){
+  $('pane').innerHTML='<div class="card"><h3 style="margin-top:0">Ready to send: '+esc(S.created.doc)+'</h3><div class="mut" style="margin-bottom:8px">Send each person their own link. When everyone has signed, the signed copy is named and filed automatically.</div>'+linkRows(S.created.doc,S.created.signers)+
+    '<div class="row" style="margin-top:14px"><button class="p" id="again">Prepare another document</button></div></div>';
+  $('again').onclick=()=>{S.created=null;S.pdfBytes=null;S.boxes=[];S.docName='';drawNew()};
+}
+
+/* ---------- Documents ---------- */
+function filedBadge(r){
+  if(r.status!=='Signed')return '';
+  if(r.filed_status==='Filed')return '<span class="badge g">Filed</span>';
+  return '<span class="badge '+(r.filed_status==='Failed'?'r':'y')+'">Not filed</span>'+(r.filed_note?'<div class="mut">'+esc(r.filed_note)+'</div>':'')+'<div><button class="s" data-file="'+r.id+'">File to SharePoint</button></div>';
+}
+function drawDocs(){
+  if(!S.list.length){$('pane').innerHTML='<div class="card"><div class="empty">Nothing has been sent for signing for this client yet.</div></div>';return}
+  const rows=S.list.map(r=>{
+    const sg=(r.sg_signers||[]).sort((a,b)=>a.signer_no-b.signer_no);
+    const st=r.status==='Signed'?'<span class="badge g">Signed</span>':r.status==='Cancelled'?'<span class="badge n">Cancelled</span>':'<span class="badge y">Waiting</span>';
+    const d=new Date(r.created_at).toLocaleDateString('en-ZA');
+    return '<tr><td><b>'+esc(r.doc_name)+'</b><div class="mut">Sent '+d+(r.created_by?' by '+esc(r.created_by):'')+'</div></td><td>'+st+'</td>'+
+      '<td>'+(r.status==='Waiting'?linkRows(r.doc_name,sg):sg.map(s=>'<div class="mut">Signer '+s.signer_no+': '+(s.status==='Signed'?'signed '+new Date(s.signed_at).toLocaleString('en-ZA'):'not signed')+'</div>').join(''))+'</td>'+
+      '<td>'+(r.status==='Signed'?'<div>'+esc(r.final_name)+'</div><button class="s" data-dl="'+esc(r.final_path)+'" data-nm="'+esc(r.final_name)+'">Download</button><div style="margin-top:6px">'+filedBadge(r)+'</div>':'')+(r.status==='Waiting'?'<button class="s" data-cancel="'+r.id+'">Cancel</button>':'')+'</td></tr>';
+  }).join('');
+  $('pane').innerHTML='<div class="card"><div style="overflow-x:auto"><table><thead><tr><th>Document</th><th>Status</th><th>Signers</th><th>Signed copy</th></tr></thead><tbody>'+rows+'</tbody></table></div></div>';
+}
+
+/* ---------- start ---------- */
+async function boot(cid){
+  try{if(cid)await loadClient(cid);else{S.cid=null;$('meta').textContent=''}}
+  catch(e){console.error(e);$('pane').innerHTML='<div class="empty">Could not load: '+esc(e.message||e)+'</div>';return}
+  render();
+}
+(async()=>{
+  if(typeof Tutin.ready==='function')await Tutin.ready();
+  sb=Tutin.sb;
+  const q=new URLSearchParams(location.search).get('client');
+  await boot(q||Tutin.currentClientId());
+  Tutin.onClientChange(async id=>{if(id===S.cid)return;S.created=null;S.pdfBytes=null;S.boxes=[];S.folder='';boot(id)});
+})();
+</script>
+</body></html>

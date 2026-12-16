@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Sign your document — Tutin Tax</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1d2433;font-size:15px}
+header{background:#840811;color:#fff;padding:14px 18px}
+header b{font-size:18px}
+header div{font-size:13px;opacity:.85;margin-top:2px}
+main{max-width:860px;margin:0 auto;padding:14px 12px 40px}
+.msg{background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:28px;text-align:center;margin-top:20px;line-height:1.6}
+.msg.ok{border-color:#86efac}
+.hint{background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:14px;color:#92400e;margin-bottom:12px}
+#pages{display:flex;flex-direction:column;gap:12px;align-items:center}
+.pg{position:relative;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);width:100%}
+.pg canvas{display:block;width:100%;height:auto}
+.bx{position:absolute;border:2px dashed #840811;background:rgba(132,8,17,.08);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#840811;cursor:pointer;overflow:hidden}
+.bx.set{border-style:solid;background:rgba(255,255,255,.6)}
+.bx img{max-width:100%;max-height:100%}
+.bx.dt{border-color:#6b7280;color:#374151;background:rgba(107,114,128,.1);cursor:default}
+#bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #e3e6ec;padding:12px;margin-top:14px;border-radius:10px 10px 0 0;box-shadow:0 -2px 8px rgba(0,0,0,.08)}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #d1d5db;background:#fff;padding:10px 16px;color:#1d2433}
+button.p{background:#840811;color:#fff;border-color:#840811;font-weight:700}
+button:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;margin-bottom:8px}
+.tabs button{padding:7px 14px;font-size:14px}
+.tabs button.on{border-color:#840811;color:#840811;font-weight:700}
+#pad{border:1px solid #cbd5e1;border-radius:8px;background:#fff;touch-action:none;width:100%;height:150px;display:block}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px}
+label.ck{display:flex;gap:8px;align-items:flex-start;font-size:14px;line-height:1.4}
+label.ck input{margin-top:3px;width:18px;height:18px}
+.sp{flex:1}
+#err{color:#b91c1c;font-size:14px;margin-top:8px}
+</style></head><body>
+<header><b>Tutin Tax</b><div id="sub">Document for your signature</div></header>
+<main id="m"><div class="msg">Loading your document…</div></main>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>
+'use strict';
+const FN='https://iqcjukcptpzgenqnkokk.supabase.co/functions/v1/sign';
+const TOKEN=new URLSearchParams(location.search).get('t')||'';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let SIG=null,BOXES=[],mode='draw';
+
+async function call(body){
+  const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({error:'Something went wrong'}));
+  if(!r.ok&&!j.state)throw new Error(j.error||'Something went wrong');
+  return j;
+}
+const note=(t,cls)=>{$('m').innerHTML='<div class="msg '+(cls||'')+'">'+t+'</div>'};
+
+async function start(){
+  if(!TOKEN)return note('This link is not complete. Please use the link we sent you.');
+  let d;
+  try{d=await call({action:'get',token:TOKEN})}catch(e){return note('This link is not valid, or has expired. Please ask Tutin Tax to send a new one.')}
+  if(d.state==='signed')return note('<b>This document has already been signed.</b><br>Thank you. Nothing more is needed.','ok');
+  if(d.state==='cancelled')return note('This request has been cancelled. Please contact Tutin Tax.');
+  BOXES=d.boxes;
+  $('sub').textContent=d.doc_name+(d.client?' — '+d.client:'');
+  $('m').innerHTML='<div class="hint">Please read the document below. Tap a marked block to add your signature, or use the panel at the bottom.</div><div id="pages"></div>'+
+   '<div id="bar"><div class="tabs"><button id="tD" class="on">Draw</button><button id="tU">Upload an image</button></div>'+
+   '<div id="dv"><canvas id="pad"></canvas><div class="row"><button id="clr">Clear</button><span class="sp"></span><span style="color:#6b7280;font-size:13px">Sign with your finger or mouse</span></div></div>'+
+   '<div id="uv" hidden><input type="file" id="fl" accept="image/*"><div id="prev" style="margin-top:8px"></div></div>'+
+   '<div class="row"><label class="ck"><input type="checkbox" id="ag"><span>I have read this document and I confirm that this is my signature.</span></label></div>'+
+   '<div class="row"><button class="p" id="go" disabled>Sign document</button></div><div id="err"></div></div>';
+  setupPad();
+  $('tD').onclick=()=>tab('draw');$('tU').onclick=()=>tab('up');
+  $('ag').onchange=chk;$('go').onclick=submit;
+  try{await render(d.pdf_url)}catch(e){console.error(e);$('pages').innerHTML='<div class="msg">The document could not be shown. Please try again.</div>'}
+}
+function tab(t){mode=t;$('dv').hidden=t!=='draw';$('uv').hidden=t!=='up';$('tD').classList.toggle('on',t==='draw');$('tU').classList.toggle('on',t==='up');SIG=t==='draw'?padSig():upSig;paint();chk()}
+
+/* ---- the document ---- */
+async function render(url){
+  pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  const pdf=await pdfjsLib.getDocument({url}).promise;
+  const host=$('pages');host.innerHTML='';
+  for(let i=0;i<pdf.numPages;i++){
+    const pg=await pdf.getPage(i+1),vp=pg.getViewport({scale:1.6}),cv=document.createElement('canvas');
+    cv.width=vp.width;cv.height=vp.height;
+    await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+    const w=document.createElement('div');w.className='pg';w.dataset.p=i;w.appendChild(cv);
+    BOXES.filter(b=>b.page===i).forEach(b=>{
+      const e=document.createElement('div');e.className='bx'+(b.type==='date'?' dt':'');e.dataset.b=b.id;
+      e.style.cssText='left:'+b.x*100+'%;top:'+b.y*100+'%;width:'+b.w*100+'%;height:'+b.h*100+'%';
+      e.textContent=b.type==='date'?'Date':'Sign here';
+      if(b.type!=='date')e.onclick=()=>{$('bar').scrollIntoView({behavior:'smooth'})};
+      w.appendChild(e);
+    });
+    host.appendChild(w);
+  }
+  const first=document.querySelector('.bx:not(.dt)');if(first)first.scrollIntoView({behavior:'smooth',block:'center'});
+}
+function paint(){
+  document.querySelectorAll('.bx:not(.dt)').forEach(e=>{
+    e.classList.toggle('set',!!SIG);
+    e.innerHTML=SIG?'<img src="'+SIG+'">':'Sign here';
+  });
+}
+
+/* ---- the signature pad ---- */
+let pad,ctx,drawing=false,inked=false,upSig=null;
+function setupPad(){
+  pad=$('pad');const r=pad.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  pad.width=r.width*d;pad.height=r.height*d;ctx=pad.getContext('2d');ctx.scale(d,d);
+  ctx.lineWidth=2.6;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#0b1b4d';
+  const pos=e=>{const b=pad.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+  pad.onpointerdown=e=>{drawing=true;pad.setPointerCapture(e.pointerId);const[x,y]=pos(e);ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+.1,y+.1);ctx.stroke()};
+  pad.onpointermove=e=>{if(!drawing)return;const[x,y]=pos(e);ctx.lineTo(x,y);ctx.stroke();inked=true;SIG=padSig();paint();chk()};
+  pad.onpointerup=pad.onpointercancel=()=>{drawing=false};
+  $('clr').onclick=()=>{ctx.clearRect(0,0,pad.width,pad.height);inked=false;SIG=null;paint();chk()};
+  $('fl').onchange=onFile;
+}
+const padSig=()=>inked?pad.toDataURL('image/png'):null;
+function onFile(e){
+  const f=e.target.files[0];if(!f)return;
+  const im=new Image();im.onload=()=>{
+    const sc=Math.min(1,700/im.width),c=document.createElement('canvas');c.width=Math.round(im.width*sc);c.height=Math.round(im.height*sc);
+    const x=c.getContext('2d');x.drawImage(im,0,0,c.width,c.height);
+    const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+    for(let i=0;i<p.length;i+=4){const l=.3*p[i]+.59*p[i+1]+.11*p[i+2];if(l>225)p[i+3]=0}   // white paper becomes see-through
+    x.putImageData(d,0,0);upSig=c.toDataURL('image/png');SIG=upSig;
+    $('prev').innerHTML='<img src="'+upSig+'" style="max-height:90px;border:1px solid #e3e6ec;border-radius:6px;background:#fff">';paint();chk();
+  };
+  im.onerror=()=>{$('err').textContent='That image could not be read.'};
+  im.src=URL.createObjectURL(f);
+}
+function chk(){$('go').disabled=!(SIG&&$('ag').checked);$('err').textContent=''}
+
+async function submit(){
+  $('go').disabled=true;$('go').textContent='Signing…';
+  try{
+    const d=await call({action:'submit',token:TOKEN,signature:SIG,agreed:true});
+    if(d.state==='signed')note('<b>Thank you. Your document has been signed.</b><br>You do not need to do anything else.','ok');
+    else throw new Error('Not signed');
+  }catch(e){$('err').textContent='Could not sign: '+(e.message||e);$('go').textContent='Sign document';$('go').disabled=false}
+}
+start();
+</script></body></html>
