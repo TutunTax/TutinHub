@@ -61,7 +61,8 @@ function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';cle
 const fail=(e,m)=>{console.error(e);toast((m||'Something went wrong')+': '+(e.message||e))};
 const COL=['#840811','#1d4ed8','#047857'];
 /* docs: the PDFs being prepared, each with its own name and boxes. All of them go out under one link per signer. */
-const S={cid:null,client:'',tab:'new',docs:[],cur:0,tool:{type:'signature',signer:1},signers:1,folder:'',created:null,list:[]};
+const S={cid:null,client:'',tab:'new',docs:[],cur:0,tool:{type:'signature',signer:1},signers:1,folder:'',created:null,list:[],contacts:{}};
+const contact=k=>S.contacts[k]||(S.contacts[k]={name:'',phone:'',email:''});
 
 pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
 const curDoc=()=>S.docs[S.cur];
@@ -98,10 +99,12 @@ function drawNew(){
     '<div class="dl">'+chips+'</div>'+
     '<div class="row"><label class="mut">Number of people signing</label><select id="ns">'+[1,2,3].map(i=>'<option'+(i===S.signers?' selected':'')+'>'+i+'</option>').join('')+'</select>'+
     '<span class="sp"></span><label class="mut">Folder to save the signed copies in</label><input type="text" id="fo" value="'+esc(S.folder)+'" placeholder="e.g. 01 GRBN/01 Company Information" style="width:340px"></div>'+
+    '<div class="mut" style="margin:4px 0 6px">Each person gets a one-time code on WhatsApp or email, so only the holder of that number or address can sign. Fill in at least one.</div>'+
+    [1,2,3].slice(0,S.signers).map(k=>{const c=contact(k);return '<div class="row"><b style="min-width:62px;color:'+COL[k-1]+'">Signer '+k+'</b><input type="text" data-c="'+k+'.name" value="'+esc(c.name)+'" placeholder="Full name" style="width:200px"><input type="text" data-c="'+k+'.phone" value="'+esc(c.phone)+'" placeholder="WhatsApp number, e.g. 082 123 4567" style="width:250px"><input type="text" data-c="'+k+'.email" value="'+esc(c.email)+'" placeholder="Email address" style="width:250px"></div>'}).join('')+
     '<div class="row"><b>2. Mark where to sign</b><label class="mut">Document name</label><input type="text" id="dn" value="'+esc(d.docName)+'" style="width:300px"><span class="mut" id="nm"></span></div>'+
-    '<div class="row"><select id="tt"><option value="signature"'+(S.tool.type==='signature'?' selected':'')+'>Signature</option><option value="date"'+(S.tool.type==='date'?' selected':'')+'>Date</option></select>'+
+    '<div class="row"><select id="tt"><option value="signature"'+(S.tool.type==='signature'?' selected':'')+'>Signature</option><option value="date"'+(S.tool.type==='date'?' selected':'')+'>Date</option><option value="initials"'+(S.tool.type==='initials'?' selected':'')+'>Initials</option><option value="text"'+(S.tool.type==='text'?' selected':'')+'>Text box (signer fills in)</option></select>'+
     '<select id="ts">'+[1,2,3].slice(0,S.signers).map(i=>'<option value="'+i+'"'+(i===S.tool.signer?' selected':'')+'>Signer '+i+'</option>').join('')+'</select>'+
-    '<span class="mut">Drag a box on the page, or click for a standard box. Click ✕ on a box to remove it.</span>'+
+    '<button class="s" id="inall" title="Puts an initials box at the bottom right of every page of this document">Initial every page</button><span class="mut">Drag a box on the page, or click for a standard box. Click ✕ on a box to remove it.</span>'+
     (S.docs.length>1?'<span class="sp"></span><button class="s" id="cpall">Copy these boxes to all other documents</button>':'')+'</div>'+
     '<div id="pv"></div>'+
     '<div class="row" style="margin-top:12px"><b>3.</b><button class="p" id="mk">Create signing link'+(S.signers>1?'s':'')+'</button><span class="mut" id="mkm"></span></div>':'')+
@@ -134,8 +137,11 @@ function attachDraw(w,page){
   w.onpointerup=e=>{
     if(!st)return;const p=pt(e);ghost.remove();ghost=null;
     let x=Math.min(st[0],p[0]),y=Math.min(st[1],p[1]),bw=Math.abs(p[0]-st[0]),bh=Math.abs(p[1]-st[1]);st=null;
-    if(bw<.02||bh<.01){bw=S.tool.type==='date'?.18:.25;bh=S.tool.type==='date'?.03:.06;x=Math.min(x,1-bw);y=Math.min(y,1-bh)}   // a plain click places a standard-size box
-    curDoc().boxes.push({id:crypto.randomUUID(),page,x,y,w:bw,h:bh,signer:S.tool.signer,type:S.tool.type});
+    const ty=S.tool.type;
+    if(bw<.02||bh<.01){const sz={signature:[.25,.06],date:[.18,.03],initials:[.09,.05],text:[.3,.03]}[ty];bw=sz[0];bh=sz[1];x=Math.min(x,1-bw);y=Math.min(y,1-bh)}   // a plain click places a standard-size box
+    const box={id:crypto.randomUUID(),page,x,y,w:bw,h:bh,signer:S.tool.signer,type:ty};
+    if(ty==='text'){const l=prompt('What must the signer fill in here? (e.g. ID number)','');if(l===null)return;box.label=l.trim().slice(0,60)||'Text'}
+    curDoc().boxes.push(box);
     drawBoxes();refreshName();refreshChips();
   };
 }
@@ -145,7 +151,7 @@ function drawBoxes(){
   d.boxes.forEach(b=>{
     const w=document.querySelector('#pv .pg[data-p="'+b.page+'"]');if(!w)return;
     const e=document.createElement('div');e.className='bx';e.style.cssText='left:'+b.x*100+'%;top:'+b.y*100+'%;width:'+b.w*100+'%;height:'+b.h*100+'%;border-color:'+COL[b.signer-1]+';color:'+COL[b.signer-1]+';background:'+COL[b.signer-1]+'1a';
-    e.textContent='Signer '+b.signer+(b.type==='date'?' date':' signature');
+    e.textContent='Signer '+b.signer+({date:' date',initials:' initials',text:' text: '+(b.label||'')}[b.type]||' signature');
     const x=document.createElement('i');x.textContent='✕';x.onpointerdown=ev=>ev.stopPropagation();x.onclick=()=>{d.boxes=d.boxes.filter(q=>q.id!==b.id);drawBoxes();refreshName();refreshChips()};
     e.appendChild(x);w.appendChild(e);
   });
@@ -166,9 +172,16 @@ $('pane').addEventListener('change',async e=>{
 $('pane').addEventListener('input',e=>{
   if(e.target.id==='dn'){curDoc().docName=e.target.value;refreshName();refreshChips()}
   if(e.target.id==='fo')S.folder=e.target.value;
+  const c=e.target.dataset&&e.target.dataset.c;if(c){const[k,f]=c.split('.');contact(+k)[f]=e.target.value}
 });
 $('pane').addEventListener('click',async e=>{
   if(e.target.id==='mk')return create();
+  if(e.target.id==='inall'){
+    const d=curDoc(),n=await pageCount(d);
+    d.boxes=d.boxes.filter(b=>!(b.type==='initials'&&b.signer===S.tool.signer));
+    for(let i=0;i<n;i++)d.boxes.push({id:crypto.randomUUID(),page:i,x:.84,y:.925,w:.1,h:.05,signer:S.tool.signer,type:'initials'});
+    drawBoxes();toast('Initials box added on all '+n+' pages for Signer '+S.tool.signer);return;
+  }
   if(e.target.id==='cpall'){
     const src=curDoc().boxes;
     S.docs.forEach((d,i)=>{if(i!==S.cur)d.boxes=src.map(b=>({...b,id:crypto.randomUUID()}))});
@@ -200,6 +213,15 @@ $('pane').addEventListener('click',async e=>{
     await loadClient(S.cid);render();
   }
 });
+async function pageCount(d){const pdf=await pdfjsLib.getDocument({data:d.bytes.slice()}).promise;return pdf.numPages}
+function normPhone(v){
+  let d=String(v||'').replace(/[^\d+]/g,'').replace(/^\+/,'');
+  if(!d)return '';
+  if(d.startsWith('00'))d=d.slice(2);
+  else if(d.startsWith('0'))d='27'+d.slice(1);
+  return /^\d{10,15}$/.test(d)?d:null;
+}
+const okEmail=v=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v);
 const linkFor=t=>new URL('SignDoc.html?t='+t,location.href).href;
 const rnd=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
 
@@ -209,6 +231,15 @@ async function create(){
   if(new Set(names.map(n=>n.toLowerCase())).size!==names.length)return toast('Two documents have the same name');
   for(let i=0;i<S.docs.length;i++)if(!sigCount(S.docs[i]))return toast('"'+names[i]+'" has no signature box');
   for(let k=1;k<=S.signers;k++)if(!S.docs.some(d=>d.boxes.some(b=>b.signer===k&&b.type==='signature')))return toast('Signer '+k+' has no signature box');
+  const ids={};
+  for(let k=1;k<=S.signers;k++){
+    const c=contact(k),ph=normPhone(c.phone),em=c.email.trim().toLowerCase();
+    if(!c.name.trim())return toast('Enter the name of Signer '+k);
+    if(ph===null)return toast('Signer '+k+': the WhatsApp number does not look right');
+    if(em&&!okEmail(em))return toast('Signer '+k+': the email address does not look right');
+    if(!ph&&!em)return toast('Signer '+k+' needs a WhatsApp number or an email address');
+    ids[k]={signer_name:c.name.trim(),phone:ph||null,email:em||null};
+  }
   $('mk').disabled=true;$('mkm').textContent='Creating…';
   try{
     const who=(await sb.auth.getUser()).data.user,folder=S.folder.trim().replace(/^\/+|\/+$/g,'');
@@ -223,6 +254,7 @@ async function create(){
     }
     const r1=await sb.from('sg_requests').insert(reqs);if(r1.error)throw r1.error;
     const r2=await sb.from('sg_signers').insert(sg);if(r2.error)throw r2.error;
+    const r3=await sb.from('sg_verify').insert(Object.keys(tokens).map(k=>({token:tokens[k],...ids[k]})));if(r3.error)throw r3.error;
     S.created={names,signers:Array.from({length:S.signers},(_,i)=>({signer_no:i+1,token:tokens[i+1],status:'Waiting'}))};
     await loadClient(S.cid);drawNew();
   }catch(e){fail(e,'Could not create');$('mk').disabled=false;$('mkm').textContent=''}
@@ -282,7 +314,7 @@ async function boot(cid){
   sb=Tutin.sb;
   const q=new URLSearchParams(location.search).get('client');
   await boot(q||Tutin.currentClientId());
-  Tutin.onClientChange(async id=>{if(id===S.cid)return;S.created=null;S.docs=[];S.cur=0;S.folder='';boot(id)});
+  Tutin.onClientChange(async id=>{if(id===S.cid)return;S.created=null;S.docs=[];S.cur=0;S.folder='';S.contacts={};boot(id)});
 })();
 </script>
 </body></html>

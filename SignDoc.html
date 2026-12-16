@@ -20,6 +20,13 @@ main{max-width:860px;margin:0 auto;padding:14px 12px 40px}
 .bx{position:absolute;border:2px dashed #840811;background:rgba(132,8,17,.08);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:#840811;cursor:pointer;overflow:hidden}
 .bx.set{border-style:solid;background:rgba(255,255,255,.6)}
 .bx img{max-width:100%;max-height:100%}
+.bx.in{border-color:#1d4ed8;color:#1d4ed8;background:rgba(29,78,216,.08)}
+.bx.tx{border-style:solid;background:#fff;padding:0}
+.bx.tx input{width:100%;height:100%;border:0;background:transparent;font:inherit;font-size:13px;padding:0 4px;color:#0b1b4d}
+.vf{background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:24px;margin-top:20px;line-height:1.6}
+.vf input{font:inherit;font-size:22px;letter-spacing:6px;text-align:center;width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;margin:10px 0}
+.vf button{width:100%;margin-top:8px}
+#pad2{border:1px solid #cbd5e1;border-radius:8px;background:#fff;touch-action:none;width:100%;height:90px;display:block}
 .bx.dt{border-color:#6b7280;color:#374151;background:rgba(107,114,128,.1);cursor:default}
 #bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #e3e6ec;padding:12px;margin-top:14px;border-radius:10px 10px 0 0;box-shadow:0 -2px 8px rgba(0,0,0,.08)}
 button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #d1d5db;background:#fff;padding:10px 16px;color:#1d2433}
@@ -44,7 +51,10 @@ const FN='https://iqcjukcptpzgenqnkokk.supabase.co/functions/v1/sign';
 const TOKEN=new URLSearchParams(location.search).get('t')||'';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let SIG=null,DOCS=[],mode='draw';
+let SIG=null,INI=null,DOCS=[],mode='draw',NEEDINI=false,TEXTS={},NEEDTXT=[];
+const SK='tutin_sign_'+TOKEN.slice(0,12);
+const getSession=()=>{try{return sessionStorage.getItem(SK)||''}catch(e){return ''}};
+const setSession=v=>{try{sessionStorage.setItem(SK,v)}catch(e){}};
 
 async function call(body){
   const r=await fetch(FN,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
@@ -57,22 +67,48 @@ const note=(t,cls)=>{$('m').innerHTML='<div class="msg '+(cls||'')+'">'+t+'</div
 async function start(){
   if(!TOKEN)return note('This link is not complete. Please use the link we sent you.');
   let d;
-  try{d=await call({action:'get',token:TOKEN})}catch(e){return note('This link is not valid, or has expired. Please ask Tutin Tax to send a new one.')}
+  try{d=await call({action:'get',token:TOKEN,session:getSession()})}catch(e){return note('This link is not valid, or has expired. Please ask Tutin Tax to send a new one.')}
   if(d.state==='signed')return note('<b>This document has already been signed.</b><br>Thank you. Nothing more is needed.','ok');
   if(d.state==='cancelled')return note('This request has been cancelled. Please contact Tutin Tax.');
+  if(d.state==='verify')return verifyUI(d);
   DOCS=d.docs;
+  NEEDINI=DOCS.some(x=>x.boxes.some(b=>b.type==='initials'));
+  NEEDTXT=DOCS.flatMap(x=>x.boxes.filter(b=>b.type==='text'));
   const n=DOCS.length;
   $('sub').textContent=(n>1?n+' documents':DOCS[0].doc_name)+(d.client?' — '+d.client:'');
   $('m').innerHTML='<div class="hint">'+(n>1?'There are '+n+' documents below. Please read each one. Your signature will be added to all of them.':'Please read the document below.')+' Tap a marked block to add your signature, or use the panel at the bottom.</div><div id="pages"></div>'+
    '<div id="bar"><div class="tabs"><button id="tD" class="on">Draw</button><button id="tU">Upload an image</button></div>'+
    '<div id="dv"><canvas id="pad"></canvas><div class="row"><button id="clr">Clear</button><span class="sp"></span><span style="color:#6b7280;font-size:13px">Sign with your finger or mouse</span></div></div>'+
    '<div id="uv" hidden><input type="file" id="fl" accept="image/*"><div id="prev" style="margin-top:8px"></div></div>'+
+   (NEEDINI?'<div style="margin-top:12px"><b>Your initials</b> <span style="color:#6b7280;font-size:13px">(added on every page marked)</span><canvas id="pad2"></canvas><div class="row" style="margin-top:6px"><button id="clr2">Clear initials</button></div></div>':'')+
+   (NEEDTXT.length?'<div style="margin-top:12px;font-size:14px;color:#6b7280">Please also fill in the '+NEEDTXT.length+' blue text box'+(NEEDTXT.length>1?'es':'')+' on the document'+(DOCS.length>1?'s':'')+'.</div>':'')+
    '<div class="row"><label class="ck"><input type="checkbox" id="ag"><span>I have read '+(n>1?'these documents and I confirm that this is my signature on each of them.':'this document and I confirm that this is my signature.')+'</span></label></div>'+
    '<div class="row"><button class="p" id="go" disabled>Sign '+(n>1?'all '+n+' documents':'document')+'</button></div><div id="err"></div></div>';
-  setupPad();
+  setupPad();if(NEEDINI)setupPad2();
   $('tD').onclick=()=>tab('draw');$('tU').onclick=()=>tab('up');
   $('ag').onchange=chk;$('go').onclick=submit;
   try{await render()}catch(e){console.error(e);$('pages').innerHTML='<div class="msg">The documents could not be shown. Please try again.</div>'}
+}
+function verifyUI(d){
+  $('sub').textContent='Confirm it is you'+(d.client?' — '+d.client:'');
+  const ch=d.channels||[];
+  if(!ch.length){note('We cannot send you a code right now. Please contact Tutin Tax.');return}
+  $('m').innerHTML='<div class="vf"><b>Before you sign, we need to confirm it is you.</b><br>'+(d.signer_name?'Hello '+esc(d.signer_name)+'. ':'')+'We will send a 6-digit code to the contact we have on file for you.'+
+    '<div id="chs">'+ch.map(c=>'<button class="p" data-ch="'+c.type+'">Send code by '+(c.type==='whatsapp'?'WhatsApp':'email')+'<br><small style="font-weight:400">'+esc(c.hint)+'</small></button>').join('')+'</div>'+
+    '<div id="cd" hidden><p id="sent" style="color:#166534"></p><input id="cdi" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="------"><button class="p" id="cdgo">Continue</button><button id="cdre">Send a new code</button></div><div id="err"></div></div>';
+  let last=null;
+  const send=async t=>{
+    $('err').textContent='';last=t;
+    try{const r=await call({action:'send_code',token:TOKEN,channel:t});$('chs').hidden=true;$('cd').hidden=false;$('sent').textContent='Code sent. '+r.hint+'.';$('cdi').focus()}
+    catch(e){$('err').textContent=e.message||e}
+  };
+  document.querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>send(b.dataset.ch));
+  $('cdre').onclick=()=>{$('cd').hidden=true;$('chs').hidden=false;$('cdi').value=''};
+  $('cdgo').onclick=async()=>{
+    $('err').textContent='';
+    try{const r=await call({action:'verify_code',token:TOKEN,code:$('cdi').value});setSession(r.session);start()}
+    catch(e){$('err').textContent=e.message||e}
+  };
 }
 function tab(t){mode=t;$('dv').hidden=t!=='draw';$('uv').hidden=t!=='up';$('tD').classList.toggle('on',t==='draw');$('tU').classList.toggle('on',t==='up');SIG=t==='draw'?padSig():upSig;paint();chk()}
 
@@ -89,10 +125,15 @@ async function render(){
       await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
       const w=document.createElement('div');w.className='pg';w.appendChild(cv);
       doc.boxes.filter(b=>b.page===i).forEach(b=>{
-        const e=document.createElement('div');e.className='bx'+(b.type==='date'?' dt':'');
+        const e=document.createElement('div');e.className='bx'+(b.type==='date'?' dt':b.type==='initials'?' in':b.type==='text'?' tx in':'');
         e.style.cssText='left:'+b.x*100+'%;top:'+b.y*100+'%;width:'+b.w*100+'%;height:'+b.h*100+'%';
-        e.textContent=b.type==='date'?'Date':'Sign here';
-        if(b.type!=='date')e.onclick=()=>{$('bar').scrollIntoView({behavior:'smooth'})};
+        if(b.type==='text'){
+          const inp=document.createElement('input');inp.type='text';inp.maxLength=300;inp.placeholder=b.label||'Type here';inp.value=TEXTS[b.id]||'';
+          inp.oninput=()=>{TEXTS[b.id]=inp.value;chk()};e.appendChild(inp);
+        }else{
+          e.textContent=b.type==='date'?'Date':b.type==='initials'?'Initial here':'Sign here';
+          if(b.type!=='date')e.onclick=()=>{$('bar').scrollIntoView({behavior:'smooth'})};
+        }
         w.appendChild(e);
       });
       host.appendChild(w);
@@ -101,9 +142,13 @@ async function render(){
   const first=document.querySelector('.bx:not(.dt)');if(first)first.scrollIntoView({behavior:'smooth',block:'center'});
 }
 function paint(){
-  document.querySelectorAll('.bx:not(.dt)').forEach(e=>{
+  document.querySelectorAll('.bx:not(.dt):not(.in):not(.tx)').forEach(e=>{
     e.classList.toggle('set',!!SIG);
     e.innerHTML=SIG?'<img src="'+SIG+'">':'Sign here';
+  });
+  document.querySelectorAll('.bx.in:not(.tx)').forEach(e=>{
+    e.classList.toggle('set',!!INI);
+    e.innerHTML=INI?'<img src="'+INI+'">':'Initial here';
   });
 }
 
@@ -120,6 +165,17 @@ function setupPad(){
   $('clr').onclick=()=>{ctx.clearRect(0,0,pad.width,pad.height);inked=false;SIG=null;paint();chk()};
   $('fl').onchange=onFile;
 }
+let pad2,ctx2,drawing2=false,inked2=false;
+function setupPad2(){
+  pad2=$('pad2');const r=pad2.getBoundingClientRect(),d=window.devicePixelRatio||1;
+  pad2.width=r.width*d;pad2.height=r.height*d;ctx2=pad2.getContext('2d');ctx2.scale(d,d);
+  ctx2.lineWidth=2.6;ctx2.lineCap='round';ctx2.lineJoin='round';ctx2.strokeStyle='#0b1b4d';
+  const pos=e=>{const b=pad2.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top]};
+  pad2.onpointerdown=e=>{drawing2=true;pad2.setPointerCapture(e.pointerId);const[x,y]=pos(e);ctx2.beginPath();ctx2.moveTo(x,y);ctx2.lineTo(x+.1,y+.1);ctx2.stroke()};
+  pad2.onpointermove=e=>{if(!drawing2)return;const[x,y]=pos(e);ctx2.lineTo(x,y);ctx2.stroke();inked2=true;INI=pad2.toDataURL('image/png');paint();chk()};
+  pad2.onpointerup=pad2.onpointercancel=()=>{drawing2=false};
+  $('clr2').onclick=()=>{ctx2.clearRect(0,0,pad2.width,pad2.height);inked2=false;INI=null;paint();chk()};
+}
 const padSig=()=>inked?pad.toDataURL('image/png'):null;
 function onFile(e){
   const f=e.target.files[0];if(!f)return;
@@ -134,12 +190,13 @@ function onFile(e){
   im.onerror=()=>{$('err').textContent='That image could not be read.'};
   im.src=URL.createObjectURL(f);
 }
-function chk(){$('go').disabled=!(SIG&&$('ag').checked);$('err').textContent=''}
+function chk(){const t=NEEDTXT.every(b=>(TEXTS[b.id]||'').trim());$('go').disabled=!(SIG&&(!NEEDINI||INI)&&t&&$('ag').checked);$('err').textContent=''}
 
 async function submit(){
   $('go').disabled=true;$('go').textContent='Signing…';
   try{
-    const d=await call({action:'submit',token:TOKEN,signature:SIG,agreed:true});
+    const d=await call({action:'submit',token:TOKEN,session:getSession(),signature:SIG,initials:NEEDINI?INI:null,texts:TEXTS,agreed:true});
+    if(d.state==='verify'){setSession('');return start()}
     if(d.state==='signed')note('<b>Thank you. '+(DOCS.length>1?'Your documents have':'Your document has')+' been signed.</b><br>You do not need to do anything else.','ok');
     else throw new Error('Not signed');
   }catch(e){$('err').textContent='Could not sign: '+(e.message||e);$('go').textContent='Sign '+(DOCS.length>1?'all '+DOCS.length+' documents':'document');$('go').disabled=false}
