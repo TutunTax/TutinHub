@@ -51,6 +51,22 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 #capTable input.t{width:78px;text-align:center} #capTable input.g{width:110px;text-align:right}
 #capTable tr.sun td{background:#fff7ed} #capTable tr.ph td{background:#eeeeee} #capTable tr.sat td{background:#fafafa}
 input.bad{border-color:#dc2626;background:var(--red-dim)}
+#capTable tr.flag td{background:#fef3c7}
+#capTable td.num{white-space:nowrap}
+main.wide{max-width:1500px}
+#capTable td.chk{font-size:12px;color:var(--amber);min-width:170px}
+.capwrap{display:flex;gap:16px;align-items:flex-start}
+.capmain{flex:1 1 620px;min-width:0}
+.cardprev{flex:0 1 400px;min-width:300px;position:sticky;top:106px;height:calc(100vh - 126px);border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;background:#f8fafc;display:flex;flex-direction:column}
+.cardprev .ctl{padding:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-bottom:1px solid var(--rule);background:#fff}
+.cardprev .none{padding:16px;color:var(--ink-light);font-size:13px}
+#cvp{position:relative;flex:1;overflow:hidden;cursor:grab;touch-action:none;background:#e5e7eb}
+#cvp.dr{cursor:grabbing}
+#cimg{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none}
+.zb{position:absolute;top:8px;right:8px;display:flex;gap:6px;z-index:2}
+.zb button{width:34px;height:34px;border:0;border-radius:6px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);font-size:18px;font-weight:700;cursor:pointer}
+.zb button.w{width:auto;padding:0 10px;font-size:13px}
+@media(max-width:900px){.capwrap{flex-direction:column}.cardprev{position:relative;top:0;width:100%;flex:none;height:420px}}
 .badge{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:10px;margin-left:6px;vertical-align:middle}
 .badge.ph{background:var(--accent);color:#fff} .badge.x2{background:#ea580c;color:#fff}
 .strip{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
@@ -128,16 +144,26 @@ input.bad{border-color:#dc2626;background:var(--red-dim)}
         <button class="btn small" id="eNext">Next ▶</button>
         <span class="spacer"></span>
         <span id="dirtyTag"></span>
+        <button class="btn" id="impBtn">Import clock cards</button><input type="file" id="impFile" accept=".csv,text/csv" hidden>
         <button class="btn primary" id="saveBtn">Save</button>
       </div>
-      <div class="tablewrap">
-        <table id="capTable">
-          <thead><tr><th>Day</th><th>Type</th><th>Start</th><th>End</th><th class="num">Lunch</th><th class="num">Hours</th></tr></thead>
-          <tbody id="capBody"></tbody>
-        </table>
+      <div class="capwrap">
+        <div class="capmain">
+          <div class="tablewrap">
+            <table id="capTable">
+              <thead><tr><th>Day</th><th>Type</th><th>Start</th><th>End</th><th class="num">Lunch</th><th class="num">Hours</th><th>Check</th></tr></thead>
+              <tbody id="capBody"></tbody>
+            </table>
+          </div>
+          <div class="strip" id="capStrip"></div>
+          <div id="capNotes"></div>
+        </div>
+        <div class="cardprev">
+          <div class="ctl"><select id="cardSel"></select><button class="btn small" id="cardUp">Upload card image</button><input type="file" id="cardFile" accept="image/*" hidden><span id="cardMsg" style="font-size:12px;color:var(--ink-light)"></span></div>
+          <div class="none" id="cnone">Clock card image will show here.</div>
+          <div id="cvp" hidden><img id="cimg" alt="Clock card" draggable="false"><div class="zb"><button id="czin" title="Zoom in">+</button><button id="czout" title="Zoom out">&minus;</button><button id="czfit" class="w" title="Fit to window">Fit</button></div></div>
+        </div>
       </div>
-      <div class="strip" id="capStrip"></div>
-      <div id="capNotes"></div>
     </div>
   </section>
 
@@ -347,7 +373,7 @@ const Engine = (function () {
 
 </script><script>
 'use strict';
-const APP_VERSION='7';   // change this number each time a new version is released
+const APP_VERSION='8';   // change this number each time a new version is released
 const DAY_TYPES=Engine.DAY_TYPES;
 const $=id=>document.getElementById(id);
 $('appVer').textContent='v'+APP_VERSION;
@@ -360,7 +386,7 @@ const f2=n=>(Math.round(n*100)/100).toFixed(2);
 function todayISO(){const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
 function latestFinishedPeriodEnd(){let e=Engine.periodEndFor(todayISO());if(e>=todayISO())e=Engine.addDays(e,-14);return e;}
 
-const S={account:null,siteId:null,employees:[],holidays:[],holSet:new Set(),periodEnd:latestFinishedPeriodEnd(),days:[],
+const S={imp:{},flags:{},account:null,siteId:null,employees:[],holidays:[],holSet:new Set(),periodEnd:latestFinishedPeriodEnd(),days:[],
   pd:null,tab:'capture',selEmp:null,draft:{},snapshot:'',dirty:false,gEmp:null,gDate:null,gFilter:'',rMode:'fortnight',busy:false};
 let sb=null;
 
@@ -441,6 +467,7 @@ async function changePeriod(newEnd){
 function showTab(t,force){
   if(!force&&t!==S.tab&&!confirmLeave())return;
   S.tab=t;
+  document.querySelector('main').classList.toggle('wide',t==='capture');
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
   ['capture','glass','summary','reports','employees','settings'].forEach(v=>$('view-'+v).classList.toggle('hidden',v!==t));
   $('periodbar').classList.toggle('hidden',!(t==='capture'||t==='glass'||t==='summary'||(t==='reports'&&S.rMode==='fortnight')));
@@ -472,26 +499,29 @@ function buildDraft(){
   for(const d of S.days){const cr=c[d];
     S.draft[d]=cr?{type:cr.dayType,start:cr.start,end:cr.end}:{type:isNormalWeekday(d)?'Worked':'',start:'',end:''};}
   S.snapshot=JSON.stringify(S.draft);S.dirty=false;
+  S.flags={};
+  const im=S.imp[n];   // rows from an imported file replace the draft only; nothing is saved until Save is pressed
+  if(im)for(const d of S.days){const r=im[d];if(!r)continue;S.draft[d]={type:r.type,start:r.start,end:r.end};if(r.note)S.flags[d]=r.note;}
 }
 function typeChoices(d,cur){
   const base=isNormalWeekday(d)?DAY_TYPES:['','Worked'];
   return base.includes(cur)?base:[...base,cur];
 }
 function renderCapture(){
-  const o=empOptions(S.selEmp); $('empSel').innerHTML=o.html;
-  if(!o.list.length){$('capBody').innerHTML='<tr><td colspan="6">No employees yet. Add them on the Employees tab.</td></tr>';$('capStrip').innerHTML='';$('capNotes').innerHTML='';return;}
+  const o=empOptions(S.selEmp); $('empSel').innerHTML=o.list.map(n=>`<option value="${esc(n)}"${n===S.selEmp?' selected':''}>${esc(n)}${S.imp[n]?' ●':''}</option>`).join('');
+  if(!o.list.length){$('capBody').innerHTML='<tr><td colspan="7">No employees yet. Add them on the Employees tab.</td></tr>';$('capStrip').innerHTML='';$('capNotes').innerHTML='';return;}
   if(!S.selEmp){S.selEmp=o.list[0];$('empSel').value=S.selEmp;}
   buildDraft();
   $('capBody').innerHTML=S.days.map(d=>{
     const r=S.draft[d];
     const opts=typeChoices(d,r.type).map(x=>`<option value="${esc(x)}"${x===r.type?' selected':''}>${x===''?'Not worked':esc(x)}</option>`).join('');
-    return `<tr data-d="${d}" class="${dayClass(d)}"><td style="white-space:nowrap">${dShort(d)}${dayBadge(d)}</td>
+    return `<tr data-d="${d}" class="${dayClass(d)}${S.flags[d]?' flag':''}"><td style="white-space:nowrap">${dShort(d)}${dayBadge(d)}</td>
       <td><select data-f="type">${opts}</select></td>
       <td><input class="t" type="text" inputmode="numeric" placeholder="07:00" data-f="start" value="${esc(r.start)}"></td>
       <td><input class="t" type="text" inputmode="numeric" placeholder="16:30" data-f="end" value="${esc(r.end)}"></td>
-      <td class="num" data-c="lunch"></td><td class="num" data-c="hrs"></td></tr>`;
+      <td class="num" data-c="lunch"></td><td class="num" data-c="hrs"></td><td class="chk" data-c="chk">${S.flags[d]?esc(S.flags[d])+' <button class="btn small" data-ok="'+d+'">OK</button>':''}</td></tr>`;
   }).join('');
-  recalc();
+  recalc();showCard();
 }
 function normTime(v){const m=Engine.parseTime(v);return m==null?v:Engine.fmtTime(m);}
 function recalc(){
@@ -518,6 +548,8 @@ function recalc(){
   let html='';
   if(res.takeOffs.length)html+=`<div class="note ok">${esc('Overtime start point is lowered by '+f2(res.takeOffs.reduce((a,b)=>a+b.hours,0))+' h: '+res.takeOffs.map(t=>dShort(t.date)+' ('+t.reason+', '+t.hours+' h)').join(', ')+'.')}</div>`;
   if(res.invalid.length)html+=`<div class="note">Start and end times are still needed (or need fixing) for: ${res.invalid.map(dShort).join(', ')}. If the person did not work that day, change the Type.</div>`;
+  const pend=Object.keys(S.imp).length;
+  if(pend)html+=`<div class="note">Imported clock cards: ${pend} employee${pend>1?'s':''} still to review and save (marked ● in the list). Amber rows need a look; press OK on a row once you are happy with it.</div>`;
   $('capNotes').innerHTML=html;
 }
 function validateDraft(){
@@ -548,7 +580,7 @@ async function saveCapture(){
         else if(have.dayType!==r.type||have.start!==st||have.end!==en){dbOk(await sb.from('time_cards').update(fields).eq('id',have.id));Object.assign(have,{dayType:r.type,start:st,end:en});}
       }else if(have){dbOk(await sb.from('time_cards').delete().eq('id',have.id));delete ex[d];}
     }
-    buildDraft();recalc();toast('Saved '+n,'ok');
+    delete S.imp[n];buildDraft();recalc();toast('Saved '+n,'ok');
   }catch(e){toast('Save failed: '+e.message,'err',8000);try{await loadPeriod();}catch(_){}}
   S.busy=false;$('saveBtn').disabled=false;setStatus('');
 }
@@ -749,6 +781,92 @@ async function removeHoliday(id){
   catch(e){toast('Could not remove: '+e.message,'err',6000);}
 }
 
+
+/* ---------- IMPORT clock cards (CSV: Employee, Date, Type, Start, End, Check) ---------- */
+function clearFlag(tr,d){if(S.flags[d]){delete S.flags[d];tr.classList.remove('flag');const c=tr.querySelector('[data-c=chk]');if(c)c.textContent='';}}
+function parseCsv(t){
+  t=t.replace(/^﻿/,'');const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}
+    else if(c=='"')q=true;else if(c==','){row.push(f);f=''}
+    else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;row.push(f);f='';if(row.some(x=>x!==''))rows.push(row);row=[]}
+    else f+=c}
+  if(f!==''||row.length){row.push(f);if(row.some(x=>x!==''))rows.push(row)}
+  return rows;
+}
+async function importFile(file){
+  const rows=parseCsv(await file.text());
+  const h=(rows[0]||[]).map(x=>x.trim().toLowerCase()), ix=k=>h.indexOf(k);
+  const iE=ix('employee'),iD=ix('date'),iT=ix('type'),iS=ix('start'),iN=ix('end'),iC=ix('check');
+  if(iE<0||iD<0||iT<0){toast('This does not look like a clock card import file (needs Employee, Date, Type, Start, End).','err',7000);return;}
+  const byName={}; S.employees.forEach(e=>byName[e.name.trim().toLowerCase()]=e.name);
+  const inPeriod=new Set(S.days), types={}; DAY_TYPES.forEach(t=>types[t.toLowerCase()]=t);
+  const imp={}, unknown=new Set(); let used=0,outside=0,bad=0;
+  for(const r of rows.slice(1)){
+    const nm=byName[(r[iE]||'').trim().toLowerCase()]; if(!nm){unknown.add((r[iE]||'').trim());continue;}
+    const date=(r[iD]||'').trim(); if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){bad++;continue;}
+    if(!inPeriod.has(date)){outside++;continue;}
+    const type=types[(r[iT]||'Worked').trim().toLowerCase()]; if(!type){bad++;continue;}
+    const worked=type==='Worked';
+    (imp[nm]=imp[nm]||{})[date]={type,start:worked?normTime((r[iS]||'').trim()):'',end:worked?normTime((r[iN]||'').trim()):'',note:iC>=0?(r[iC]||'').trim():''};
+    used++;
+  }
+  if(!used){toast('No rows in this file fall inside the open pay period ('+dShort(S.days[0])+' to '+dShort(S.days[13])+').','err',8000);return;}
+  if(!confirmLeave())return;
+  S.imp=imp;
+  const names=Object.keys(imp).sort((a,b)=>a.localeCompare(b));
+  if(!S.imp[S.selEmp])S.selEmp=names[0];
+  renderCapture();
+  let m='Imported '+used+' days for '+names.length+' employees. Nothing is saved yet: go through each employee and press Save.';
+  if(outside)m+=' '+outside+' rows outside this pay period were skipped.';
+  if(unknown.size)m+=' Names not found: '+[...unknown].join('; ')+'.';
+  if(bad)m+=' '+bad+' rows could not be read.';
+  toast(m,unknown.size||bad?'err':'ok',12000);
+}
+
+/* ---------- CLOCK CARD IMAGE (stored in Supabase storage, private bucket "clock-cards") ---------- */
+const BUCKET='clock-cards';
+let cardKey='',cardTok=0;
+const halfKey=d=>d.slice(0,7)+(Number(d.slice(8,10))<=15?'-A':'-B');
+function cardKeys(){
+  const out=[]; for(const d of S.days){const k=halfKey(d); if(!out.some(x=>x.key===k)){const m=Number(k.slice(5,7));out.push({key:k,label:MON[m-1]+' '+k.slice(0,4)+(k.endsWith('A')?' · days 1–15':' · days 16–31')});}}
+  return out;
+}
+const cvp=()=>$('cvp'),cim=()=>$('cimg'); let csc=1,ctx=0,cty=0,cdrag=null;
+function capply(){cim().style.transform='translate('+ctx+'px,'+cty+'px) scale('+csc+')';}
+function cfit(){const v=cvp(),i=cim();if(!i.naturalWidth)return;csc=Math.min(v.clientWidth/i.naturalWidth,v.clientHeight/i.naturalHeight);ctx=(v.clientWidth-i.naturalWidth*csc)/2;cty=(v.clientHeight-i.naturalHeight*csc)/2;capply();}
+function czoom(f,cx,cy){const v=cvp();if(cx==null){cx=v.clientWidth/2;cy=v.clientHeight/2}const ns=Math.min(12,Math.max(0.05,csc*f));ctx=cx-(cx-ctx)*(ns/csc);cty=cy-(cy-cty)*(ns/csc);csc=ns;capply();}
+function cardNone(msg){$('cvp').hidden=true;$('cnone').hidden=false;$('cnone').textContent=msg;}
+async function showCard(){
+  const tok=++cardTok, keys=cardKeys(), emp=S.employees.find(e=>e.name===S.selEmp);
+  if(!keys.some(k=>k.key===cardKey))cardKey=keys[0].key;
+  $('cardSel').innerHTML=keys.map(k=>`<option value="${k.key}"${k.key===cardKey?' selected':''}>${esc(k.label)}</option>`).join('');
+  $('cardMsg').textContent='';
+  if(!emp||!sb){cardNone('Clock card image will show here.');return;}
+  cardNone('Loading card…');
+  try{
+    const l=await sb.storage.from(BUCKET).list(emp.id,{limit:100}); if(l.error)throw new Error(l.error.message);
+    const f=(l.data||[]).find(x=>x.name.startsWith(cardKey+'.'));
+    if(tok!==cardTok)return;
+    if(!f){cardNone('No card image uploaded yet for '+S.selEmp+' ('+keys.find(k=>k.key===cardKey).label+'). Use Upload card image.');return;}
+    const u=await sb.storage.from(BUCKET).createSignedUrl(emp.id+'/'+f.name,3600); if(u.error)throw new Error(u.error.message);
+    if(tok!==cardTok)return;
+    $('cnone').hidden=true;$('cvp').hidden=false;cim().src=u.data.signedUrl;
+  }catch(e){if(tok===cardTok)cardNone('Could not show the card: '+e.message);}
+}
+async function uploadCard(file){
+  const emp=S.employees.find(e=>e.name===S.selEmp); if(!emp||!file)return;
+  const ext=((file.name.split('.').pop()||'jpg').toLowerCase().replace(/[^a-z0-9]/g,''))||'jpg';
+  $('cardMsg').textContent='Uploading…';
+  try{
+    const l=await sb.storage.from(BUCKET).list(emp.id,{limit:100});
+    const old=(l.data||[]).filter(x=>x.name.startsWith(cardKey+'.')).map(x=>emp.id+'/'+x.name);
+    if(old.length)dbOk(await sb.storage.from(BUCKET).remove(old));
+    const r=await sb.storage.from(BUCKET).upload(emp.id+'/'+cardKey+'.'+ext,file,{contentType:file.type||'image/jpeg',upsert:true}); if(r.error)throw new Error(r.error.message);
+    toast('Card image saved for '+S.selEmp,'ok',2500);await showCard();
+  }catch(e){$('cardMsg').textContent='';toast('Could not upload: '+e.message,'err',8000);}
+}
+
 /* ---------- wiring ---------- */
 document.querySelectorAll('.tab').forEach(x=>x.addEventListener('click',()=>showTab(x.dataset.tab)));
 $('pPrev').addEventListener('click',()=>changePeriod(Engine.addDays(S.periodEnd,-14)));
@@ -772,6 +890,7 @@ function stepEmp(kind,dir){
 $('ePrev').addEventListener('click',()=>stepEmp('c',-1)); $('eNext').addEventListener('click',()=>stepEmp('c',1));
 $('capBody').addEventListener('input',e=>{
   const f=e.target.dataset.f; if(!f)return; const tr=e.target.closest('tr'), d=tr.dataset.d, r=S.draft[d];
+  clearFlag(tr,d);
   if(f==='type'){
     r.type=e.target.value;
     if(r.type!=='Worked'){r.start='';r.end='';tr.querySelector('[data-f=start]').value='';tr.querySelector('[data-f=end]').value='';}
@@ -783,6 +902,24 @@ $('capBody').addEventListener('focusout',e=>{
   const f=e.target.dataset&&e.target.dataset.f; if(f!=='start'&&f!=='end')return;
   const d=e.target.closest('tr').dataset.d, v=normTime(e.target.value.trim()); if(v!==e.target.value){e.target.value=v;S.draft[d][f]=v;recalc();}
 });
+
+$('capBody').addEventListener('click',e=>{const b=e.target.closest('[data-ok]');if(b)clearFlag(b.closest('tr'),b.dataset.ok);});
+$('impBtn').addEventListener('click',()=>$('impFile').click());
+$('impFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)importFile(f).catch(err=>toast('Import failed: '+err.message,'err',8000));});
+$('cardSel').addEventListener('change',e=>{cardKey=e.target.value;showCard();});
+$('cardUp').addEventListener('click',()=>$('cardFile').click());
+$('cardFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)uploadCard(f);});
+(function(){
+  const v=cvp();
+  v.addEventListener('wheel',e=>{e.preventDefault();const r=v.getBoundingClientRect();czoom(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  v.addEventListener('pointerdown',e=>{if(e.target.closest('.zb'))return;cdrag={x:e.clientX,y:e.clientY,tx:ctx,ty:cty};v.setPointerCapture(e.pointerId);v.classList.add('dr')});
+  v.addEventListener('pointermove',e=>{if(!cdrag)return;ctx=cdrag.tx+e.clientX-cdrag.x;cty=cdrag.ty+e.clientY-cdrag.y;capply()});
+  const end=()=>{cdrag=null;v.classList.remove('dr')};
+  v.addEventListener('pointerup',end);v.addEventListener('pointercancel',end);
+  v.addEventListener('dblclick',e=>{if(!e.target.closest('.zb'))cfit()});
+  $('czin').onclick=()=>czoom(1.3);$('czout').onclick=()=>czoom(1/1.3);$('czfit').onclick=cfit;
+  cim().addEventListener('load',cfit);
+})();
 $('addEmp').addEventListener('click',addEmployee);
 $('newEmp').addEventListener('keydown',e=>{if(e.key==='Enter')addEmployee();});
 $('empBody').addEventListener('click',e=>{const b=e.target.closest('[data-emp]');if(b)toggleEmployee(b.dataset.emp);});
