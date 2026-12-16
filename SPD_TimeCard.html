@@ -141,11 +141,11 @@ main.wide{max-width:1500px}
         <label class="l" for="empSel">Employee</label>
         <select id="empSel"></select>
         <button class="btn small" id="ePrev">◀ Previous</button>
-        <button class="btn small" id="eNext">Next ▶</button>
+        <button class="btn small" id="eNext">Next ▶</button><span id="eCount" style="font-size:13px;color:var(--ink-light);white-space:nowrap"></span>
         <span class="spacer"></span>
         <span id="dirtyTag"></span>
         <button class="btn" id="impBtn">Import clock cards</button><input type="file" id="impFile" accept=".csv,text/csv" hidden>
-        <button class="btn primary" id="saveBtn">Save</button>
+        <button class="btn primary" id="finBtn">Finalise</button><button class="btn" id="reopenBtn" hidden>Re-open</button>
       </div>
       <div class="capwrap">
         <div class="capmain">
@@ -192,7 +192,7 @@ main.wide{max-width:1500px}
   <!-- SUMMARY -->
   <section id="view-summary" class="hidden">
     <div class="card">
-      <div class="row"><div><h2>Numbers for SimplePay</h2><div class="sub" id="sumSub"></div></div><span class="spacer"></span><button class="btn small" id="sumRefresh">Refresh</button></div>
+      <div class="row"><div><h2>Numbers for SimplePay</h2><div class="sub" id="sumSub"></div></div><span class="spacer"></span><button class="btn small" id="sumRefresh">Refresh</button><button class="btn primary" id="sumExport">Export for SimplePay</button></div>
       <div class="tablewrap">
         <table id="sumTable">
           <thead><tr><th>Employee</th><th class="num">Normal hours</th><th class="num">Overtime hours (× 1.5)</th><th class="num">Sunday / Public Holiday hours (× 2)</th><th class="num">Glass quantity</th><th class="num">Overtime starts at</th><th>Check</th></tr></thead>
@@ -207,7 +207,7 @@ main.wide{max-width:1500px}
     <div class="card">
       <h2>Employees</h2><div class="sub">Deactivate people who have left; their old records stay. Names cannot be changed, so add a new name for a new person.</div>
       <div class="row" style="margin-bottom:12px"><input type="text" id="newEmp" placeholder="New employee name" style="width:260px"><button class="btn primary" id="addEmp">Add employee</button></div>
-      <div class="tablewrap"><table><thead><tr><th>Name</th><th>Status</th><th></th></tr></thead><tbody id="empBody"></tbody></table></div>
+      <div class="tablewrap"><table><thead><tr><th>Name</th><th>SimplePay employee number</th><th>Status</th><th></th></tr></thead><tbody id="empBody"></tbody></table></div>
     </div>
   </section>
 
@@ -373,7 +373,7 @@ const Engine = (function () {
 
 </script><script>
 'use strict';
-const APP_VERSION='9';   // change this number each time a new version is released
+const APP_VERSION='12';   // change this number each time a new version is released
 const DAY_TYPES=Engine.DAY_TYPES;
 const $=id=>document.getElementById(id);
 $('appVer').textContent='v'+APP_VERSION;
@@ -384,9 +384,10 @@ const dShort=iso=>{const [y,m,d]=iso.split('-').map(Number);return DOW[Engine.we
 const dLong=iso=>{const [y,m,d]=iso.split('-').map(Number);return DOW[Engine.weekday(iso)]+' '+d+' '+MON[m-1]+' '+y;};
 const f2=n=>(Math.round(n*100)/100).toFixed(2);
 function todayISO(){const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0');}
+const FINAL_FROM='2026-12-22';   // reports are only blocked for pay periods ending on or after this date (earlier periods were done before Finalise existed)
 function latestFinishedPeriodEnd(){let e=Engine.periodEndFor(todayISO());if(e>=todayISO())e=Engine.addDays(e,-14);return e;}
 
-const S={imp:{},flags:{},account:null,siteId:null,employees:[],holidays:[],holSet:new Set(),periodEnd:latestFinishedPeriodEnd(),days:[],
+const S={imp:{},flags:{},account:null,siteId:null,employees:[],holidays:[],holSet:new Set(),periodEnd:Engine.periodEndFor(todayISO()),days:[],stash:{},
   pd:null,tab:'capture',selEmp:null,draft:{},snapshot:'',dirty:false,gEmp:null,gDate:null,gFilter:'',rMode:'fortnight',busy:false};
 let sb=null;
 
@@ -436,8 +437,8 @@ async function startApp(){
   }
 }
 async function loadBase(){
-  const [emps,hols]=await Promise.all([sb.from('time_employees').select('id,name,active'),sb.from('public_holidays').select('id,title,holiday_date')]);
-  S.employees=dbOk(emps).map(i=>({id:i.id,name:(i.name||'').trim(),active:!!i.active})).filter(e=>e.name).sort((a,b)=>a.name.localeCompare(b.name));
+  const [emps,hols]=await Promise.all([sb.from('time_employees').select('id,name,active,simplepay_no'),sb.from('public_holidays').select('id,title,holiday_date')]);
+  S.employees=dbOk(emps).map(i=>({id:i.id,name:(i.name||'').trim(),active:!!i.active,no:(i.simplepay_no||'').trim()})).filter(e=>e.name).sort((a,b)=>a.name.localeCompare(b.name));
   S.holidays=dbOk(hols).map(i=>({id:i.id,name:i.title||'',date:i.holiday_date})).filter(h=>h.date).sort((a,b)=>b.date.localeCompare(a.date));
   S.holSet=new Set(S.holidays.map(h=>h.date));
 }
@@ -447,11 +448,13 @@ async function loadPeriod(){
   const end=S.periodEnd, start=Engine.periodStartFor(end);
   S.days=Engine.periodDays(end);
   const [cards,glass]=await Promise.all([fetchRange('time_cards',start,end),fetchRange('time_glass',start,end)]);
-  const pd={end,cards:{},glass:{}};
+  const pd={end,cards:{},glass:{},fin:new Set()};
   for(const f of cards){const d=f.work_date,n=f.employee_name;if(!d||!n||d<start||d>end)continue;
     (pd.cards[n]=pd.cards[n]||{})[d]={id:f.id,dayType:f.day_type||'Worked',start:f.start_time||'',end:f.end_time||''};}
   for(const f of glass){const d=f.work_date,n=f.employee_name;if(!d||!n||d<start||d>end)continue;
     (pd.glass[n]=pd.glass[n]||[]).push({id:f.id,date:d,qty:Number(f.quantity)||0});}
+  const fr=dbOk(await sb.from('time_finalised').select('employee_name').eq('period_end',end));
+  for(const f of fr)pd.fin.add(f.employee_name);
   S.pd=pd;
 }
 
@@ -465,7 +468,7 @@ async function changePeriod(newEnd){
 
 /* ---------- tabs ---------- */
 function showTab(t,force){
-  if(!force&&t!==S.tab&&!confirmLeave())return;
+  if(!force&&t!==S.tab&&S.tab==='capture')stashCurrent();
   S.tab=t;
   document.querySelector('main').classList.toggle('wide',t==='capture');
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x.dataset.tab===t));
@@ -481,8 +484,14 @@ function showTab(t,force){
 }
 
 /* ---------- shared ---------- */
-const isDirty=()=>S.dirty;
-const confirmLeave=()=>!isDirty()||confirm('You have unsaved changes. Leave without saving?');
+const isDirty=()=>S.dirty||Object.keys(S.stash).length>0;
+const confirmLeave=()=>{if(!isDirty())return true;if(!confirm('Some employees have changes that are not saved. Leave without saving?'))return false;S.stash={};S.dirty=false;return true;};
+// Moving to another employee (or tab) keeps the unsaved changes so you can come back to them
+function stashCurrent(){
+  const n=S.selEmp; if(!n)return;
+  if(S.dirty)S.stash[n]={draft:JSON.parse(JSON.stringify(S.draft)),flags:{...S.flags}}; else delete S.stash[n];
+  S.dirty=false;
+}
 const isNormalWeekday=d=>{const w=Engine.weekday(d);return w>=1&&w<=5&&!S.holSet.has(d);};
 function dayBadge(d){const wd=Engine.weekday(d),hol=S.holidays.find(h=>h.date===d);
   return hol?`<span class="badge ph" title="${esc(hol.name)}">Public Holiday</span>`:(wd===0?'<span class="badge x2">× 2</span>':'');}
@@ -500,7 +509,10 @@ function buildDraft(){
     S.draft[d]=cr?{type:cr.dayType,start:cr.start,end:cr.end}:{type:isNormalWeekday(d)?'Worked':'',start:'',end:''};}
   S.snapshot=JSON.stringify(S.draft);S.dirty=false;
   S.flags={};
-  const im=S.imp[n];   // rows from an imported file replace the draft only; nothing is saved until Save is pressed
+  if(S.pd.fin.has(n))return;   // a finalised employee shows what is saved
+  const st=S.stash[n];
+  if(st){S.draft=JSON.parse(JSON.stringify(st.draft));S.flags={...st.flags};return;}
+  const im=S.imp[n];   // rows from an imported file replace the draft only; nothing is saved until Finalise is pressed
   if(im)for(const d of S.days){const r=im[d];if(!r)continue;S.draft[d]={type:r.type,start:r.start,end:r.end};if(r.note)S.flags[d]=r.note;}
 }
 function typeChoices(d,cur){
@@ -508,9 +520,9 @@ function typeChoices(d,cur){
   return base.includes(cur)?base:[...base,cur];
 }
 function renderCapture(){
-  const o=empOptions(S.selEmp); $('empSel').innerHTML=o.list.map(n=>`<option value="${esc(n)}"${n===S.selEmp?' selected':''}>${esc(n)}${S.imp[n]?' ●':''}</option>`).join('');
+  const o=empOptions(S.selEmp); $('empSel').innerHTML=o.list.map(n=>`<option value="${esc(n)}"${n===S.selEmp?' selected':''}>${esc(n)}${S.pd.fin.has(n)?' ✓':(S.stash[n]?' ✎':(S.imp[n]?' ●':''))}</option>`).join('');
   if(!o.list.length){$('capBody').innerHTML='<tr><td colspan="7">No employees yet. Add them on the Employees tab.</td></tr>';$('capStrip').innerHTML='';$('capNotes').innerHTML='';return;}
-  if(!S.selEmp){S.selEmp=o.list[0];$('empSel').value=S.selEmp;}
+  if(!S.selEmp){S.selEmp=o.list.find(x=>!S.pd.fin.has(x))||o.list[0];$('empSel').value=S.selEmp;}
   buildDraft();
   $('capBody').innerHTML=S.days.map(d=>{
     const r=S.draft[d];
@@ -521,6 +533,12 @@ function renderCapture(){
       <td><input class="t" type="text" inputmode="numeric" placeholder="16:30" data-f="end" value="${esc(r.end)}"></td>
       <td class="num" data-c="lunch"></td><td class="num" data-c="hrs"></td><td class="chk" data-c="chk">${S.flags[d]?esc(S.flags[d])+' <button class="btn small" data-ok="'+d+'">OK</button>':''}</td></tr>`;
   }).join('');
+  const fin=S.pd.fin.has(S.selEmp);
+  { const pos=o.list.indexOf(S.selEmp), done=o.list.filter(x=>S.pd.fin.has(x)).length;
+    $('ePrev').disabled=pos<=0; $('eNext').disabled=pos<0||pos>=o.list.length-1;
+    $('eCount').textContent='Employee '+(pos+1)+' of '+o.list.length+' · '+done+' finalised'+(pos===o.list.length-1?' · last employee':''); }
+  if(fin)$('capBody').querySelectorAll('select,input,button').forEach(x=>x.disabled=true);
+  $('finBtn').hidden=fin;$('reopenBtn').hidden=!fin;
   recalc();showCard();
 }
 function normTime(v){const m=Engine.parseTime(v);return m==null?v:Engine.fmtTime(m);}
@@ -544,12 +562,14 @@ function recalc(){
   const res=Engine.calcEmployee({periodEnd:S.periodEnd,holidays:S.holSet,cards});
   $('capStrip').innerHTML=[['Normal hours',f2(res.normal),''],['Overtime hours × 1.5',f2(res.overtime),res.overtime>0?'hi':''],['Sun / Public Holiday × 2',f2(res.double),res.double>0?'hi':''],['Overtime starts at',f2(res.startPoint)+' h','']]
     .map(([k,v,c])=>`<div class="stat ${c}"><div class="k">${k}</div><div class="v">${v}</div></div>`).join('');
-  S.dirty=JSON.stringify(S.draft)!==S.snapshot; $('dirtyTag').textContent=S.dirty?'● Unsaved changes':'';
+  S.dirty=JSON.stringify(S.draft)!==S.snapshot; $('dirtyTag').textContent=S.dirty?'● Unsaved changes':(S.pd.fin.has(n)?'✓ Finalised':'');
   let html='';
   if(res.takeOffs.length)html+=`<div class="note ok">${esc('Overtime start point is lowered by '+f2(res.takeOffs.reduce((a,b)=>a+b.hours,0))+' h: '+res.takeOffs.map(t=>dShort(t.date)+' ('+t.reason+', '+t.hours+' h)').join(', ')+'.')}</div>`;
   if(res.invalid.length)html+=`<div class="note">Start and end times are still needed (or need fixing) for: ${res.invalid.map(dShort).join(', ')}. If the person did not work that day, change the Type.</div>`;
   const pend=Object.keys(S.imp).length;
-  if(pend)html+=`<div class="note">Imported clock cards: ${pend} employee${pend>1?'s':''} still to review and save (marked ● in the list). Amber rows need a look; press OK on a row once you are happy with it.</div>`;
+  if(pend)html+=`<div class="note">Imported clock cards: ${pend} employee${pend>1?'s':''} still to review and finalise (marked ● in the list). Amber rows need a look; press OK on a row once you are happy with it.</div>`;
+  const act=activeEmps(), nf=act.filter(x=>S.pd.fin.has(x)).length;
+  html+=`<div class="note${nf===act.length?' ok':''}">Finalised: ${nf} of ${act.length} employees. Reports open once everyone is finalised.</div>`;
   $('capNotes').innerHTML=html;
 }
 function validateDraft(){
@@ -564,10 +584,11 @@ function validateDraft(){
   return p;
 }
 async function saveCapture(){
-  if(S.busy)return;
+  if(S.busy)return false;
   const n=S.selEmp; const problems=validateDraft();
-  if(problems.length){toast(problems[0],'err',6000);return;}
-  S.busy=true;$('saveBtn').disabled=true;setStatus('Saving…');
+  if(problems.length){toast(problems[0],'err',6000);return false;}
+  let ok=false;
+  S.busy=true;$('finBtn').disabled=true;setStatus('Saving…');
   const ex=S.pd.cards[n]||(S.pd.cards[n]={});
   try{
     for(const d of S.days){
@@ -580,9 +601,29 @@ async function saveCapture(){
         else if(have.dayType!==r.type||have.start!==st||have.end!==en){dbOk(await sb.from('time_cards').update(fields).eq('id',have.id));Object.assign(have,{dayType:r.type,start:st,end:en});}
       }else if(have){dbOk(await sb.from('time_cards').delete().eq('id',have.id));delete ex[d];}
     }
-    delete S.imp[n];buildDraft();recalc();toast('Saved '+n,'ok');
-  }catch(e){toast('Save failed: '+e.message,'err',8000);try{await loadPeriod();}catch(_){}}
-  S.busy=false;$('saveBtn').disabled=false;setStatus('');
+    delete S.imp[n];delete S.stash[n];buildDraft();recalc();ok=true;
+  }catch(e){toast('Could not save: '+e.message,'err',8000);try{await loadPeriod();}catch(_){}}
+  S.busy=false;$('finBtn').disabled=false;setStatus('');
+  return ok;
+}
+async function finaliseEmp(){
+  const n=S.selEmp; if(!n||S.busy)return;
+  const p=validateDraft(); if(p.length){toast(p[0],'err',6000);return;}
+  const nf=Object.keys(S.flags).length;
+  if(nf&&!confirm(nf+' amber row'+(nf>1?'s are':' is')+' still not confirmed with OK. Finalise '+n+' anyway?'))return;
+  if(!(await saveCapture()))return;
+  try{
+    dbOk(await sb.from('time_finalised').upsert({period_end:S.periodEnd,employee_name:n},{onConflict:'period_end,employee_name'}));
+    S.pd.fin.add(n);renderCapture();toast('Finalised '+n,'ok');
+  }catch(e){toast('Could not finalise: '+e.message,'err',8000);}
+}
+async function reopenEmp(){
+  const n=S.selEmp; if(!n||S.busy)return;
+  if(!confirm('Re-open '+n+' for changes? Reports stay blocked until the employee is finalised again.'))return;
+  try{
+    dbOk(await sb.from('time_finalised').delete().eq('period_end',S.periodEnd).eq('employee_name',n));
+    S.pd.fin.delete(n);renderCapture();
+  }catch(e){toast('Could not re-open: '+e.message,'err',8000);}
 }
 
 /* ---------- GLASS (one record per slip) ---------- */
@@ -663,6 +704,8 @@ function reportBlock(name,days,cards,glassArr,title){
 function renderReportFortnight(){
   const names=S.employees.filter(e=>e.active||(S.pd.cards[e.name]&&Object.keys(S.pd.cards[e.name]).length)||(S.pd.glass[e.name]&&S.pd.glass[e.name].length)).map(e=>e.name);
   if(!names.length){$('rOut').innerHTML='<div class="card">No employees yet.</div>';return;}
+  const open=S.periodEnd>=FINAL_FROM?activeEmps().filter(n=>!S.pd.fin.has(n)):[];
+  if(open.length){$('rOut').innerHTML=`<div class="card"><h2>Report not available yet</h2><div class="sub">Every employee must be finalised on the Capture tab first. Still to finalise (${open.length}): ${open.map(esc).join('; ')}.</div></div>`;return;}
   let H=0,K=0, out=names.map(n=>{const b=reportBlock(n,S.days,S.pd.cards[n]||{},S.pd.glass[n]||[],n);H+=b.hrs;K+=b.kg;return b.html;}).join('');
   $('rOut').innerHTML=`<div class="card"><h2>Time and glass per day — ${dLong(S.days[0])} to ${dLong(S.days[13])}</h2><div class="sub">All employees: ${f2(Math.round(H*100)/100)} hours, ${f2(Math.round(K*100)/100)} kg glass.</div></div>`+out;
 }
@@ -691,6 +734,10 @@ async function runPersonReport(){
     const cards={},glass=[];
     for(const f of cardsRaw){if(f.employee_name!==name||!f.work_date)continue;cards[f.work_date]={dayType:f.day_type||'Worked',start:f.start_time||'',end:f.end_time||''};}
     for(const f of glassRaw){if(f.employee_name!==name||!f.work_date)continue;glass.push({date:f.work_date,qty:Number(f.quantity)||0});}
+    const finRows=dbOk(await sb.from('time_finalised').select('period_end').eq('employee_name',name).gte('period_end',a).lte('period_end',b));
+    const finSet=new Set(finRows.map(x=>x.period_end)), missing=[];
+    for(let end=a;end<=b;end=Engine.addDays(end,14))if(end>=FINAL_FROM&&!finSet.has(end))missing.push(dLong(end));
+    if(missing.length){$('rOut').innerHTML=`<div class="card"><h2>Report not available yet</h2><div class="sub">${esc(name)} is not finalised for the fortnight${missing.length>1?'s':''} ending: ${missing.join('; ')}.</div></div>`;$('rRun').disabled=false;setStatus('');return;}
     let H=0,K=0,n=0,html='';
     for(let end=a;end<=b;end=Engine.addDays(end,14)){
       const days=Engine.periodDays(end), blk=reportBlock(name,days,cards,glass.filter(g=>g.date>=days[0]&&g.date<=days[13]),dShort(days[0])+' – '+dLong(end));
@@ -740,11 +787,31 @@ function renderSummary(){
   }).join('')||'<tr><td colspan="7">No employees yet.</td></tr>';
 }
 
+function exportSimplePay(){
+  const names=activeEmps();
+  const open=S.periodEnd>=FINAL_FROM?names.filter(n=>!S.pd.fin.has(n)):[];
+  if(open.length)return toast('Finalise every employee on the Capture tab first. Still to finalise: '+open.join('; ')+'.','err',9000);
+  const noNo=names.filter(n=>!(S.employees.find(e=>e.name===n)||{}).no);
+  if(noNo.length)return toast('Add the SimplePay employee number on the Employees tab for: '+noNo.join('; ')+'.','err',9000);
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[['Employee Number','Normal Hours','Overtime Hours','Double Time Hours']];
+  for(const n of names){const r=calcFromCache(n);rows.push([q(S.employees.find(e=>e.name===n).no),f2(r.normal),f2(r.overtime),f2(r.double)]);}
+  const blob=new Blob(['\ufeff'+rows.map(r=>r.join(',')).join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='SimplePay Hours '+S.periodEnd+'.csv';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  toast('SimplePay file saved for '+names.length+' employees.','ok');
+}
+
 /* ---------- EMPLOYEES ---------- */
 function renderEmployees(){
   $('empBody').innerHTML=[...S.employees].sort((a,b)=>(b.active-a.active)||a.name.localeCompare(b.name)).map(e=>
-    `<tr><td>${esc(e.name)}</td><td><span class="pill ${e.active?'on':'off'}">${e.active?'Active':'Inactive'}</span></td>
-     <td style="text-align:right"><button class="btn small" data-emp="${e.id}">${e.active?'Deactivate':'Reactivate'}</button></td></tr>`).join('')||'<tr><td colspan="3">No employees yet.</td></tr>';
+    `<tr><td>${esc(e.name)}</td><td><input type="text" class="t" data-no="${e.id}" value="${esc(e.no||'')}" style="width:130px"></td><td><span class="pill ${e.active?'on':'off'}">${e.active?'Active':'Inactive'}</span></td>
+     <td style="text-align:right"><button class="btn small" data-emp="${e.id}">${e.active?'Deactivate':'Reactivate'}</button></td></tr>`).join('')||'<tr><td colspan="4">No employees yet.</td></tr>';
+}
+async function saveEmpNo(id,v){
+  const e=S.employees.find(x=>x.id===id); if(!e)return; v=v.trim(); if(v===e.no)return;
+  try{dbOk(await sb.from('time_employees').update({simplepay_no:v||null}).eq('id',id));e.no=v;toast('Saved the number for '+e.name,'ok',2000);}
+  catch(err){toast('Could not save: '+err.message,'err',6000);renderEmployees();}
 }
 async function addEmployee(){
   const name=$('newEmp').value.trim();
@@ -813,11 +880,11 @@ async function importFile(file){
   }
   if(!used){toast('No rows in this file fall inside the open pay period ('+dShort(S.days[0])+' to '+dShort(S.days[13])+').','err',8000);return;}
   if(!confirmLeave())return;
-  S.imp=imp;
+  S.imp=imp;S.stash={};
   const names=Object.keys(imp).sort((a,b)=>a.localeCompare(b));
   if(!S.imp[S.selEmp])S.selEmp=names[0];
   renderCapture();
-  let m='Imported '+used+' days for '+names.length+' employees. Nothing is saved yet: go through each employee and press Save.';
+  let m='Imported '+used+' days for '+names.length+' employees. Nothing is saved yet: go through each employee and press Finalise.';
   if(outside)m+=' '+outside+' rows outside this pay period were skipped.';
   if(unknown.size)m+=' Names not found: '+[...unknown].join('; ')+'.';
   if(bad)m+=' '+bad+' rows could not be read.';
@@ -858,19 +925,23 @@ document.querySelectorAll('.tab').forEach(x=>x.addEventListener('click',()=>show
 $('pPrev').addEventListener('click',()=>changePeriod(Engine.addDays(S.periodEnd,-14)));
 $('pNext').addEventListener('click',()=>changePeriod(Engine.addDays(S.periodEnd,14)));
 $('pLatest').addEventListener('click',()=>changePeriod(latestFinishedPeriodEnd()));
-$('saveBtn').addEventListener('click',saveCapture);
+$('finBtn').addEventListener('click',finaliseEmp);
+$('reopenBtn').addEventListener('click',reopenEmp);
 $('gAdd').addEventListener('click',addSlip);
 $('gKg').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addSlip();}});
 $('gDate').addEventListener('change',e=>{S.gDate=e.target.value;});
 $('gEmpSel').addEventListener('change',e=>{S.gEmp=e.target.value;});
 $('gFilter').addEventListener('change',e=>{S.gFilter=e.target.value;renderGlassLists();});
 $('gBody').addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)deleteSlip(b.dataset.id,b.dataset.name);});
+$('sumExport').addEventListener('click',exportSimplePay);
 $('sumRefresh').addEventListener('click',async()=>{try{setStatus('Loading…');await loadBase();await loadPeriod();renderSummary();setStatus('');}catch(e){setStatus('');toast(e.message,'err',6000);}});
-$('empSel').addEventListener('change',e=>{if(!confirmLeave()){e.target.value=S.selEmp;return;}S.selEmp=e.target.value;renderCapture();});
+$('empSel').addEventListener('change',e=>{stashCurrent();S.selEmp=e.target.value;renderCapture();});
 function stepEmp(kind,dir){
   const names=activeEmps(); if(!names.length)return; const cur=kind==='g'?S.gEmp:S.selEmp, i=names.indexOf(cur);
-  const next=names[(i+dir+names.length)%names.length];
-  if(!confirmLeave())return;
+  const j=kind==='g'?(i+dir+names.length)%names.length:i+dir;   // the review stops at the first and last employee; only the glass list wraps
+  if(j<0||j>=names.length)return;
+  const next=names[j];
+  if(kind==='c')stashCurrent();
   if(kind==='g'){S.gEmp=next;renderGlass();}else{S.selEmp=next;renderCapture();}
 }
 $('ePrev').addEventListener('click',()=>stepEmp('c',-1)); $('eNext').addEventListener('click',()=>stepEmp('c',1));
@@ -906,6 +977,7 @@ $('cardSel').addEventListener('change',e=>{cardKey=e.target.value;showCard();});
 })();
 $('addEmp').addEventListener('click',addEmployee);
 $('newEmp').addEventListener('keydown',e=>{if(e.key==='Enter')addEmployee();});
+$('empBody').addEventListener('change',e=>{const i=e.target.closest('[data-no]');if(i)saveEmpNo(i.dataset.no,i.value);});
 $('empBody').addEventListener('click',e=>{const b=e.target.closest('[data-emp]');if(b)toggleEmployee(b.dataset.emp);});
 $('addHol').addEventListener('click',addHoliday);
 $('holBody').addEventListener('click',e=>{const b=e.target.closest('[data-hol]');if(b)removeHoliday(b.dataset.hol);});
