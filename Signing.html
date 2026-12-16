@@ -34,7 +34,7 @@ td{padding:8px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
 #pv{display:flex;flex-direction:column;gap:12px;align-items:center;background:#e5e7eb;padding:12px;border-radius:8px;max-height:70vh;overflow:auto}
 .pg{position:relative;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);width:100%;max-width:760px;cursor:crosshair;user-select:none;touch-action:none}
 .pg canvas{display:block;width:100%;height:auto;pointer-events:none}
-.bx{position:absolute;border:2px solid;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden;cursor:default}
+.bx{position:absolute;border:2px solid;border-radius:3px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;overflow:hidden;cursor:default}
 .bx i{position:absolute;top:0;right:0;background:#1d2433;color:#fff;font-style:normal;padding:0 5px;cursor:pointer;font-size:12px;line-height:16px}
 .lk{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:4px 0}
 .lk input{width:260px;font-size:12px}
@@ -43,6 +43,29 @@ td{padding:8px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
 .dc.on{border-color:#840811;background:#fdf2f3}
 .dc b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dc u{text-decoration:none;color:#6b7280;cursor:pointer}
+
+.step{background:#fff;border:1px solid #e3e6ec;border-radius:12px;padding:18px 20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.sh{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}.sh b{font-size:16px}
+.n{flex:none;width:28px;height:28px;border-radius:50%;background:#840811;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center}
+.drop{display:inline-flex;border:2px dashed #cbd5e1;border-radius:10px;padding:14px 22px;cursor:pointer;background:#fafbfc}
+.drop:hover{border-color:#840811;background:#fdf2f3}.drop .big{font-weight:600;color:#840811}
+.dc .no{flex:none;width:20px;height:20px;border-radius:50%;background:#e5e7eb;font-size:12px;display:flex;align-items:center;justify-content:center;font-weight:700}
+.dc.on .no{background:#840811;color:#fff}
+.seg{display:inline-flex;border:1px solid #d1d5db;border-radius:8px;overflow:hidden}.seg button{border:0;border-radius:0;padding:6px 16px}.seg button.on{background:#840811;color:#fff}
+.pcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin-top:8px}
+.pc{border:1px solid #e3e6ec;border-top:4px solid var(--c);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:8px;background:#fcfcfd}
+.ph{font-weight:700;display:flex;gap:8px;align-items:center}.ph i,.sgb i{width:10px;height:10px;border-radius:50%;background:var(--c);display:inline-block}
+.pc label,.fl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:#5b6475;font-weight:600}
+.pc input,.fl input{font-weight:400;font-size:14px;width:100%}.fl{max-width:560px;width:100%}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:10px;background:#f4f6f8;border-radius:10px;position:sticky;top:0;z-index:5}
+.tools{display:flex;gap:6px;flex-wrap:wrap}
+.tool{display:flex;gap:8px;align-items:center;padding:9px 14px;font-weight:600}
+.tool .ic{font-size:15px}.tool.on{background:#840811;border-color:#840811;color:#fff}
+.sgs{display:flex;gap:6px;align-items:center}
+.sgb{display:flex;gap:6px;align-items:center;padding:6px 12px;border-radius:999px}.sgb.on{border-color:var(--c);background:#fff;box-shadow:0 0 0 2px var(--c) inset;font-weight:700}
+.foot{position:sticky;bottom:0;display:flex;justify-content:flex-end;align-items:center;gap:14px;padding:12px 0;background:linear-gradient(to top,#f4f6f8 70%,transparent)}
+button.big2{padding:12px 26px;font-size:15px}
+.pg::after{content:attr(data-n);position:absolute;top:6px;left:8px;font-size:11px;color:#9ca3af}
 </style></head><body>
 <div id="hd">
   <h1>Sign Documents</h1><div class="meta" id="meta"></div>
@@ -92,23 +115,31 @@ function render(){
 function drawNew(){
   if(S.created)return drawCreated();
   const d=curDoc();
-  const chips=S.docs.map((x,i)=>'<div class="dc'+(i===S.cur?' on':'')+'" data-sel="'+i+'"><b>'+(i+1)+'. '+esc(x.docName||'(no name)')+'</b><span class="mut">'+sigCount(x)+' sig.</span><u data-rm="'+i+'" title="Remove">✕</u></div>').join('');
-  $('pane').innerHTML='<div class="card">'+
-    '<div class="row"><b>1. Choose the PDFs</b><input type="file" id="fl" accept="application/pdf" multiple><span class="mut">Several can be chosen at once. They all go out under one link per person. Save Word letters as PDF first.</span></div>'+
-    (S.docs.length?
-    '<div class="dl">'+chips+'</div>'+
-    '<div class="row"><label class="mut">Number of people signing</label><select id="ns">'+[1,2,3].map(i=>'<option'+(i===S.signers?' selected':'')+'>'+i+'</option>').join('')+'</select>'+
-    '<span class="sp"></span><label class="mut">Folder to save the signed copies in</label><input type="text" id="fo" value="'+esc(S.folder)+'" placeholder="e.g. 01 GRBN/01 Company Information" style="width:340px"></div>'+
-    '<div class="mut" style="margin:4px 0 6px">Each person gets a one-time code on WhatsApp or email, so only the holder of that number or address can sign. Fill in at least one.</div>'+
-    [1,2,3].slice(0,S.signers).map(k=>{const c=contact(k);return '<div class="row"><b style="min-width:62px;color:'+COL[k-1]+'">Signer '+k+'</b><input type="text" data-c="'+k+'.name" value="'+esc(c.name)+'" placeholder="Full name" style="width:200px"><input type="text" data-c="'+k+'.phone" value="'+esc(c.phone)+'" placeholder="WhatsApp number, e.g. 082 123 4567" style="width:250px"><input type="text" data-c="'+k+'.email" value="'+esc(c.email)+'" placeholder="Email address" style="width:250px"></div>'}).join('')+
-    '<div class="row"><b>2. Mark where to sign</b><label class="mut">Document name</label><input type="text" id="dn" value="'+esc(d.docName)+'" style="width:300px"><span class="mut" id="nm"></span></div>'+
-    '<div class="row"><select id="tt"><option value="signature"'+(S.tool.type==='signature'?' selected':'')+'>Signature</option><option value="date"'+(S.tool.type==='date'?' selected':'')+'>Date</option><option value="initials"'+(S.tool.type==='initials'?' selected':'')+'>Initials</option><option value="text"'+(S.tool.type==='text'?' selected':'')+'>Text box (signer fills in)</option></select>'+
-    '<select id="ts">'+[1,2,3].slice(0,S.signers).map(i=>'<option value="'+i+'"'+(i===S.tool.signer?' selected':'')+'>Signer '+i+'</option>').join('')+'</select>'+
-    '<button class="s" id="inall" title="Puts an initials box at the bottom right of every page of this document">Initial every page</button><span class="mut">Drag a box on the page, or click for a standard box. Click ✕ on a box to remove it.</span>'+
-    (S.docs.length>1?'<span class="sp"></span><button class="s" id="cpall">Copy these boxes to all other documents</button>':'')+'</div>'+
-    '<div id="pv"></div>'+
-    '<div class="row" style="margin-top:12px"><b>3.</b><button class="p" id="mk">Create signing link'+(S.signers>1?'s':'')+'</button><span class="mut" id="mkm"></span></div>':'')+
-    '</div>';
+  const chips=S.docs.map((x,i)=>'<div class="dc'+(i===S.cur?' on':'')+'" data-sel="'+i+'"><span class="no">'+(i+1)+'</span><b>'+esc(x.docName||'(no name)')+'</b><span class="mut">'+sigCount(x)+' sig.</span><u data-rm="'+i+'" title="Remove">✕</u></div>').join('');
+  const T=[['signature','✍','Signature'],['initials','AB','Initials'],['date','📅','Date'],['text','T','Text box']];
+  const tools=T.map(t=>'<button class="tool'+(S.tool.type===t[0]?' on':'')+'" data-tool="'+t[0]+'"><span class="ic">'+t[1]+'</span>'+t[2]+'</button>').join('');
+  const sgn=[1,2,3].slice(0,S.signers).map(k=>'<button class="sgb'+(S.tool.signer===k?' on':'')+'" data-sg="'+k+'" style="--c:'+COL[k-1]+'"><i></i>'+esc(contact(k).name.trim().split(' ')[0]||'Signer '+k)+'</button>').join('');
+  const people=[1,2,3].slice(0,S.signers).map(k=>{const c=contact(k);return '<div class="pc" style="--c:'+COL[k-1]+'"><div class="ph"><i></i>Signer '+k+'</div>'+
+    '<label>Full name<input type="text" data-c="'+k+'.name" value="'+esc(c.name)+'" placeholder="e.g. Maryna Muller"></label>'+
+    '<label>WhatsApp number<input type="text" data-c="'+k+'.phone" value="'+esc(c.phone)+'" placeholder="082 123 4567"></label>'+
+    '<label>Email address<input type="text" data-c="'+k+'.email" value="'+esc(c.email)+'" placeholder="name@example.com"></label></div>'}).join('');
+  $('pane').innerHTML=
+   '<div class="step"><div class="sh"><span class="n">1</span><div><b>Choose the documents</b><div class="mut">PDF files. Several at once is fine: each person gets one link for all of them. Save Word letters as PDF first.</div></div></div>'+
+   '<label class="drop"><input type="file" id="fl" accept="application/pdf" multiple hidden><span class="big">＋ Choose PDF files</span></label>'+
+   (S.docs.length?'<div class="dl">'+chips+'</div>':'')+'</div>'+
+   (S.docs.length?
+   '<div class="step"><div class="sh"><span class="n">2</span><div><b>Who is signing?</b><div class="mut">Each person gets a one-time code on WhatsApp or email, so only they can sign. Fill in at least one way to reach them. If you add an email address, they also receive a copy of the signed document.</div></div></div>'+
+   '<div class="row"><span class="mut">Number of people</span><div class="seg">'+[1,2,3].map(i=>'<button data-ns="'+i+'" class="'+(i===S.signers?'on':'')+'">'+i+'</button>').join('')+'</div></div>'+
+   '<div class="pcs">'+people+'</div>'+
+   '<div class="row" style="margin-top:12px"><label class="fl">Save signed copies in this SharePoint folder<input type="text" id="fo" value="'+esc(S.folder)+'" placeholder="e.g. 01 GRBN/01 Company Information"></label></div></div>'+
+   '<div class="step"><div class="sh"><span class="n">3</span><div><b>Mark the document</b><div class="mut">Pick what to add, pick who it is for, then click on the page (or drag to draw a bigger box).</div></div></div>'+
+   '<div class="bar"><div class="tools">'+tools+'</div><div class="sgs"><span class="mut">For</span>'+sgn+'</div>'+
+   '<button class="s" id="inall" title="Puts an initials box at the bottom right of every page">Initial every page</button>'+
+   (S.docs.length>1?'<button class="s" id="cpall">Copy boxes to all documents</button>':'')+'</div>'+
+   '<div class="row" style="margin:10px 0"><label class="fl" style="flex:1;max-width:420px">Document name<input type="text" id="dn" value="'+esc(d.docName)+'"></label><span class="mut" id="nm"></span></div>'+
+   '<div class="mut" style="margin-bottom:6px">Tip: a Text box asks the signer to type something, for example "Full name" under the signature.</div>'+
+   '<div id="pv"></div></div>'+
+   '<div class="foot"><span class="mut" id="mkm"></span><button class="p big2" id="mk">Create signing link'+(S.signers>1?'s':'')+' →</button></div>':'');
   if(S.docs.length){refreshName();renderPreview()}
 }
 function refreshName(){const d=curDoc();if(!d||!$('nm'))return;$('nm').innerHTML='Signed copy: <b>'+esc(d.docName)+'.S'+sigCount(d)+'.pdf</b>'}
@@ -124,7 +155,7 @@ async function renderPreview(){
     cv.width=vp.width;cv.height=vp.height;
     await pg.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
     if(my!==rendering)return;
-    const w=document.createElement('div');w.className='pg';w.dataset.p=i;w.appendChild(cv);pv.appendChild(w);
+    const w=document.createElement('div');w.className='pg';w.dataset.p=i;w.dataset.n='Page '+(i+1);w.appendChild(cv);pv.appendChild(w);
     attachDraw(w,i);
   }
   drawBoxes();
@@ -140,7 +171,7 @@ function attachDraw(w,page){
     const ty=S.tool.type;
     if(bw<.02||bh<.01){const sz={signature:[.25,.06],date:[.18,.03],initials:[.09,.05],text:[.3,.03]}[ty];bw=sz[0];bh=sz[1];x=Math.min(x,1-bw);y=Math.min(y,1-bh)}   // a plain click places a standard-size box
     const box={id:crypto.randomUUID(),page,x,y,w:bw,h:bh,signer:S.tool.signer,type:ty};
-    if(ty==='text'){const l=prompt('What must the signer fill in here? (e.g. ID number)','');if(l===null)return;box.label=l.trim().slice(0,60)||'Text'}
+    if(ty==='text'){const l=prompt('What must the signer fill in here? (e.g. Full name)','Full name');if(l===null)return;box.label=l.trim().slice(0,60)||'Text'}
     curDoc().boxes.push(box);
     drawBoxes();refreshName();refreshChips();
   };
@@ -156,7 +187,7 @@ function drawBoxes(){
     e.appendChild(x);w.appendChild(e);
   });
 }
-function refreshChips(){document.querySelectorAll('.dc').forEach((c,i)=>{const x=S.docs[i];if(!x)return;c.querySelector('b').textContent=(i+1)+'. '+(x.docName||'(no name)');c.querySelector('.mut').textContent=sigCount(x)+' sig.'})}
+function refreshChips(){document.querySelectorAll('.dc').forEach((c,i)=>{const x=S.docs[i];if(!x)return;c.querySelector('b').textContent=(x.docName||'(no name)');c.querySelector('.mut').textContent=sigCount(x)+' sig.'})}
 const cleanName=n=>n.replace(/\.pdf$/i,'').replace(/[^\p{L}\p{N} ._-]/gu,' ').replace(/\s+/g,' ').trim();
 
 $('pane').addEventListener('change',async e=>{
@@ -165,9 +196,6 @@ $('pane').addEventListener('change',async e=>{
     for(const f of files)S.docs.push({bytes:new Uint8Array(await f.arrayBuffer()),docName:cleanName(f.name),boxes:[]});
     S.cur=S.docs.length-files.length;drawNew();
   }
-  if(e.target.id==='ns'){S.signers=+e.target.value;S.docs.forEach(d=>d.boxes=d.boxes.filter(b=>b.signer<=S.signers));if(S.tool.signer>S.signers)S.tool.signer=1;drawNew()}
-  if(e.target.id==='tt')S.tool.type=e.target.value;
-  if(e.target.id==='ts')S.tool.signer=+e.target.value;
 });
 $('pane').addEventListener('input',e=>{
   if(e.target.id==='dn'){curDoc().docName=e.target.value;refreshName();refreshChips()}
@@ -176,6 +204,12 @@ $('pane').addEventListener('input',e=>{
 });
 $('pane').addEventListener('click',async e=>{
   if(e.target.id==='mk')return create();
+  const tl=e.target.closest('[data-tool]');
+  if(tl){S.tool.type=tl.dataset.tool;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('on',b===tl));return}
+  const sg=e.target.closest('[data-sg]');
+  if(sg){S.tool.signer=+sg.dataset.sg;document.querySelectorAll('.sgb').forEach(b=>b.classList.toggle('on',b===sg));return}
+  const ns=e.target.closest('[data-ns]');
+  if(ns){S.signers=+ns.dataset.ns;S.docs.forEach(d=>d.boxes=d.boxes.filter(b=>b.signer<=S.signers));if(S.tool.signer>S.signers)S.tool.signer=1;drawNew();return}
   if(e.target.id==='inall'){
     const d=curDoc(),n=await pageCount(d);
     d.boxes=d.boxes.filter(b=>!(b.type==='initials'&&b.signer===S.tool.signer));
