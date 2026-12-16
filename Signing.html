@@ -66,6 +66,7 @@ td{padding:8px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
 .foot{position:sticky;bottom:0;display:flex;justify-content:flex-end;align-items:center;gap:14px;padding:12px 0;background:linear-gradient(to top,#f4f6f8 70%,transparent)}
 button.big2{padding:12px 26px;font-size:15px}
 .pg::after{content:attr(data-n);position:absolute;top:6px;left:8px;font-size:11px;color:#9ca3af}
+.okbox{background:#ecfdf3;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;font-size:14px}
 </style></head><body>
 <div id="hd">
   <h1>Sign Documents</h1><div class="meta" id="meta"></div>
@@ -92,13 +93,13 @@ const curDoc=()=>S.docs[S.cur];
 const sigCount=d=>d.boxes.filter(b=>b.type==='signature').length;
 
 async function loadClient(cid){
-  S.cid=cid;S.client='';S.list=[];
+  S.cid=cid;S.client='';S.list=[];S.docsPath='';
   const [c,l,last]=await Promise.all([
-    sb.from('clients').select('name').eq('id',cid).maybeSingle(),
+    sb.from('clients').select('name,documents_path').eq('id',cid).maybeSingle(),
     sb.from('sg_requests').select('*, sg_signers(*)').eq('client_id',cid).order('created_at',{ascending:false}),
     sb.from('sg_requests').select('target_folder').eq('client_id',cid).not('target_folder','is',null).order('created_at',{ascending:false}).limit(1)]);
   [c,l,last].forEach(x=>{if(x.error)throw x.error});
-  S.client=c.data?c.data.name:'';S.list=l.data;
+  S.client=c.data?c.data.name:'';S.docsPath=c.data&&c.data.documents_path||'';S.list=l.data;
   if(!S.folder&&last.data[0])S.folder=last.data[0].target_folder;
   $('meta').textContent=S.client;
 }
@@ -131,7 +132,8 @@ function drawNew(){
    '<div class="step"><div class="sh"><span class="n">2</span><div><b>Who is signing?</b><div class="mut">Each person gets a one-time code on WhatsApp or email, so only they can sign. Fill in at least one way to reach them. If you add an email address, they also receive a copy of the signed document.</div></div></div>'+
    '<div class="row"><span class="mut">Number of people</span><div class="seg">'+[1,2,3].map(i=>'<button data-ns="'+i+'" class="'+(i===S.signers?'on':'')+'">'+i+'</button>').join('')+'</div></div>'+
    '<div class="pcs">'+people+'</div>'+
-   '<div class="row" style="margin-top:12px"><label class="fl">Save signed copies in this SharePoint folder<input type="text" id="fo" value="'+esc(S.folder)+'" placeholder="e.g. 01 GRBN/01 Company Information"></label></div></div>'+
+   (S.docsPath?'<div class="row" style="margin-top:12px"><div class="okbox">📁 Signed copies are saved automatically in this client\'s <b>Documents</b> folder<div class="mut">'+esc(S.docsPath)+'</div></div></div></div>'
+   :'<div class="row" style="margin-top:12px"><label class="fl">This client has no Documents folder recorded yet. Type the SharePoint folder to save signed copies in<input type="text" id="fo" value="'+esc(S.folder)+'" placeholder="e.g. 01 GRBN/Documents"></label></div></div>')+
    '<div class="step"><div class="sh"><span class="n">3</span><div><b>Mark the document</b><div class="mut">Pick what to add, pick who it is for, then click on the page (or drag to draw a bigger box).</div></div></div>'+
    '<div class="bar"><div class="tools">'+tools+'</div><div class="sgs"><span class="mut">For</span>'+sgn+'</div>'+
    '<button class="s" id="inall" title="Puts an initials box at the bottom right of every page">Initial every page</button>'+
@@ -276,7 +278,7 @@ async function create(){
   }
   $('mk').disabled=true;$('mkm').textContent='Creating…';
   try{
-    const who=(await sb.auth.getUser()).data.user,folder=S.folder.trim().replace(/^\/+|\/+$/g,'');
+    const who=(await sb.auth.getUser()).data.user,folder=(S.docsPath||S.folder).trim().replace(/^\/+|\/+$/g,'');
     const batch=crypto.randomUUID(),tokens={};for(let k=1;k<=S.signers;k++)tokens[k]=rnd();
     const reqs=[],sg=[];
     for(let i=0;i<S.docs.length;i++){
