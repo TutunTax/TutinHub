@@ -35,6 +35,9 @@ canvas{max-width:100%}
 .cv{border:1px solid #cbd5e1;background:#fff;touch-action:none}
 iframe.pdf{width:100%;height:520px;border:1px solid #cbd5e1;border-radius:6px;background:#fff}
 .tick{width:18px;height:18px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;width:22px;height:22px;border:3px solid #e5e7eb;border-top-color:#840811;border-radius:50%;animation:spin .8s linear infinite;vertical-align:middle}
+.ldg{display:flex;align-items:center;gap:10px;padding:18px 4px;color:#6b7280;font-size:14px}
 </style></head><body>
 <div class="top" id="topbar"><h1 id="ttl">Turnover Tax registration</h1><a href="TurnoverTax.html" class="mut" style="margin-left:auto">&larr; Back to Turnover Tax</a></div>
 <div class="steps" id="steps"></div>
@@ -92,7 +95,7 @@ async function docPages(d,w,max){const k=d.id+':'+w+':'+(max||0);if(PAGES.has(k)
 function scaled(c,h){const o=document.createElement('canvas');const s=Math.min(1,h/c.height);o.width=Math.round(c.width*s);o.height=Math.round(c.height*s);o.getContext('2d').drawImage(c,0,0,o.width,o.height);return o}
 function showBig(c){const b=$('big');b.innerHTML='';const n=document.createElement('canvas');n.width=c.width;n.height=c.height;n.getContext('2d').drawImage(c,0,0);b.appendChild(n);b.style.display='block'}
 function card(d,withTick,idx){
-  return '<div class="th">'+'<div class="pv" id="pv'+d.id+'">Loading…</div><div class="cap"><b>'+esc(KIND[d.kind]||d.kind)+(d.person_id?' · '+esc(pname(d.person_id)):'')+'</b>'+esc(d.file)+'<div class="mut">'+new Date(d.uploaded_at).toLocaleDateString('en-ZA')+'</div></div>'
+  return '<div class="th">'+'<div class="pv" id="pv'+d.id+'"><span class="spin"></span></div><div class="cap"><b>'+esc(KIND[d.kind]||d.kind)+(d.person_id?' · '+esc(pname(d.person_id)):'')+'</b>'+esc(d.file)+'<div class="mut">'+new Date(d.uploaded_at).toLocaleDateString('en-ZA')+'</div></div>'
    +(withTick||String(d.id).startsWith('res-')?'':'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><select onchange="moveDoc(\''+d.id+'\',this.value)"><option value="">Move to…</option>'+MOVE_KINDS.filter(k=>k!==d.kind).map(k=>'<option value="'+k+'">'+esc(KIND[k])+'</option>').join('')+'</select><button class="g" onclick="delDoc(\''+d.id+'\')">Delete</button></div>')
    +(withTick?'<label><input class="tick" type="checkbox" id="k'+idx+'" checked> Include</label>':'')+'</div>'}
 async function fillPreview(d){const el=$('pv'+d.id);if(!el)return;try{const p=await docPages(d,500,1);const c=scaled(p[0],230);el.innerHTML='';el.appendChild(c);if(p.total>1||PAGES.size){}el.onclick=async()=>{const f=await docPages(d,1400,6);const b=$('big');b.innerHTML='';f.forEach(x=>{const n=document.createElement('canvas');n.width=x.width;n.height=x.height;n.getContext('2d').drawImage(x,0,0);n.style.marginBottom='10px';b.appendChild(n);b.appendChild(document.createElement('br'))});b.style.display='block'}}catch(e){el.innerHTML='<span class="red">Cannot preview</span>'}}
@@ -294,7 +297,7 @@ async function saveCase(){const v=$('cn').value.trim();$('cnb').disabled=true;$(
   if(!ID0){$('msg').innerHTML='<span class="red">Open this page from a Turnover Tax assignment.</span>';return}
   await Tutin.ready();
   try{
-    $('msg').textContent='Loading…';
+    $('msg').innerHTML='<div class="ldg"><span class="spin"></span>Fetching documents…</div>';
     const d=await call({action:'detail'});APP=d.app;PEOPLE=d.people;DOCS=d.docs;
     const u=await call({action:'urls'});URLS=u.urls;await loadResolution();
     const o=await call({action:'out-list'});(o.out||[]).forEach(x=>{OUT[x.key]={at:x.at,size:x.size,url:x.url}});

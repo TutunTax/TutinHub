@@ -66,6 +66,8 @@ td{padding:8px 10px;border-bottom:1px solid #f0f2f5;vertical-align:top}
 .foot{position:fixed;left:0;right:0;bottom:0;z-index:50;display:flex;justify-content:flex-end;align-items:center;gap:14px;padding:12px 24px;background:#fff;border-top:1px solid #e3e6ec;box-shadow:0 -4px 14px rgba(0,0,0,.08)}
 button.big2{padding:12px 26px;font-size:15px}
 .pg::after{content:attr(data-n);position:absolute;top:6px;left:8px;font-size:11px;color:#9ca3af}
+.fbi{padding:8px 10px;cursor:pointer;border-bottom:1px solid #f0f2f5}.fbi:hover{background:#f4f6f8}
+#fbw a{color:#840811;font-weight:600;text-decoration:none}#fbw a:hover{text-decoration:underline}
 .okbox{background:#ecfdf3;border:1px solid #a7f3d0;border-radius:10px;padding:10px 14px;font-size:14px}
 </style></head><body>
 <div id="hd">
@@ -100,7 +102,7 @@ async function loadClient(cid){
     sb.from('sg_requests').select('target_folder').eq('client_id',cid).not('target_folder','is',null).order('created_at',{ascending:false}).limit(1)]);
   [c,l,last].forEach(x=>{if(x.error)throw x.error});
   S.client=c.data?c.data.name:'';S.docsPath=c.data&&c.data.documents_path||'';S.list=l.data;
-  if(!S.folder&&last.data[0])S.folder=last.data[0].target_folder;
+  if(S.docsPath)S.folder=S.docsPath;else if(!S.folder&&last.data[0])S.folder=last.data[0].target_folder;
   $('meta').textContent=S.client;
 }
 const TABS=[['new','New documents'],['docs','Documents']];
@@ -132,8 +134,7 @@ function drawNew(){
    '<div class="step"><div class="sh"><span class="n">2</span><div><b>Who is signing?</b><div class="mut">Each person gets a one-time code on WhatsApp or email, so only they can sign. Fill in at least one way to reach them. If you add an email address, they also receive a copy of the signed document.</div></div></div>'+
    '<div class="row"><span class="mut">Number of people</span><div class="seg">'+[1,2,3].map(i=>'<button data-ns="'+i+'" class="'+(i===S.signers?'on':'')+'">'+i+'</button>').join('')+'</div></div>'+
    '<div class="pcs">'+people+'</div>'+
-   (S.docsPath?'<div class="row" style="margin-top:12px"><div class="okbox">📁 Signed copies are saved automatically in this client\'s <b>Documents</b> folder<div class="mut">'+esc(S.docsPath)+'</div></div></div></div>'
-   :'<div class="row" style="margin-top:12px"><label class="fl">This client has no Documents folder recorded yet. Type the SharePoint folder to save signed copies in<input type="text" id="fo" value="'+esc(S.folder)+'" placeholder="e.g. 01 GRBN/Documents"></label></div></div>')+
+   '<div class="row" style="margin-top:12px" id="fbw">'+fbHTML()+'</div></div>'+
    '<div class="step"><div class="sh"><span class="n">3</span><div><b>Mark the document</b><div class="mut">Pick what to add, pick who it is for, then click on the page (or drag to draw a bigger box).</div></div></div>'+
    '<div class="bar"><div class="tools">'+tools+'</div><div class="sgs"><span class="mut">For</span>'+sgn+'</div>'+
    '<button class="s" id="inall" title="Puts an initials box at the bottom right of every page">Initial every page</button>'+
@@ -192,6 +193,31 @@ function drawBoxes(){
 function refreshChips(){document.querySelectorAll('.dc').forEach((c,i)=>{const x=S.docs[i];if(!x)return;c.querySelector('b').textContent=(x.docName||'(no name)');c.querySelector('.mut').textContent=sigCount(x)+' sig.'})}
 const cleanName=n=>n.replace(/\.pdf$/i,'').replace(/[^\p{L}\p{N} ._-]/gu,' ').replace(/\s+/g,' ').trim();
 
+
+// ---- SharePoint folder picker ----
+S.fb={open:false,path:'',folders:[],loading:false,err:''};
+function fbHTML(){
+  const f=S.fb,cur=S.folder?'<div class="okbox">📁 Signed copies will be saved in<div><b>'+esc(S.folder)+'</b></div></div>':'<div class="okbox" style="background:#fff7ed;border-color:#fed7aa">📁 No folder chosen yet. Signed copies will not be filed until you choose one.</div>';
+  if(!f.open)return cur+'<button data-fb="open" style="margin-left:10px">'+(S.folder?'Change folder':'Choose folder')+'</button>';
+  const segs=f.path?f.path.split('/'):[];
+  const crumbs='<a href="#" data-fbgo="-1">SharePoint</a>'+segs.map((x,i)=>' / <a href="#" data-fbgo="'+i+'">'+esc(x)+'</a>').join('');
+  const list=f.loading?'<div class="mut" style="padding:8px">Loading…</div>':f.err?'<div class="mut" style="padding:8px;color:#991b1b">'+esc(f.err)+'</div>':(f.folders.length?f.folders.map(n=>'<div class="fbi" data-fbin="'+esc(n)+'">📁 '+esc(n)+'</div>').join(''):'<div class="mut" style="padding:8px">No folders inside this one.</div>');
+  return '<div style="width:100%;border:1px solid #d1d5db;border-radius:10px;background:#fff;padding:10px">'+
+   '<div style="margin-bottom:8px;font-size:13px">'+crumbs+'</div>'+
+   '<div style="max-height:220px;overflow:auto;border:1px solid #eef0f4;border-radius:8px">'+list+'</div>'+
+   '<div class="row" style="margin:10px 0 0"><button class="p" data-fb="pick"'+(f.path?'':' disabled')+'>Save here: '+(f.path?esc(f.path):'(open a folder first)')+'</button>'+(S.docsPath?'<button data-fb="docs">Use the client\'s Documents folder</button>':'')+'<button data-fb="cancel">Cancel</button></div></div>';
+}
+function renderFB(){const w=$('fbw');if(w)w.innerHTML=fbHTML()}
+async function fbLoad(path){
+  S.fb.path=path;S.fb.loading=true;S.fb.err='';renderFB();
+  try{
+    const r=await sb.functions.invoke('sign',{body:{action:'folders',path}});
+    if(r.error||!r.data||r.data.error)throw new Error((r.data&&r.data.error)||'Could not open that folder');
+    S.fb.folders=r.data.folders;
+  }catch(e){S.fb.folders=[];S.fb.err=e.message||'Could not open that folder'}
+  S.fb.loading=false;renderFB();
+}
+
 $('pane').addEventListener('change',async e=>{
   if(e.target.id==='fl'){
     const files=[...e.target.files];if(!files.length)return;
@@ -206,6 +232,16 @@ $('pane').addEventListener('input',e=>{
 });
 $('pane').addEventListener('click',async e=>{
   if(e.target.id==='mk')return create();
+  const fbb=e.target.closest('[data-fb]');
+  if(fbb){const k=fbb.dataset.fb;
+    if(k==='open'){S.fb.open=true;return fbLoad(S.folder||'')}
+    if(k==='cancel'){S.fb.open=false;return renderFB()}
+    if(k==='pick'){if(S.fb.path){S.folder=S.fb.path;S.fb.open=false;renderFB()}return}
+    if(k==='docs'){S.folder=S.docsPath;S.fb.open=false;return renderFB()}}
+  const fgo=e.target.closest('[data-fbgo]');
+  if(fgo){e.preventDefault();const i=+fgo.dataset.fbgo,segs=S.fb.path?S.fb.path.split('/'):[];return fbLoad(segs.slice(0,i+1).join('/'))}
+  const fin=e.target.closest('[data-fbin]');
+  if(fin)return fbLoad((S.fb.path?S.fb.path+'/':'')+fin.dataset.fbin);
   const tl=e.target.closest('[data-tool]');
   if(tl){S.tool.type=tl.dataset.tool;document.querySelectorAll('.tool').forEach(b=>b.classList.toggle('on',b===tl));return}
   const sg=e.target.closest('[data-sg]');
@@ -278,7 +314,7 @@ async function create(){
   }
   $('mk').disabled=true;$('mkm').textContent='Creating…';
   try{
-    const who=(await sb.auth.getUser()).data.user,folder=(S.docsPath||S.folder).trim().replace(/^\/+|\/+$/g,'');
+    const who=(await sb.auth.getUser()).data.user,folder=(S.folder||'').trim().replace(/^\/+|\/+$/g,'');
     const batch=crypto.randomUUID(),tokens={};for(let k=1;k<=S.signers;k++)tokens[k]=rnd();
     const reqs=[],sg=[];
     for(let i=0;i<S.docs.length;i++){
@@ -350,7 +386,7 @@ async function boot(cid){
   sb=Tutin.sb;
   const q=new URLSearchParams(location.search).get('client');
   await boot(q||Tutin.currentClientId());
-  Tutin.onClientChange(async id=>{if(id===S.cid)return;S.created=null;S.docs=[];S.cur=0;S.folder='';S.contacts={};boot(id)});
+  Tutin.onClientChange(async id=>{if(id===S.cid)return;S.created=null;S.docs=[];S.cur=0;S.folder='';S.contacts={};S.fb.open=false;boot(id)});
 })();
 </script>
 </body></html>
