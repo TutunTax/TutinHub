@@ -35,6 +35,7 @@ async function load(){
 }
 function draw(){
   const p=person(),box=document.getElementById('grid');if(!box)return;
+  drawDocs();
   if(!p){box.innerHTML='';return}
   if(String(p.role).toLowerCase()==='admin'){
     box.innerHTML='<div class="note">'+esc(p.full_name||p.email)+' is an administrator and can open and edit every book. Nothing to set here.</div>';
@@ -52,6 +53,31 @@ function draw(){
    '<select id="lv"><option value="view">View</option><option value="edit">Edit</option></select>'+
    '<button id="ad">Give access</button></div>';
 }
+const DL={id:'Certified ID copy',selfie:'Selfie holding ID',signature:'Signature'};
+let UD={};
+function udCall(body){return Tutin.sb.functions.invoke('tot-user-docs',{body}).then(async r=>{
+  if(r.error){let m=r.error.message||'Request failed';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
+  if(r.data&&r.data.error)throw new Error(r.data.error);return r.data})}
+async function drawDocs(){
+  const p=person(),box=document.getElementById('docs');if(!box)return;
+  if(!p){box.innerHTML='';return}
+  box.innerHTML='<h2 style="font-size:17px;margin:22px 0 4px;color:#840811">Documents for '+esc(p.full_name||p.email)+'</h2><p>Used in the Turnover Tax registration and anywhere else in the Hub that needs them. Stored privately.</p><div id="dl">Loading…</div>';
+  try{UD=(await udCall({action:'list',email:p.email})).docs||{}}catch(e){document.getElementById('dl').innerHTML='<span class="bad">'+esc(e.message)+'</span>';return}
+  document.getElementById('dl').innerHTML='<table><tbody>'+['id','selfie','signature'].map(k=>{const d=UD[k];return '<tr><td style="width:190px"><b>'+DL[k]+'</b></td><td>'+(d?'<span class="ok">Saved '+(d.at?new Date(d.at).toLocaleDateString('en-ZA'):'')+'</span> <a href="'+esc(d.url)+'" target="_blank" rel="noopener">Open</a>'+(k==='signature'?'<div><img src="'+esc(d.url)+'" style="max-height:60px;background:#fff;border:1px solid #e3e6ec;margin-top:6px"></div>':''):'<span class="bad">Not saved</span>')+'</td><td style="text-align:right;white-space:nowrap"><label class="g" style="display:inline-block;padding:8px 12px;border-radius:6px;background:#e5e7eb;cursor:pointer;font-weight:600">'+(d?'Replace':'Choose file')+'<input type="file" hidden accept="'+(k==='signature'?'image/*':'.pdf,.jpg,.jpeg,.png')+'" data-up="'+k+'"></label>'+(d?' <button class="g" data-del="'+k+'">Remove</button>':'')+'</td></tr>'}).join('')+'</tbody></table>'}
+async function sigPng(file){
+  const bm=await createImageBitmap(file,{imageOrientation:'from-image'});const sc=Math.min(1,700/bm.width);
+  const c=document.createElement('canvas');c.width=Math.round(bm.width*sc);c.height=Math.round(bm.height*sc);const x=c.getContext('2d');x.drawImage(bm,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height);for(let i=0;i<d.data.length;i+=4){const l=(d.data[i]+d.data[i+1]+d.data[i+2])/3;if(l>205)d.data[i+3]=0;else{d.data[i]=d.data[i+1]=d.data[i+2]=Math.min(l,40)}}x.putImageData(d,0,0);
+  let a=c.width,b=c.height,e=0,f=0;for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++)if(d.data[(j*c.width+i)*4+3]>10){if(i<a)a=i;if(i>e)e=i;if(j<b)b=j;if(j>f)f=j}
+  if(e<a)throw new Error('No signature found in that picture');
+  const o=document.createElement('canvas');o.width=e-a+1;o.height=f-b+1;o.getContext('2d').drawImage(c,a,b,o.width,o.height,0,0,o.width,o.height);
+  return new Promise(r=>o.toBlob(r,'image/png'))}
+async function upDoc(k,file){
+  const p=person();msg('Saving…');
+  try{const body=k==='signature'?await sigPng(file):file;const ct=k==='signature'?'image/png':(file.type||'application/octet-stream');
+    const r=await udCall({action:'put',email:p.email,key:k});
+    const u=await Tutin.sb.storage.from('tot-documents').uploadToSignedUrl(r.path,r.token,body,{upsert:true,contentType:ct});if(u.error)throw new Error(u.error.message);
+    msg('Saved.','ok');drawDocs()}catch(e){msg(e.message||'Could not save','bad')}}
 async function give(){
   const p=person(),name=document.getElementById('cq').value.trim(),lv=document.getElementById('lv').value;
   const c=clients.find(x=>x.name.toLowerCase()===name.toLowerCase());
@@ -62,6 +88,8 @@ async function give(){
 }
 document.addEventListener('click',async e=>{
   if(e.target.id==='ad'){give();return}
+  const dl=e.target.closest('[data-del]');
+  if(dl){if(!confirm('Remove the '+DL[dl.dataset.del]+'?'))return;try{await udCall({action:'remove',email:person().email,key:dl.dataset.del});msg('Removed.','ok');drawDocs()}catch(x){msg(x.message,'bad')}return}
   const rm=e.target.closest('[data-rm]');
   if(rm){
     const g=grants.find(x=>x.id===rm.dataset.rm);
@@ -71,6 +99,7 @@ document.addEventListener('click',async e=>{
   }
 });
 document.addEventListener('change',async e=>{
+  if(e.target.dataset&&e.target.dataset.up){const f=e.target.files[0];if(f)upDoc(e.target.dataset.up,f);return}
   if(e.target.id==='who'){who=e.target.value;msg('');draw();return}
   const id=e.target.dataset&&e.target.dataset.lv;
   if(id){
@@ -87,7 +116,7 @@ Tutin.ready().then(async p=>{
   people=r.data;
   b.innerHTML='<div class="add" style="margin-top:0"><label for="who"><b>Person</b></label><select id="who"><option value="">Choose a person</option>'+
     people.map(x=>'<option value="'+esc(x.email)+'">'+esc(x.full_name||x.email)+(String(x.role).toLowerCase()==='admin'?' (administrator)':'')+'</option>').join('')+'</select></div>'+
-    '<div id="grid"></div><div id="m"></div>';
+    '<div id="grid"></div><div id="docs"></div><div id="m"></div>';
   load();
 });
 </script></body></html>
