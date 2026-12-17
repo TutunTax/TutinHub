@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Tutin Asset Register v7.12</title>
+<title>Tutin Asset Register v7.13</title>
 <style>
   :root {
     --accent: #840811;
@@ -210,7 +210,7 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="tutin-core.js"></script>
-<script src="assets-store.js"></script>
+<script src="assets-store.js?v=20261217b"></script>
 </head>
 <body>
 
@@ -227,6 +227,7 @@
 <div class="app-nav">
   <button onclick="showTab('dashboard')" class="active" id="nav-dashboard">Dashboard</button>
   <button onclick="showTab('assets')" id="nav-assets">Assets</button>
+  <button onclick="showTab('leases')" id="nav-leases">Leases</button>
   <button onclick="showTab('settings')" id="nav-settings">Settings</button>
 </div>
 
@@ -319,6 +320,9 @@
       </div>
     </div>
   </div>
+
+  <!-- ═══ LEASES ═══ -->
+  <div id="tab-leases" class="tab-panel"><div id="leases-wrap"></div></div>
 
   <!-- ═══ SETTINGS ═══ -->
   <div id="tab-settings" class="tab-panel">
@@ -418,25 +422,31 @@
           <div class="field-hint" id="h-group">Groups assets by type for reporting. The group sets default depreciation rates — you can override them per asset below.</div>
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="m-lease-wrap" style="display:none;grid-column:1/-1">
+          <label>Lease <span style="color:var(--accent)">*</span></label>
+          <select id="m-lease" onchange="clearFieldError('m-lease')"></select>
+          <div style="font-size:11px;color:var(--text3);margin-top:4px;">The cost is the total of the cost lines, added on the asset after saving. Depreciation starts when you mark the improvement complete, and runs to the end of this lease.</div>
+        </div>
+
+        <div class="form-group" id="m-date-wrap">
           <label>Acquisition Date <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,'h-date')">?</span></label>
           <input id="m-date" type="date" onchange="clearFieldError('m-date')">
           <div class="field-hint" id="h-date">Date the asset was purchased or brought into use. Depreciation starts from this date. For sole prop contributions to a company, use the date of transfer to the company.</div>
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="m-cost-wrap">
           <label>Cost (R) <span style="color:var(--accent)">*</span><span class="hint-btn" onclick="toggleHint(this,'h-cost')">?</span></label>
           <input id="m-cost" type="number" step="0.01" min="0" placeholder="0.00" oninput="clearFieldError('m-cost'); clearFieldError('m-residual')">
           <div class="field-hint" id="h-cost">Original cost price including VAT if not VAT-registered, or excluding VAT if VAT-registered. For contributed assets, use the agreed transfer value.</div>
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="m-residual-wrap">
           <label>Residual Value — Accounting Only (R)<span class="hint-btn" onclick="toggleHint(this,'h-residual')">?</span></label>
           <input id="m-residual" type="number" step="0.01" min="0" placeholder="1" oninput="clearFieldError('m-residual')">
           <div class="field-hint" id="h-residual">The estimated value at end of useful life, used for <strong>accounting depreciation only</strong>. Enter <strong>R1</strong> if there is no meaningful resale value — this simply means the asset depreciates to the R1 minimum floor. Values above R1 reduce the depreciable base (e.g. a vehicle with R50,000 trade-in value). Tax depreciation always uses the full cost as the base and ignores this field entirely.</div>
         </div>
 
-        <div class="form-group">
+        <div class="form-group" id="m-tax-wrap">
           <label>Tax Method<span class="hint-btn" onclick="toggleHint(this,'h-taxmethod')">?</span></label>
           <select id="m-tax-method" onchange="toggleTaxMethod()">
             <option value="s11e">S11(e) Wear &amp; Tear</option>
@@ -514,6 +524,69 @@
     </div>
   </div>
 </div>
+
+<!-- Lease Modal -->
+<div class="modal-bg" id="lease-modal">
+  <div class="modal" style="max-width:520px;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    <div class="modal-header"><div class="modal-title" id="lease-modal-title">Add lease</div><button class="btn btn-ghost" onclick="closeModal('lease-modal')">✕</button></div>
+    <div class="modal-body"><div class="grid-2">
+      <div class="form-group" style="grid-column:1/-1"><label>Lease address <span style="color:var(--accent)">*</span></label><input id="l-address" type="text"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Lessor</label><input id="l-lessor" type="text"></div>
+      <div class="form-group"><label>Lease start <span style="color:var(--accent)">*</span></label><input id="l-start" type="date"></div>
+      <div class="form-group"><label>Lease end <span style="color:var(--accent)">*</span></label><input id="l-end" type="date"></div>
+      <div class="form-group"><label>Opening date</label><input id="l-open" type="date"></div>
+      <div class="form-group"><label>Extended to (if extended)</label><input id="l-ext" type="date"></div>
+      <div class="form-group"><label>Cap on improvements in lease (R)</label><input id="l-cap" type="number" step="0.01" min="0"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Notes</label><textarea id="l-notes" rows="2"></textarea></div>
+    </div></div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal('lease-modal')">Cancel</button>
+      <button class="btn btn-danger btn-sm" id="l-delete-btn" onclick="deleteLease()" style="display:none;margin-right:auto;">Delete lease</button>
+      <button class="btn btn-primary" onclick="saveLease()">Save lease</button>
+    </div>
+  </div>
+</div>
+
+<!-- Cost line Modal -->
+<div class="modal-bg" id="line-modal">
+  <div class="modal" style="max-width:460px;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    <div class="modal-header"><div class="modal-title" id="line-modal-title">Add cost line</div><button class="btn btn-ghost" onclick="closeModal('line-modal')">✕</button></div>
+    <div class="modal-body"><div class="grid-2">
+      <div class="form-group"><label>Date <span style="color:var(--accent)">*</span></label><input id="cl-date" type="date"></div>
+      <div class="form-group"><label>Amount (R) <span style="color:var(--accent)">*</span></label><input id="cl-amount" type="number" step="0.01"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Supplier</label><input id="cl-supplier" type="text"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Description</label><input id="cl-desc" type="text"></div>
+    </div></div>
+    <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('line-modal')">Cancel</button><button class="btn btn-primary" onclick="saveLine()">Save line</button></div>
+  </div>
+</div>
+
+<!-- Complete Modal -->
+<div class="modal-bg" id="complete-modal">
+  <div class="modal" style="max-width:480px;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    <div class="modal-header"><div class="modal-title">Mark as complete and lock</div><button class="btn btn-ghost" onclick="closeModal('complete-modal')">✕</button></div>
+    <div class="modal-body">
+      <div class="form-group"><label>Completion date <span style="color:var(--accent)">*</span></label><input id="c-date" type="date" onchange="onCompleteDate()"></div>
+      <div id="c-info" style="font-size:12px;color:var(--text2);margin-bottom:12px;"></div>
+      <div class="form-group"><label>Proof of completion (optional now, can be added later)</label><input id="c-proof" type="file"></div>
+      <div class="info-box amber">Locking stops any change to the cost lines and starts depreciation from the completion date. Only Johan or Vonique can unlock it, and the change is recorded.</div>
+    </div>
+    <div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('complete-modal')">Cancel</button><button class="btn btn-primary" onclick="confirmComplete()">Lock and start depreciation</button></div>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-bg" id="import-modal">
+  <div class="modal" style="max-width:860px;width:94vw;" onclick="event.stopPropagation()" onmousedown="event.stopPropagation()">
+    <div class="modal-header"><div class="modal-title">Import cost lines from QuickBooks</div><button class="btn btn-ghost" onclick="closeModal('import-modal')">✕</button></div>
+    <div class="modal-body">
+      <input id="imp-file" type="file" accept=".xlsx,.xls" onchange="onImportFile(this)" style="margin-bottom:10px;">
+      <div id="imp-body" style="max-height:52vh;overflow:auto;"></div>
+    </div>
+    <div class="modal-footer"><span id="imp-summary" style="margin-right:auto;font-size:11px;color:var(--text2);"></span><button class="btn btn-secondary" onclick="closeModal('import-modal')">Cancel</button><button class="btn btn-primary" onclick="saveImport()">Save assigned lines</button></div>
+  </div>
+</div>
+<input id="proof-file-input" type="file" style="display:none" onchange="onProofPicked(this)">
 
 <!-- Override Modal -->
 <div class="modal-bg" id="override-modal">
@@ -793,6 +866,9 @@ function _rawAccumDeprForFY(asset, fyYear) {
   const cost = asset.cost || 0;
   let result;
 
+  // Leasehold improvements: straight line from completion to lease end
+  if (isLeaseAsset(asset)) { result = leaseAccumTo(asset, fyYear); _cache[rck] = result; return result; }
+
   // ── Ledger path (new engine) — checked first, even for nodep assets ───
   if (db && db.ledger) {
     const opening = (db.openings || {})[asset.id] || 0;
@@ -918,6 +994,9 @@ function getTaxAccumDepr(asset, fyYear) {
 function _rawTaxAccumDepr(asset, fyYear) {
   const rck = 'rawtax:' + asset.id + ':' + fyYear;
   if (rck in _cache) return _cache[rck];
+
+  // Leasehold improvements: s11(g) allowance equals the accounting spread
+  if (isLeaseAsset(asset)) { const lt = leaseAccumTo(asset, fyYear); _cache[rck] = lt; return lt; }
 
   if (asset.taxMethod === 'none' || asset.taxMethod === 'nodep') {
     _cache[rck] = null; return null;
@@ -1053,6 +1132,9 @@ function getMonthlyAmounts(asset, fyYear) {
   if (ck in _cache) return _cache[ck];
 
   let arr = null;
+
+  // Leasehold improvements: computed from completion date and lease end, never from the ledger
+  if (isLeaseAsset(asset)) { arr = leaseMonthly(asset, fyYear); _cache[ck] = arr; return arr; }
 
   // Ledger path
   if (db && db.ledger) {
@@ -1234,6 +1316,7 @@ function showTab(name) {
   if (name === 'dashboard') renderDashboard();
   if (name === 'assets')    renderAssets();
   if (name === 'settings')  renderSettings();
+  if (name === 'leases')    renderLeases();
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2026,7 +2109,7 @@ function renderAssets() {
     listHtml += `<div style="padding:6px 12px;font-size:10px;font-weight:700;text-transform:uppercase;
       letter-spacing:.5px;color:var(--text3);background:var(--surface);border-bottom:1px solid var(--border);">
       ${g.name} (${gas.length})</div>`;
-    gas.forEach(a => {
+    gas.slice().sort((x, y) => (x.acquisitionDate||'').localeCompare(y.acquisitionDate||'') || (x.description||'').localeCompare(y.description||'')).forEach(a => {
       const sel = a.id === _selectedAssetId;
       listHtml += `<div style="border-bottom:1px solid var(--border);
         background:${sel?'var(--accent-light, #e8f0fe)':'var(--white)'};
@@ -2070,7 +2153,8 @@ function renderAssetDetail(id) {
   // Asset summary
   const residual = a.residual || 0;
   const period   = a.s11ePeriod || 0;
-  const monthlyAmt = period > 0 ? (a.cost - residual) / (period * 12) : 0;
+  let monthlyAmt = period > 0 ? (a.cost - residual) / (period * 12) : 0;
+  if (isLeaseAsset(a)) { const _li = leaseInfo(a); monthlyAmt = _li ? a.cost / (_li.days / (365.25 / 12)) : 0; }
 
   // Compute current accumulated depreciation from ledger
   const _opening  = (db.openings||{})[a.id] || 0;
@@ -2081,6 +2165,7 @@ function renderAssetDetail(id) {
     (_ledger[String(_fy)] || []).forEach(v => { runAccumNow += (v||0); });
   }
   runAccumNow = Math.round(runAccumNow * 100) / 100;
+  if (isLeaseAsset(a)) runAccumNow = _r2(getAccumDeprForFY(a, fyYear));
   const resLabel = residual > 1 ? (Math.round(residual/(a.cost||1)*100)+'%') : 'R1';
 
   let html = `
@@ -2118,6 +2203,7 @@ function renderAssetDetail(id) {
       ${a.disposed?`<span style="color:var(--amber);">Disposed ${a.disposalDate||''}</span>`:'<span style="color:var(--green);">Active</span>'}
     </div>
 
+    ${isLeaseAsset(a) ? leasePanelHtml(a) : ''}
     <div style="font-size:12px;font-weight:600;margin:12px 0 6px;">Transaction Ledger</div>
     <table class="tbl" style="font-size:11px;">
       <thead><tr>
@@ -2208,6 +2294,7 @@ function renderAssetDetail(id) {
 
   html += `</tbody></table>`;
   document.getElementById('asset-detail-wrap').innerHTML = html;
+  if (isLeaseAsset(a)) loadAssetLog(a.id);
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2842,6 +2929,7 @@ function openAssetModal(id) {
   toggleDisposal();
   onS11ePeriodInput();
   validateRateField();
+  toggleLeaseFields(a ? (a.leaseId || '') : '');
   
   document.getElementById('asset-modal').classList.add('open');
 }
@@ -2860,6 +2948,7 @@ function onGroupChange() {
   toggleTaxMethod();
   onS11ePeriodInput(); // derive rate from whatever period is set
   clearFieldError('m-group');
+  toggleLeaseFields();
 }
 
 function onS11ePeriodInput() {
@@ -3018,6 +3107,8 @@ function saveAsset() {
   const residual    = parseFloat(document.getElementById('m-residual').value) || 0;
   const taxMethod   = document.getElementById('m-tax-method').value;
   const s11ePeriod  = parseInt(document.getElementById('m-s11e').value);
+  const isLease     = isLeaseGroup(groupId);
+  const leaseId     = isLease ? document.getElementById('m-lease').value : '';
 
   // ── Validation ──────────────────────────────────────────
   let valid = true;
@@ -3038,19 +3129,24 @@ function saveAsset() {
     valid = false;
   }
 
-  if (!acqDate) {
+  if (isLease && !leaseId) {
+    setFieldError('m-lease', 'Choose the lease for this improvement.');
+    valid = false;
+  }
+
+  if (!isLease && !acqDate) {
     setFieldError('m-date', 'Acquisition date is required — depreciation is calculated from this date.');
     valid = false;
   }
 
-  if (!cost || isNaN(cost) || cost <= 0) {
+  if (!isLease && (!cost || isNaN(cost) || cost <= 0)) {
     setFieldError('m-cost', 'Cost must be greater than zero.');
     valid = false;
   }
 
   // Rate/period validation — nodep assets have no write-off period requirement
   // s12c needs neither rate nor period from the user (fixed 40/20/20/20 schedule)
-  if (taxMethod !== 'nodep' && taxMethod !== 's12c') {
+  if (!isLease && taxMethod !== 'nodep' && taxMethod !== 's12c') {
     const periodOk = s11ePeriod && !isNaN(s11ePeriod) && s11ePeriod >= 1;
     const rateOk   = accRate && !isNaN(accRate) && accRate > 0;
     if (!periodOk && !rateOk) {
@@ -3069,7 +3165,7 @@ function saveAsset() {
   }
 
   // Residual validation — skip for nodep assets
-  if (taxMethod !== 'nodep' && residual >= cost && !isNaN(cost) && cost > 0) {
+  if (!isLease && taxMethod !== 'nodep' && residual >= cost && !isNaN(cost) && cost > 0) {
     setFieldError('m-residual', 'Residual value must be less than cost. Use R1 if there is no residual value.');
     valid = false;
   }
@@ -3128,8 +3224,22 @@ function saveAsset() {
   };
 
   if (!db.assets) db.assets = [];
+  const _prev = db.assets.find(x => x.id === a.id);
+  if (_prev && _prev.leaseId && !isLease && assetLines(_prev.id).length) {
+    alert('This improvement still has cost lines. Delete them before moving it out of the Leasehold group.'); return;
+  }
+  if (_prev && _prev.completed && _prev.leaseId !== leaseId) {
+    alert('This improvement is complete and locked. Unlock it before changing its lease.'); return;
+  }
+  if (isLease) {
+    a.leaseId = leaseId; a.taxMethod = 's11e'; a.s11ePeriod = 0; a.accRate = 0; a.residual = 0; a.customPeriod = 0;
+    a.cost = _prev ? (_prev.cost || 0) : 0; a.acquisitionDate = (_prev && _prev.acquisitionDate) || '';
+    if (_prev) ['completed', 'completionDate', 'proofPath', 'completedBy'].forEach(k => { if (_prev[k] !== undefined) a[k] = _prev[k]; });
+  }
   const idx = db.assets.findIndex(x => x.id === a.id);
   if (idx >= 0) db.assets[idx] = a; else db.assets.push(a);
+  if (isLease) syncLeaseAsset(a);
+  _clearCache(); _markDirty();
 
   closeModal('asset-modal');
   renderAssets();
@@ -3137,7 +3247,13 @@ function saveAsset() {
 
 function deleteAsset() {
   if (!editingAssetId) return;
+  const _da = (db.assets||[]).find(a=>a.id===editingAssetId);
+  if (_da && _da.completed) { alert('This improvement is complete and locked. Unlock it first.'); return; }
   if (!confirm('Delete this asset? This cannot be undone.')) return;
+  if (_da && _da.leaseId) {
+    logChange(_da.id, 'asset_deleted', { count: assetLines(_da.id).length, total: _da.cost });
+    db.costLines = (db.costLines||[]).filter(l=>l.assetId!==_da.id);
+  }
   db.assets = (db.assets||[]).filter(a=>a.id!==editingAssetId);
   closeModal('asset-modal');
   renderAssets();
@@ -3439,6 +3555,465 @@ function saveGroup() {
 // ═══════════════════════════════════════════════════════
 // UTILITY
 // ═══════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════
+// LEASEHOLD IMPROVEMENTS — leases, cost lines, completion lock, import
+// ═══════════════════════════════════════════════════════
+const _esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const _r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+function _d(s) { if (!s) return null; const p = String(s).slice(0, 10).split('-'); if (p.length < 3) return null; const d = new Date(+p[0], +p[1] - 1, +p[2]); return isNaN(d) ? null : d; }
+function _iso(d) { const p = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); }
+function isLeaseGroup(gid) { const g = ((db && db.groups) || []).find(x => x.id === gid); return !!g && /leasehold/i.test(g.name || ''); }
+function isLeaseAsset(a) { return !!(a && a.leaseId); }
+function leaseById(id) { return ((db && db.leases) || []).find(l => l.id === id) || null; }
+function leaseEffectiveEnd(l) { return (l && (l.extension || l.end)) || ''; }
+function assetLines(aid) {
+  return ((db && db.costLines) || []).filter(l => l.assetId === aid)
+    .sort((x, y) => (x.date || '').localeCompare(y.date || '') || (x.supplier || '').localeCompare(y.supplier || ''));
+}
+function canUnlock() {
+  const p = (typeof Tutin !== 'undefined' && Tutin.profile) || {};
+  const n = String(p.name || '').toLowerCase(), e = String(p.email || '').toLowerCase();
+  return n.includes('johan') || n.includes('vonique') || e.startsWith('johan') || e.startsWith('vonique');
+}
+/** Keeps a leasehold improvement's cost and acquisition date in step with its cost lines. */
+function syncLeaseAsset(a) {
+  const ls = assetLines(a.id);
+  a.cost = _r2(ls.reduce((s, l) => s + (Number(l.amount) || 0), 0));
+  let floor = null;
+  const fl = parseInt((db.meta || {}).firstLedgerFY);
+  if (fl) { const b = getFYBoundaries(fl); floor = new Date(b.fyStartDate.getFullYear(), b.fyStartDate.getMonth(), b.fyStartDate.getDate() + 1); }
+  const dates = ls.map(l => _d(l.date)).filter(Boolean).sort((x, y) => x - y);
+  const open = floor ? dates.filter(d => d >= floor) : dates;
+  const pick = (open.length ? open : dates)[0];
+  if (pick) a.acquisitionDate = _iso(pick);
+  else if (!a.acquisitionDate) { const l = leaseById(a.leaseId); a.acquisitionDate = (l && l.start) || _iso(new Date()); }
+}
+/** Straight-line over the days from completion to lease end (or 25 years), only once complete. */
+function leaseInfo(a) {
+  if (!a || !a.leaseId || !a.completed || !a.completionDate) return null;
+  const l = leaseById(a.leaseId);
+  const end = _d(leaseEffectiveEnd(l)), st = _d(a.completionDate);
+  if (!end || !st) return null;
+  const cap = new Date(st.getFullYear() + 25, st.getMonth(), st.getDate() - 1);
+  const e = end < cap ? end : cap;
+  const days = Math.round((e - st) / 86400000) + 1;
+  if (days < 1) return null;
+  return { st, e, days, daily: (a.cost || 0) / days };
+}
+function leaseAccumTo(a, fyYear) {
+  const info = leaseInfo(a); if (!info) return 0;
+  const fyEnd = getFYBoundaries(fyYear).fyEndDate;
+  const upto = fyEnd < info.e ? fyEnd : info.e;
+  const days = Math.round((upto - info.st) / 86400000) + 1;
+  if (days <= 0) return 0;
+  return _r2(Math.max(0, Math.min(info.daily * days, (a.cost || 0) - 1)));
+}
+function leaseMonthly(a, fyYear) {
+  const out = new Array(12).fill(0);
+  const info = leaseInfo(a); if (!info) return out;
+  const b = getFYBoundaries(fyYear);
+  let running = leaseAccumTo(a, fyYear - 1);
+  const cap = (a.cost || 0) - 1;
+  FY_MONTHS.forEach((m, i) => {
+    const cal = b.calYearOf(m), mo = ALL_MONTHS_NUM[m];
+    const ms = new Date(cal, mo - 1, 1), me = new Date(cal, mo, 0);
+    const from = ms > info.st ? ms : info.st, to = me < info.e ? me : info.e;
+    const days = Math.round((to - from) / 86400000) + 1;
+    if (days <= 0) return;
+    const room = Math.max(0, cap - running);
+    const amt = Math.min(info.daily * days, room);
+    running += amt; out[i] = amt;
+  });
+  return out;
+}
+function logChange(assetId, action, detail) {
+  try {
+    const p = (typeof Tutin !== 'undefined' && Tutin.profile) || {};
+    Tutin.sb.from('asset_change_log').insert({ client_id: curClientId, by_name: p.name || null, asset_id: assetId || null, action, detail: detail || {} })
+      .then(r => { if (r && r.error) console.error(r.error); });
+  } catch (e) { console.error(e); }
+}
+const _LOG_LABEL = { completed: 'Marked complete and locked', unlocked: 'Unlocked', lines_added: 'Cost lines added', line_edited: 'Cost line edited', line_deleted: 'Cost line deleted', proof_uploaded: 'Proof uploaded', lease_changed: 'Lease changed', asset_deleted: 'Deleted' };
+async function loadAssetLog(aid) {
+  const el = document.getElementById('asset-log'); if (!el) return;
+  try {
+    const r = await Tutin.sb.from('asset_change_log').select('at,by_name,action,detail').eq('client_id', curClientId).eq('asset_id', aid).order('at', { ascending: false }).limit(50);
+    if (r.error) throw new Error(r.error.message);
+    if (!r.data.length) { el.innerHTML = '<div style="color:var(--text3);font-size:11px;">No changes recorded yet.</div>'; return; }
+    el.innerHTML = r.data.map(x => {
+      const d = new Date(x.at), dt = d.toLocaleDateString('en-ZA') + ' ' + d.toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
+      const det = x.detail || {};
+      const bits = [];
+      if (det.reason) bits.push('Reason: ' + det.reason);
+      if (det.completionDate) bits.push('Completion date ' + det.completionDate);
+      if (det.count) bits.push(det.count + ' line(s), R ' + fmt(det.total));
+      if (det.amount != null && !det.count) bits.push('R ' + fmt(det.amount) + (det.supplier ? ' ' + det.supplier : ''));
+      if (det.file) bits.push(det.file);
+      return `<div style="font-size:11px;padding:3px 0;border-top:1px solid var(--border);"><span style="color:var(--text3);">${_esc(dt)}</span> · ${_esc(x.by_name || '—')} · <strong>${_esc(_LOG_LABEL[x.action] || x.action)}</strong>${bits.length ? ' · ' + _esc(bits.join(' · ')) : ''}</div>`;
+    }).join('');
+  } catch (e) { el.innerHTML = '<div style="color:var(--red);font-size:11px;">Could not load the change log.</div>'; }
+}
+
+// ── Leases tab ──────────────────────────────────────────
+let editingLeaseId = null;
+function renderLeases() {
+  if (!db) return;
+  const leases = db.leases || [];
+  let h = `<div class="toolbar"><button class="btn btn-primary btn-sm" onclick="openLeaseModal(null)">+ Add lease</button>
+    <button class="btn btn-secondary btn-sm" onclick="openImportModal()">Import cost lines</button></div>`;
+  if (!leases.length) h += `<div class="card"><div class="card-body" style="color:var(--text3);font-size:12px;">No leases yet. Add the lease first, then add each improvement as an asset in the Leasehold Improvements group and choose the lease.</div></div>`;
+  leases.forEach(l => {
+    const as = (db.assets || []).filter(a => a.leaseId === l.id).sort((x, y) => (x.acquisitionDate || '').localeCompare(y.acquisitionDate || '') || (x.description || '').localeCompare(y.description || ''));
+    const tot = as.reduce((s, a) => s + (a.cost || 0), 0);
+    const end = leaseEffectiveEnd(l);
+    let rows = as.map(a => {
+      const st = a.completed ? `<span style="color:var(--green);">Locked · complete ${_esc(a.completionDate)}</span>` : '<span style="color:var(--amber);">Work in progress</span>';
+      return `<tr><td><a href="#" onclick="showTab('assets');selectAsset('${a.id}');return false;">${_esc(a.description)}</a></td><td>${st}</td><td class="r mono">${fmt(a.cost)}</td></tr>`;
+    }).join('');
+    if (!rows) rows = '<tr><td colspan="3" style="color:var(--text3);">No improvements yet.</td></tr>';
+    h += `<div class="card"><div class="card-header"><div class="card-title">${_esc(l.address || '(no address)')}</div>
+      <button class="btn btn-secondary btn-sm" onclick="openLeaseModal('${l.id}')">Edit</button></div>
+      <div class="card-body">
+      <div style="font-size:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px 16px;margin-bottom:10px;">
+        <div><span style="color:var(--text3);">Lessor</span><br>${_esc(l.lessor || '—')}</div>
+        <div><span style="color:var(--text3);">Lease start</span><br>${_esc(l.start || '—')}</div>
+        <div><span style="color:var(--text3);">Lease end</span><br>${_esc(l.end || '—')}</div>
+        <div><span style="color:var(--text3);">Extended to</span><br>${_esc(l.extension || '—')}</div>
+        <div><span style="color:var(--text3);">Opening date</span><br>${_esc(l.opening || '—')}</div>
+        <div><span style="color:var(--text3);">Cap in lease</span><br>${l.cap !== '' && l.cap != null ? 'R ' + fmt(l.cap) : '—'}</div>
+      </div>
+      ${end ? '' : '<div class="info-box amber" style="margin-bottom:8px;">No lease end date yet — improvements under this lease cannot depreciate until it is entered.</div>'}
+      <table class="tbl"><thead><tr><th>Improvement</th><th>Status</th><th class="r">Cost (R)</th></tr></thead><tbody>${rows}
+      <tr style="font-weight:700;"><td>Total</td><td></td><td class="r mono">${fmt(tot)}</td></tr></tbody></table>
+      </div></div>`;
+  });
+  document.getElementById('leases-wrap').innerHTML = h;
+}
+function openLeaseModal(id) {
+  if (!db) return;
+  editingLeaseId = id;
+  const l = id ? leaseById(id) : null;
+  document.getElementById('lease-modal-title').textContent = id ? 'Edit lease' : 'Add lease';
+  document.getElementById('l-address').value = l ? l.address : '';
+  document.getElementById('l-lessor').value = l ? l.lessor : '';
+  document.getElementById('l-start').value = l ? l.start : '';
+  document.getElementById('l-end').value = l ? l.end : '';
+  document.getElementById('l-open').value = l ? l.opening : '';
+  document.getElementById('l-ext').value = l ? l.extension : '';
+  document.getElementById('l-cap').value = l && l.cap !== '' && l.cap != null ? l.cap : '';
+  document.getElementById('l-notes').value = l ? l.notes : '';
+  document.getElementById('l-delete-btn').style.display = id ? '' : 'none';
+  document.getElementById('lease-modal').classList.add('open');
+}
+function saveLease() {
+  const v = id => document.getElementById(id).value.trim();
+  const address = v('l-address'), start = v('l-start'), end = v('l-end');
+  if (!address) { alert('Enter the lease address.'); return; }
+  if (!start || !end) { alert('Enter the lease start and end dates.'); return; }
+  if (end <= start) { alert('The lease end must be after the lease start.'); return; }
+  const ext = v('l-ext');
+  if (ext && ext <= end) { alert('"Extended to" must be later than the lease end.'); return; }
+  const l = {
+    id: editingLeaseId || uid(), address, lessor: v('l-lessor'), start, end, opening: v('l-open'), extension: ext,
+    cap: v('l-cap') === '' ? '' : parseFloat(v('l-cap')), notes: v('l-notes')
+  };
+  if (!db.leases) db.leases = [];
+  const idx = db.leases.findIndex(x => x.id === l.id);
+  if (idx >= 0) {
+    const o = db.leases[idx];
+    if (o.end !== l.end || o.extension !== l.extension || o.start !== l.start) logChange(null, 'lease_changed', { lease: l.address, from_end: leaseEffectiveEnd(o), to_end: leaseEffectiveEnd(l) });
+    db.leases[idx] = l;
+  } else db.leases.push(l);
+  _clearCache(); _markDirty();
+  closeModal('lease-modal'); renderLeases();
+  if (_selectedAssetId) renderAssetDetail(_selectedAssetId);
+}
+function deleteLease() {
+  if (!editingLeaseId) return;
+  if ((db.assets || []).some(a => a.leaseId === editingLeaseId)) { alert('This lease still has improvements. Remove or move them first.'); return; }
+  if (!confirm('Delete this lease?')) return;
+  db.leases = (db.leases || []).filter(l => l.id !== editingLeaseId);
+  _markDirty(); closeModal('lease-modal'); renderLeases();
+}
+
+// ── Asset form: lease field ─────────────────────────────
+function toggleLeaseFields(sel) {
+  const gid = document.getElementById('m-group').value;
+  const on = isLeaseGroup(gid);
+  const cur = sel !== undefined ? sel : document.getElementById('m-lease').value;
+  document.getElementById('m-lease').innerHTML = '<option value="">— choose the lease —</option>' +
+    (db.leases || []).map(l => `<option value="${l.id}"${l.id === cur ? ' selected' : ''}>${_esc(l.address)}</option>`).join('');
+  document.getElementById('m-lease-wrap').style.display = on ? '' : 'none';
+  ['m-date-wrap', 'm-cost-wrap', 'm-residual-wrap', 'm-tax-wrap', 'm-s11e-wrap'].forEach(id => {
+    const e = document.getElementById(id); if (e) e.style.display = on ? 'none' : '';
+  });
+  const nd = document.getElementById('m-nodep-notice'); if (on && nd) nd.style.display = 'none';
+}
+
+// ── Asset detail: leasehold panel ───────────────────────
+function leasePanelHtml(a) {
+  const l = leaseById(a.leaseId);
+  const lines = assetLines(a.id);
+  const locked = !!a.completed;
+  const info = leaseInfo(a);
+  const end = leaseEffectiveEnd(l);
+  const tot = _r2(lines.reduce((s, x) => s + (Number(x.amount) || 0), 0));
+  let h = `<div style="border:1px solid var(--border);border-radius:var(--radius);padding:10px 12px;margin:10px 0;background:var(--white);">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;">
+      <div style="font-size:12px;">
+        <div style="font-weight:600;">Lease: ${_esc(l ? l.address : '(lease missing)')}</div>
+        <div style="color:var(--text3);">${end ? 'Lease ends ' + _esc(end) : '<span style="color:var(--red);">No lease end date — cannot depreciate</span>'}</div>
+        <div style="margin-top:4px;">${locked ? `<span style="color:var(--green);font-weight:600;">🔒 Complete — ${_esc(a.completionDate)}</span>` : '<span style="color:var(--amber);font-weight:600;">Work in progress — not depreciating</span>'}</div>
+        ${info ? `<div style="color:var(--text2);">Spread over ${Math.round(info.days / (365.25 / 12))} months to ${_iso(info.e)} · about R ${fmt(a.cost / (info.days / (365.25 / 12)))} a month</div>` : ''}
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${locked ? (canUnlock() ? `<button class="btn btn-secondary btn-sm" onclick="unlockAsset('${a.id}')">Unlock</button>` : '') : `<button class="btn btn-primary btn-sm" onclick="openCompleteModal('${a.id}')">Mark as complete</button>`}
+        ${a.proofPath ? `<button class="btn btn-secondary btn-sm" onclick="viewProof('${a.id}')">View proof</button>` : `<button class="btn btn-secondary btn-sm" onclick="pickProof('${a.id}')">Upload proof</button>`}
+      </div>
+    </div>
+    <details open style="margin-top:10px;"><summary style="cursor:pointer;font-size:12px;font-weight:600;">Cost lines (${lines.length}) — R ${fmt(tot)}</summary>
+      <div style="margin:6px 0;display:flex;gap:6px;">
+        ${locked ? '<span style="font-size:11px;color:var(--text3);">Locked. Unlock to change the lines.</span>' : `<button class="btn btn-secondary btn-sm" onclick="openLineModal('${a.id}',null)">Add line</button><button class="btn btn-secondary btn-sm" onclick="openImportModal()">Import</button>`}
+      </div>
+      <table class="tbl" style="font-size:11px;"><thead><tr><th>Date</th><th>Supplier</th><th>Description</th><th class="r">Amount (R)</th><th></th></tr></thead><tbody>
+      ${lines.map(x => `<tr><td>${_esc(x.date)}</td><td>${_esc(x.supplier)}</td><td>${_esc(x.desc)}</td><td class="r mono">${fmt(x.amount)}</td>
+        <td style="white-space:nowrap;">${locked ? '' : `<button class="btn btn-ghost btn-sm" onclick="openLineModal('${a.id}','${x.id}')">✎</button><button class="btn btn-ghost btn-sm" onclick="deleteLine('${x.id}')">✕</button>`}</td></tr>`).join('') || '<tr><td colspan="5" style="color:var(--text3);">No cost lines yet.</td></tr>'}
+      </tbody></table>
+    </details>
+    <details style="margin-top:8px;"><summary style="cursor:pointer;font-size:12px;font-weight:600;">Change log</summary><div id="asset-log" style="margin-top:4px;">Loading…</div></details>
+  </div>`;
+  return h;
+}
+
+// ── Cost lines ──────────────────────────────────────────
+let _lineCtx = null;
+function openLineModal(aid, lid) {
+  const a = (db.assets || []).find(x => x.id === aid);
+  if (!a || a.completed) { alert('This improvement is locked.'); return; }
+  const x = lid ? (db.costLines || []).find(l => l.id === lid) : null;
+  _lineCtx = { aid, lid };
+  document.getElementById('line-modal-title').textContent = lid ? 'Edit cost line' : 'Add cost line';
+  document.getElementById('cl-date').value = x ? x.date : '';
+  document.getElementById('cl-supplier').value = x ? x.supplier : '';
+  document.getElementById('cl-desc').value = x ? x.desc : '';
+  document.getElementById('cl-amount').value = x ? x.amount : '';
+  document.getElementById('line-modal').classList.add('open');
+}
+function saveLine() {
+  const date = document.getElementById('cl-date').value, supplier = document.getElementById('cl-supplier').value.trim();
+  const desc = document.getElementById('cl-desc').value.trim(), amount = parseFloat(document.getElementById('cl-amount').value);
+  if (!date) { alert('Enter the date.'); return; }
+  if (!amount || isNaN(amount)) { alert('Enter the amount.'); return; }
+  const a = (db.assets || []).find(x => x.id === _lineCtx.aid); if (!a || a.completed) return;
+  if (!db.costLines) db.costLines = [];
+  if (_lineCtx.lid) {
+    const x = db.costLines.find(l => l.id === _lineCtx.lid);
+    Object.assign(x, { date, supplier, desc, amount: _r2(amount) });
+    logChange(a.id, 'line_edited', { supplier, amount: _r2(amount) });
+  } else {
+    db.costLines.push({ id: uid(), assetId: a.id, date, supplier, desc, amount: _r2(amount) });
+    logChange(a.id, 'lines_added', { count: 1, total: _r2(amount) });
+  }
+  syncLeaseAsset(a); _clearCache(); _markDirty();
+  closeModal('line-modal'); renderAssets(); if (document.getElementById('tab-leases').classList.contains('active')) renderLeases();
+}
+function deleteLine(lid) {
+  const x = (db.costLines || []).find(l => l.id === lid); if (!x) return;
+  const a = (db.assets || []).find(y => y.id === x.assetId); if (!a || a.completed) return;
+  if (!confirm('Delete this cost line?')) return;
+  db.costLines = db.costLines.filter(l => l.id !== lid);
+  logChange(a.id, 'line_deleted', { supplier: x.supplier, amount: x.amount });
+  syncLeaseAsset(a); _clearCache(); _markDirty(); renderAssets();
+}
+
+// ── Complete / lock / unlock ────────────────────────────
+let _completeId = null;
+function openCompleteModal(aid) {
+  const a = (db.assets || []).find(x => x.id === aid); if (!a) return;
+  const l = leaseById(a.leaseId);
+  if (!l || !leaseEffectiveEnd(l)) { alert('Add the lease end date first (Leases tab).'); return; }
+  if (!assetLines(aid).length) { alert('Add the cost lines first.'); return; }
+  _completeId = aid;
+  document.getElementById('c-date').value = a.completionDate || '';
+  document.getElementById('c-proof').value = '';
+  document.getElementById('c-info').textContent = '';
+  document.getElementById('complete-modal').classList.add('open');
+  onCompleteDate();
+}
+function onCompleteDate() {
+  const a = (db.assets || []).find(x => x.id === _completeId); if (!a) return;
+  const d = _d(document.getElementById('c-date').value), l = leaseById(a.leaseId), end = _d(leaseEffectiveEnd(l));
+  const el = document.getElementById('c-info');
+  if (!d || !end) { el.textContent = ''; return; }
+  const cap = new Date(d.getFullYear() + 25, d.getMonth(), d.getDate() - 1), e = end < cap ? end : cap;
+  const days = Math.round((e - d) / 86400000) + 1;
+  if (days < 1) { el.textContent = 'The completion date is after the lease end.'; return; }
+  const months = days / (365.25 / 12);
+  el.textContent = `Cost R ${fmt(a.cost)} spread over ${Math.round(months)} months to ${_iso(e)}: about R ${fmt(a.cost / months)} a month.`;
+}
+async function _uploadProof(a, file) {
+  const path = `${curClientId}/${a.id}/${Date.now()}-${file.name.replace(/[^\w.\-]+/g, '_')}`;
+  const r = await Tutin.sb.storage.from('asset-proofs').upload(path, file, { upsert: false });
+  if (r.error) throw new Error(r.error.message);
+  return path;
+}
+async function confirmComplete() {
+  const a = (db.assets || []).find(x => x.id === _completeId); if (!a) return;
+  const date = document.getElementById('c-date').value;
+  if (!date) { alert('Enter the completion date.'); return; }
+  const l = leaseById(a.leaseId), end = leaseEffectiveEnd(l);
+  if (date > end) { alert('The completion date is after the lease end.'); return; }
+  const file = document.getElementById('c-proof').files[0];
+  const p = Tutin.profile || {};
+  try {
+    if (file) { a.proofPath = await _uploadProof(a, file); logChange(a.id, 'proof_uploaded', { file: file.name }); }
+  } catch (e) { alert('The proof could not be uploaded: ' + e.message + '\nThe improvement was not locked.'); return; }
+  a.completed = true; a.completionDate = date; a.completedBy = p.name || '';
+  logChange(a.id, 'completed', { completionDate: date, total: a.cost, count: assetLines(a.id).length });
+  _clearCache(); _markDirty();
+  closeModal('complete-modal'); showToast('✓ Locked — depreciation starts ' + date, 'green');
+  renderAssets();
+}
+function unlockAsset(aid) {
+  if (!canUnlock()) { alert('Only Johan or Vonique can unlock a completed improvement.'); return; }
+  const a = (db.assets || []).find(x => x.id === aid); if (!a || !a.completed) return;
+  const posted = Object.values((db.ledger || {})[a.id] || {}).some(arr => (arr || []).some(v => v));
+  const reason = prompt((posted ? 'Depreciation for this improvement has already been posted, and changing it may change posted months.\n\n' : '') + 'Why are you unlocking "' + a.description + '"?');
+  if (reason == null) return;
+  if (!reason.trim()) { alert('A reason is required.'); return; }
+  logChange(a.id, 'unlocked', { reason: reason.trim(), completionDate: a.completionDate });
+  a.completed = false;
+  _clearCache(); _markDirty(); renderAssets();
+}
+async function viewProof(aid) {
+  const a = (db.assets || []).find(x => x.id === aid); if (!a || !a.proofPath) return;
+  const w = window.open('', '_blank');
+  const r = await Tutin.sb.storage.from('asset-proofs').createSignedUrl(a.proofPath, 300);
+  if (r.error) { if (w) w.close(); alert('Could not open the proof: ' + r.error.message); return; }
+  if (w) w.location = r.data.signedUrl; else window.location = r.data.signedUrl;
+}
+let _proofFor = null;
+function pickProof(aid) { _proofFor = aid; const i = document.getElementById('proof-file-input'); i.value = ''; i.click(); }
+async function onProofPicked(inp) {
+  const f = inp.files[0]; const a = (db.assets || []).find(x => x.id === _proofFor); if (!f || !a) return;
+  try {
+    a.proofPath = await _uploadProof(a, f);
+    logChange(a.id, 'proof_uploaded', { file: f.name });
+    _markDirty(); showToast('✓ Proof uploaded', 'green'); renderAssets();
+  } catch (e) { alert('The proof could not be uploaded: ' + e.message); }
+}
+
+// ── Import from the QBO transaction report ──────────────
+let _imp = null;
+function _skey(t) { return String(t || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 2).join(' '); }
+function _openLeaseAssets() { return (db.assets || []).filter(a => a.leaseId && !a.completed).sort((x, y) => (x.description || '').localeCompare(y.description || '')); }
+function _fyOfDate(d) { const { endMonth } = parseFYEnd(); return d.getMonth() + 1 <= endMonth ? d.getFullYear() : d.getFullYear() + 1; }
+function _priorYear(dateIso) {
+  const d = _d(dateIso); if (!d) return false;
+  const fy = _fyOfDate(d), fl = parseInt((db.meta || {}).firstLedgerFY);
+  return (db.closedYears || []).includes(fy) || (fl && fy < fl);
+}
+function openImportModal() {
+  if (!db) return;
+  if (!_openLeaseAssets().length) { alert('Add the leasehold improvements as assets first (Assets, Add Asset, group Leasehold Improvements, choose the lease). Locked improvements cannot receive lines.'); return; }
+  _imp = { rows: [] };
+  document.getElementById('imp-file').value = '';
+  document.getElementById('import-modal').classList.add('open');
+  renderImport();
+}
+async function _loadXLSX() {
+  if (window.XLSX) return;
+  await new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = () => rej(new Error('Could not load the spreadsheet reader.')); document.head.appendChild(s); });
+}
+function _parseDate(v) {
+  if (v instanceof Date && !isNaN(v)) return _iso(new Date(v.getFullYear(), v.getMonth(), v.getDate()));
+  if (typeof v === 'number') { const d = new Date(Math.round((v - 25569) * 86400000)); return _iso(new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); }
+  const m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m) return `${m[3]}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+  const m2 = String(v || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m2 ? `${m2[1]}-${m2[2]}-${m2[3]}` : '';
+}
+function _guessAsset(row) {
+  const assets = _openLeaseAssets();
+  const hit = (db.costLines || []).find(l => _skey(l.supplier || l.desc) === row.skey && assets.some(a => a.id === l.assetId));
+  if (hit) return hit.assetId;
+  const t = row.text.toLowerCase();
+  for (const a of assets) {
+    const words = (a.description || '').toLowerCase().split(/[^a-z]+/).filter(w => w.length >= 4);
+    if (words.some(w => t.includes(w.slice(0, 5)))) return a.id;
+  }
+  return '';
+}
+async function onImportFile(inp) {
+  const f = inp.files[0]; if (!f) return;
+  try {
+    await _loadXLSX();
+    const wb = XLSX.read(await f.arrayBuffer(), { type: 'array', cellDates: true });
+    const data = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: null });
+    let hi = data.findIndex(r => r.some(c => String(c || '').trim().toLowerCase() === 'transaction date'));
+    if (hi < 0) { alert('Could not find the "Transaction date" column. Use the QuickBooks Transaction Report.'); return; }
+    const col = n => data[hi].findIndex(c => String(c || '').trim().toLowerCase() === n);
+    const cD = col('transaction date'), cDesc = col('description'), cName = col('name'), cAmt = col('amount');
+    if (cAmt < 0) { alert('Could not find the "Amount" column.'); return; }
+    const exist = new Set((db.costLines || []).map(l => (l.date || '') + '|' + _r2(l.amount).toFixed(2) + '|' + String(l.desc || '').trim().toLowerCase()));
+    const rows = [];
+    for (let i = hi + 1; i < data.length; i++) {
+      const r = data[i]; const date = _parseDate(r[cD]);
+      let amt = r[cAmt]; if (typeof amt === 'string') amt = parseFloat(amt.replace(/[^0-9.\-]/g, ''));
+      if (!date || amt == null || isNaN(amt)) continue;
+      const desc = String(r[cDesc] || '').trim(), name = cName >= 0 ? String(r[cName] || '').trim() : '';
+      const text = (name && desc ? name + ' — ' + desc : (name || desc));
+      const row = { date, text, skey: _skey(name || desc), supplier: _skey(name || desc), amount: _r2(amt) };
+      row.dup = exist.has(date + '|' + row.amount.toFixed(2) + '|' + text.toLowerCase());
+      row.prior = _priorYear(date);
+      row.assetId = (row.dup || row.prior) ? '' : _guessAsset(row);
+      rows.push(row);
+    }
+    if (!rows.length) { alert('No transactions found in that file.'); return; }
+    _imp = { rows }; renderImport();
+  } catch (e) { alert('Could not read the file: ' + e.message); }
+}
+function setImpAssign(i, val) {
+  const row = _imp.rows[i]; row.assetId = val;
+  if (val) _imp.rows.forEach(r => { if (r !== row && r.skey === row.skey && !r.assetId && !r.dup && !r.prior) r.assetId = val; });
+  renderImport();
+}
+function renderImport() {
+  const box = document.getElementById('imp-body');
+  if (!_imp || !_imp.rows.length) { box.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:8px 0;">Choose the QuickBooks transaction report (.xlsx). Lines already imported are skipped.</div>'; document.getElementById('imp-summary').textContent = ''; return; }
+  const as = _openLeaseAssets();
+  const opts = sel => '<option value="">— not assigned —</option>' + as.map(a => `<option value="${a.id}"${a.id === sel ? ' selected' : ''}>${_esc(a.description)}</option>`).join('');
+  let tot = 0, assigned = 0, dup = 0, unassigned = 0;
+  const trs = _imp.rows.map((r, i) => {
+    tot += r.amount;
+    if (r.dup) dup += r.amount; else if (r.assetId) assigned += r.amount; else unassigned += r.amount;
+    const pick = r.dup ? '<span style="color:var(--text3);">Already imported</span>'
+      : `<select onchange="setImpAssign(${i},this.value)" style="font-size:11px;max-width:200px;">${opts(r.assetId)}</select>${r.prior ? '<div style="font-size:10px;color:var(--amber);">Closed / prior year — left out</div>' : ''}`;
+    return `<tr style="${r.dup ? 'color:var(--text3);' : ''}"><td>${_esc(r.date)}</td><td>${_esc(r.text)}</td><td class="r mono">${fmt(r.amount)}</td><td>${pick}</td></tr>`;
+  }).join('');
+  box.innerHTML = `<table class="tbl" style="font-size:11px;"><thead><tr><th>Date</th><th>Description</th><th class="r">Amount (R)</th><th>Send to</th></tr></thead><tbody>${trs}</tbody></table>`;
+  document.getElementById('imp-summary').innerHTML = `Report R ${fmt(tot)} · to import R ${fmt(assigned)} · already imported R ${fmt(dup)} · not assigned R ${fmt(unassigned)}`;
+}
+function saveImport() {
+  if (!_imp) return;
+  const rows = _imp.rows.filter(r => r.assetId && !r.dup);
+  if (!rows.length) { alert('Nothing is assigned yet.'); return; }
+  if (!db.costLines) db.costLines = [];
+  const touched = {};
+  rows.forEach(r => {
+    const a = (db.assets || []).find(x => x.id === r.assetId); if (!a || a.completed) return;
+    db.costLines.push({ id: uid(), assetId: a.id, date: r.date, supplier: r.supplier, desc: r.text, amount: r.amount });
+    (touched[a.id] = touched[a.id] || { n: 0, t: 0 }); touched[a.id].n++; touched[a.id].t += r.amount;
+  });
+  Object.keys(touched).forEach(id => {
+    const a = db.assets.find(x => x.id === id); syncLeaseAsset(a);
+    logChange(id, 'lines_added', { count: touched[id].n, total: _r2(touched[id].t) });
+  });
+  _clearCache(); _markDirty(); closeModal('import-modal');
+  showToast('✓ ' + rows.length + ' cost lines imported', 'green');
+  renderAssets(); if (document.getElementById('tab-leases').classList.contains('active')) renderLeases();
+}
+
 function closeModal(id) {
   document.getElementById(id).classList.remove('open');
   if (id === 'asset-modal') clearAllFieldErrors();
@@ -3838,6 +4413,8 @@ function _processLoadedData(data, c) {
   if (!db.closedYears) db.closedYears = [];
   if (!db.groups) db.groups = [];
   if (!db.assets) db.assets = [];
+  if (!db.leases) db.leases = [];
+  if (!db.costLines) db.costLines = [];
   if (db.ledger && db.meta && !db.meta.firstLedgerFY) {
     let minFY = 9999;
     for (const aid in db.ledger) for (const yr in db.ledger[aid]) if (parseInt(yr) < minFY) minFY = parseInt(yr);

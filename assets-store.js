@@ -1,7 +1,7 @@
 /* Asset Register storage: the register lives in proper tables; the app still works on one in-memory `db` object.
    toRows(db) flattens it, fromRows(rows) rebuilds it, save() writes only what changed. */
 (function(){
-  const T=['asset_settings','asset_groups','assets','asset_ledger','asset_month_status','asset_closed_years','asset_overrides','asset_tax_accum','asset_history'];
+  const T=['asset_settings','asset_groups','assets','asset_ledger','asset_month_status','asset_closed_years','asset_overrides','asset_tax_accum','asset_history','asset_leases','asset_cost_lines'];
   const KEY={
     asset_settings:r=>'s',
     asset_groups:r=>r.id,
@@ -11,16 +11,18 @@
     asset_closed_years:r=>String(r.fy),
     asset_overrides:r=>r.asset_id+'|'+r.fy+'|'+r.month,
     asset_tax_accum:r=>r.asset_id+'|'+r.fy,
-    asset_history:r=>r.asset_id+'|'+r.fy
+    asset_history:r=>r.asset_id+'|'+r.fy,
+    asset_leases:r=>r.id,
+    asset_cost_lines:r=>r.id
   };
-  const CONFLICT={asset_settings:'client_id',asset_groups:'client_id,id',assets:'client_id,id',asset_ledger:'client_id,asset_id,fy',asset_month_status:'client_id,fy,month',asset_closed_years:'client_id,fy',asset_overrides:'client_id,asset_id,fy,month',asset_tax_accum:'client_id,asset_id,fy',asset_history:'client_id,asset_id,fy'};
+  const CONFLICT={asset_settings:'client_id',asset_groups:'client_id,id',assets:'client_id,id',asset_ledger:'client_id,asset_id,fy',asset_month_status:'client_id,fy,month',asset_closed_years:'client_id,fy',asset_overrides:'client_id,asset_id,fy,month',asset_tax_accum:'client_id,asset_id,fy',asset_history:'client_id,asset_id,fy',asset_leases:'client_id,id',asset_cost_lines:'client_id,id'};
   const nz=v=>v===''||v===undefined?null:v;
   const num=v=>{if(v===''||v==null)return null;const n=Number(v);return isFinite(n)?n:null};
   const ASSET_KNOWN=['id','description','serialNo','groupId','acquisitionDate','cost','accRate','residual','taxMethod','s11ePeriod','customPeriod','disposed','disposalDate','disposalProceeds','disposalReason','notes'];
   const GROUP_KNOWN=['id','name','rate','s11ePeriod','taxMethod','residual'];
   const CLIENT_KNOWN=['name','taxRef','vatNo','fyEnd','currentYear','taxRate','capitalThreshold','preparedBy','reviewer','notes'];
   const META_KNOWN=['accumDeprSemantic','firstLedgerFY','created'];
-  const TOP_KNOWN=['client','groups','assets','monthlyConfirmations','closedYears','yearlyHistory','overrides','ledger','meta','openings','taxSummary'];
+  const TOP_KNOWN=['client','groups','assets','leases','costLines','monthlyConfirmations','closedYears','yearlyHistory','overrides','ledger','meta','openings','taxSummary'];
   const rest=(o,known)=>{const x={};Object.keys(o||{}).forEach(k=>{if(!known.includes(k))x[k]=o[k]});return x};
 
   function toRows(cid,db){
@@ -49,6 +51,8 @@
       R.asset_overrides.push({client_id:cid,asset_id:aid,fy:+fy,month:mo,amount:Number(v.amount)||0,note:nz(v.note)})});
     Object.keys(db.taxSummary||{}).forEach(aid=>Object.keys(db.taxSummary[aid]||{}).forEach(fy=>R.asset_tax_accum.push({client_id:cid,asset_id:aid,fy:+fy,accum:Number(db.taxSummary[aid][fy])||0})));
     Object.keys(db.yearlyHistory||{}).forEach(fy=>Object.keys(db.yearlyHistory[fy]||{}).forEach(aid=>R.asset_history.push({client_id:cid,asset_id:aid,fy:+fy,data:db.yearlyHistory[fy][aid]})));
+    (db.leases||[]).forEach(l=>R.asset_leases.push({client_id:cid,id:String(l.id),address:nz(l.address),lessor:nz(l.lessor),lease_start:nz(l.start),lease_end:nz(l.end),opening_date:nz(l.opening),extension:nz(l.extension),cap:num(l.cap),notes:nz(l.notes),extra:{}}));
+    (db.costLines||[]).forEach(c=>R.asset_cost_lines.push({client_id:cid,id:String(c.id),asset_id:c.assetId==null||c.assetId===''?null:String(c.assetId),line_date:nz(c.date),supplier:nz(c.supplier),description:nz(c.desc),amount:Number(c.amount)||0,extra:{}}));
     return R;
   }
   const drop=(o)=>{Object.keys(o).forEach(k=>{if(o[k]===null||o[k]===undefined)delete o[k]});return o};
@@ -74,6 +78,8 @@
     db.overrides={};(R.asset_overrides||[]).forEach(o=>{db.overrides[o.asset_id+'|'+o.fy+'|'+o.month]={amount:o.amount,note:o.note||''}});
     if((R.asset_tax_accum||[]).length){db.taxSummary={};R.asset_tax_accum.forEach(t=>{(db.taxSummary[t.asset_id]=db.taxSummary[t.asset_id]||{})[String(t.fy)]=t.accum})}
     db.yearlyHistory={};(R.asset_history||[]).forEach(h=>{(db.yearlyHistory[String(h.fy)]=db.yearlyHistory[String(h.fy)]||{})[h.asset_id]=h.data});
+    db.leases=(R.asset_leases||[]).map(l=>({id:l.id,address:l.address||'',lessor:l.lessor||'',start:l.lease_start||'',end:l.lease_end||'',opening:l.opening_date||'',extension:l.extension||'',cap:l.cap==null?'':l.cap,notes:l.notes||''}));
+    db.costLines=(R.asset_cost_lines||[]).map(c=>({id:c.id,assetId:c.asset_id||'',date:c.line_date||'',supplier:c.supplier||'',desc:c.description||'',amount:Number(c.amount)||0}));
     return db;
   }
   async function fetchAll(sb,t,cid){
@@ -101,7 +107,7 @@
       const gone=((prev&&prev[t])||[]).filter(r=>!ni.has(KEY[t](r)));
       for(const g of gone){
         let q=sb.from(t).delete().eq('client_id',cid);
-        if(t==='asset_groups'||t==='assets')q=q.eq('id',g.id);
+        if(t==='asset_groups'||t==='assets'||t==='asset_leases'||t==='asset_cost_lines')q=q.eq('id',g.id);
         else if(t==='asset_ledger'||t==='asset_tax_accum'||t==='asset_history')q=q.eq('asset_id',g.asset_id).eq('fy',g.fy);
         else if(t==='asset_month_status')q=q.eq('fy',g.fy).eq('month',g.month);
         else if(t==='asset_closed_years')q=q.eq('fy',g.fy);
