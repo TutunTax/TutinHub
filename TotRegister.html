@@ -182,6 +182,8 @@ async function mkSlot(key){
   $('bd').disabled=false}
 function s3(){slotStep('tt01')}function s5(){slotStep('poa')}function s6(){slotStep('tppoa')}function s7(){slotStep('letter')}function s8(){slotStep('other')}
 async function loadResolution(){
+  if(DOCS.some(d=>d.kind==='resolution'&&!String(d.id).startsWith('res-')))return;
+  DOCS=DOCS.filter(d=>!String(d.id).startsWith('res-'));
   try{const nm=safe(APP.business_name);
     const q=await Tutin.sb.from('sg_requests').select('id,doc_name,final_path,final_name,status,created_at').eq('status','Signed').ilike('doc_name','Resolution%'+nm+'%').order('created_at',{ascending:false}).limit(1);
     const x=q.data&&q.data[0];if(!x||!x.final_path)return;
