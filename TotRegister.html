@@ -47,11 +47,12 @@ const STAMP='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAHJCAYAAAAWzBNeA
 const STAMP_RATIO=457/1000;
 const KIND={tppoa:'TPPOA',tt01:'TT01',id_copy:'ID copy',selfie_id:'Selfie with ID',por_person:'Home proof of address',business_por:'Business proof of address',bank_statement:'Bank statement',cra01:'CRA01',cra01_biz:'CRA01 (business)'};
 const SLOTS={
+ tppoa:{name:'Power of Attorney',kinds:['tppoa'],note:'The signed TPPOA, then your own ID and selfie (always included). This goes in the SARS box Power of Attorney / Letter of Appointment.'},
  tt01:{name:'TT01',kinds:['tt01'],note:'The signed TT01 pages in one PDF. This is the first SARS upload.'},
  poa:{name:'Proof of Address',kinds:['por_person','business_por','cra01','cra01_biz'],note:'Home proof of address for each person, the business proof of address and any CRA01.'},
- other:{name:'Other Documents',kinds:['tppoa','bank_statement'],note:'TPPOA, then your own ID and selfie (always included), then the bank statement. Untick anything that does not belong.'}
+ other:{name:'Other Documents',kinds:['bank_statement'],note:'The bank statement. Use Add a file for anything else SARS asks for.'}
 };
-const STEPS=['Documents','SARS details','TT01','Certified ID','Proof of Address','Other Documents','Submit'];
+const STEPS=['Documents','SARS details','TT01','Certified ID','Proof of Address','Power of Attorney','Other Documents','Submit'];
 const EMBED=new URLSearchParams(location.search).get('embed')==='1';
 let APP=null,PEOPLE=[],DOCS=[],URLS={},OUT={},PRAC={},step=0,done={},sigData=null,subj='biz',extra={};
 const BYTES=new Map(),PAGES=new Map();
@@ -64,7 +65,7 @@ function safe(s){return String(s||'').replace(/[^A-Za-z0-9 ._-]/g,'').replace(/\
 function todayStr(){const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Africa/Johannesburg'}));return d.getFullYear()+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')}
 function mb(n){return (n/1048576).toFixed(1)+' MB'}
 function nav(){$('steps').innerHTML=STEPS.map((s,i)=>'<button class="'+(i===step?'on':done[i]?'ok':'')+'" onclick="go('+i+')">'+(i+1)+'. '+esc(s)+'</button>').join('')}
-function go(i){step=i;nav();$('body').innerHTML='';[s1,s2,s3,s4,s5,s6,s7][i]();window.scrollTo(0,0)}
+function go(i){step=i;nav();$('body').innerHTML='';[s1,s2,s3,s4,s5,s6,s7,s8][i]();window.scrollTo(0,0)}
 function pname(id){const p=PEOPLE.find(x=>x.id===id);return p?p.full_name:''}
 /* ---------- document bytes, pages, previews ---------- */
 async function getBytes(d){if(BYTES.has(d.id))return BYTES.get(d.id);const u=URLS[d.id];if(!u)throw new Error('No link for '+d.file);const r=await fetch(u);if(!r.ok)throw new Error('Could not download '+d.file);const b=new Uint8Array(await r.arrayBuffer());BYTES.set(d.id,b);return b}
@@ -112,13 +113,21 @@ function s1(){
   DOCS.forEach(fillPreview)}
 /* ---------- step 2: SARS details ---------- */
 function splitName(n){n=String(n||'').trim();const i=n.lastIndexOf(' ');return i<0?[n,'']:[n.slice(0,i),n.slice(i+1)]}
+let ME={pr:'0095616',itn:'',idn:'',mobile:'',tel:'',email:'johan@tutin.co.za',name:'Johan',surname:'Muller'};
+try{Object.assign(ME,JSON.parse(localStorage.getItem('tot_me')||'{}'))}catch(e){}
+function meSet(k,v){ME[k]=v;try{localStorage.setItem('tot_me',JSON.stringify(ME))}catch(e){}}
+let n2=0;
+function rw(label,val,me){const i=n2++;return '<div class="row"><label for="f'+i+'">'+esc(label)+'</label><input type="text" id="f'+i+'" value="'+esc(val)+'"'+(me?' oninput="meSet(\''+me+'\',this.value)"':'')+'><button class="g" style="min-width:64px" onclick="cp('+i+',this)">Copy</button></div>'}
 function s2(){
-  const a=APP;let rows;
-  if(subj==='biz'){rows=[['Entity Type',({company:'Company',sole:'Individual',partnership:'Partnership'})[a.entity_type]||''],['Name',a.business_name],['Surname',''],['Tax Type','Income Tax'],['Income Tax Number',a.tax_reference],['ID Type','South African ID Number'],['ID Number',a.identifier],['Mobile Number',a.cell],['Telephone Number',''],['Email',a.email]]}
-  else{const p=PEOPLE.find(x=>x.id===subj),n=splitName(p.full_name);rows=[['Entity Type','Individual'],['Name',n[0]],['Surname',n[1]],['Tax Type','Income Tax'],['Income Tax Number',''],['ID Type','South African ID Number'],['ID Number',p.id_number],['Mobile Number',p.cell||a.cell],['Telephone Number',''],['Email',p.email||a.email]]}
-  $('body').innerHTML='<div class="card"><h2>SARS: Taxpayer Details</h2><div class="mut" style="margin-bottom:8px">On the SARS page choose: Individual or an Entity in my capacity as their Registered Representative. Copy each field across. You can edit a value before copying.</div>'
+  const a=APP;n2=0;let tp;
+  if(subj==='biz'&&a.entity_type==='company'){tp=[['Entity Type','Company'],['Registered Name',a.business_name],['Tax Type','Income Tax'],['Income Tax Number',a.tax_reference],['ID Type','Company Registration Number'],['Company Registration Number',a.identifier],['Mobile Number',a.cell],['Telephone Number',''],['Email',a.email]]}
+  else if(subj==='biz'){tp=[['Entity Type',({sole:'Individual',partnership:'Partnership'})[a.entity_type]||''],['Name',a.business_name],['Surname',''],['Tax Type','Income Tax'],['Income Tax Number',a.tax_reference],['ID Type','South African ID Number'],['ID Number',a.identifier],['Mobile Number',a.cell],['Telephone Number',''],['Email',a.email]]}
+  else{const p=PEOPLE.find(x=>x.id===subj),n=splitName(p.full_name);tp=[['Entity Type','Individual'],['Name',n[0]],['Surname',n[1]],['Tax Type','Income Tax'],['Income Tax Number',''],['ID Type','South African ID Number'],['ID Number',p.id_number],['Mobile Number',p.cell||a.cell],['Telephone Number',''],['Email',p.email||a.email]]}
+  $('body').innerHTML='<div class="card"><h2>SARS: Taxpayer Details</h2><div class="mut" style="margin-bottom:8px">Copy each field across. You can edit a value before copying.</div>'
    +'<div style="margin-bottom:8px">Details for: <select onchange="subj=this.value;s2()"><option value="biz"'+(subj==='biz'?' selected':'')+'>The business</option>'+PEOPLE.map(p=>'<option value="'+p.id+'"'+(subj===p.id?' selected':'')+'>'+esc(p.full_name)+'</option>').join('')+'</select></div>'
-   +rows.map((r,i)=>'<div class="row"><label for="f'+i+'">'+esc(r[0])+'</label><input type="text" id="f'+i+'" value="'+esc(r[1])+'"><button class="g" style="min-width:64px" onclick="cp('+i+',this)">Copy</button></div>').join('')+'</div>'
+   +tp.map(r=>rw(r[0],r[1])).join('')+'</div>'
+   +'<div class="card"><h2>SARS: Representative Details</h2><div class="mut" style="margin-bottom:8px">Your own details. Filled in once, then remembered on this computer.</div>'
+   +rw('Capacity','Tax Practitioner')+rw('PR Number',ME.pr,'pr')+rw('Tax Type','Income Tax')+rw('Income Tax Number',ME.itn,'itn')+rw('ID Type','South African ID Number')+rw('ID Number',ME.idn,'idn')+rw('Name',ME.name,'name')+rw('Surname',ME.surname,'surname')+rw('Mobile Number',ME.mobile,'mobile')+rw('Telephone Number',ME.tel,'tel')+rw('Email',ME.email,'email')+'</div>'
    +'<button class="b" onclick="done[1]=1;go(2)">Next</button>'}
 function cp(i,b){const v=$('f'+i).value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).catch(()=>{$('f'+i).select();document.execCommand('copy')}).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}
 /* ---------- steps 3,5,6: compiled documents ---------- */
@@ -126,28 +135,28 @@ function slotDocs(S){const r=[];S.kinds.forEach(k=>DOCS.filter(d=>d.kind===k).so
 function slotStep(key){
   const S=SLOTS[key],docs=slotDocs(S);extra[key]=extra[key]||[];window.__cur={key,docs};
   $('body').innerHTML='<div class="card"><h2>'+esc(S.name)+'</h2><div class="mut">'+esc(S.note)+'</div><div id="sv" style="margin-top:6px">'+savedLine(key)+'</div></div>'
-   +(key==='other'?pracCard():'')
+   +(key==='tppoa'?pracCard():'')
    +'<div class="card"><div class="grid">'+(docs.length?docs.map((d,j)=>card(d,true,j)).join(''):'<div class="mut">Nothing uploaded for this slot.</div>')+'</div>'
    +(extra[key].length?'<div class="mut" style="margin-top:8px">Added: '+extra[key].map(f=>esc(f.name)).join(', ')+'</div>':'')
    +'<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="g">Add a file<input type="file" accept=".pdf,.jpg,.jpeg,.png" multiple hidden onchange="addExtra(\''+key+'\',this)"></label><button class="b" id="bd" onclick="mkSlot(\''+key+'\')">Build and save PDF</button><span id="bm" class="mut"></span></div></div><div id="res"></div>'
    +'<button class="b" onclick="go(step+1)">Next</button>';
-  docs.forEach(fillPreview);if(key==='other')pracFill();if(OUT[key]&&(OUT[key].blob||OUT[key].url))$('res').innerHTML='<iframe class="pdf" src="'+esc(OUT[key].blob||OUT[key].url)+'"></iframe>'}
+  docs.forEach(fillPreview);if(key==='tppoa')pracFill();if(OUT[key]&&(OUT[key].blob||OUT[key].url))$('res').innerHTML='<iframe class="pdf" src="'+esc(OUT[key].blob||OUT[key].url)+'"></iframe>'}
 const PLAB={id:'Your ID',selfie:'Your selfie'};
 function pracCard(){return '<div class="card"><h2>Your ID and selfie <span class="mut">always included after the TPPOA</span></h2><div class="grid">'+['id','selfie'].map(k=>'<div class="th"><div class="pv" id="pp'+k+'">'+(PRAC[k]?'Loading…':'<span class="red">Not saved yet</span>')+'</div><div class="cap"><b>'+PLAB[k]+'</b>'+(PRAC[k]?'<div class="mut">Saved '+new Date(PRAC[k].at).toLocaleDateString('en-ZA')+'</div>':'')+'</div><label class="g">'+(PRAC[k]?'Replace':'Choose file')+'<input type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onchange="pracUp(\''+k+'\',this)"></label></div>').join('')+'</div><div class="mut" id="ppm" style="margin-top:6px">Saved once and kept for every registration. Replace the selfie whenever SARS needs a note with a new date.</div></div>'}
 async function pracBytes(k){const r=await fetch(PRAC[k].url);if(!r.ok)throw new Error('Could not load '+PLAB[k]);return new Uint8Array(await r.arrayBuffer())}
 async function pracFill(){for(const k of ['id','selfie']){if(!PRAC[k])continue;const el=$('pp'+k);try{const b=await pracBytes(k);const c=typeOf(b)==='pdf'?(await pdfPages(b,500,1))[0]:await bitmapCanvas(b,500);el.innerHTML='';el.appendChild(scaled(c,230))}catch(e){if(el)el.innerHTML='<span class="red">Cannot preview</span>'}}}
 async function pracUp(k,inp){const f=inp.files[0];if(!f)return;$('ppm').textContent='Saving…';
   try{const r=await call({action:'prac-put',key:k});const u=await Tutin.sb.storage.from('tot-documents').uploadToSignedUrl(r.path,r.token,f,{upsert:true,contentType:f.type});if(u.error)throw new Error(u.error.message);
-    const l=await call({action:'prac-list'});PRAC=l.prac||{};slotStep('other')}catch(e){$('ppm').textContent=e.message||'Could not save'}}
+    const l=await call({action:'prac-list'});PRAC=l.prac||{};slotStep('tppoa')}catch(e){$('ppm').textContent=e.message||'Could not save'}}
 async function addExtra(key,inp){for(const f of inp.files)extra[key].push({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())});slotStep(key)}
 async function mkSlot(key){
   const S=SLOTS[key],docs=window.__cur.docs.filter((d,j)=>$('k'+j)&&$('k'+j).checked);
   if(!docs.length&&!extra[key].length){$('bm').textContent='Nothing selected.';return}
   $('bd').disabled=true;$('bm').textContent='Building…';
   try{const pdf=await PDFLib.PDFDocument.create();
-    if(key==='other'){
+    if(key==='tppoa'){
       if(!PRAC.id||!PRAC.selfie){$('bm').textContent='Save your ID and selfie above first.';$('bd').disabled=false;return}
-      const tp=docs.filter(d=>d.kind==='tppoa'),rest=docs.filter(d=>d.kind!=='tppoa');
+      const tp=docs,rest=[];
       for(const d of tp)await addBytes(pdf,await getBytes(d));
       for(const k of ['id','selfie']){if(PRAC[k])await addBytes(pdf,await pracBytes(k))}
       for(const d of rest)await addBytes(pdf,await getBytes(d));
@@ -157,7 +166,7 @@ async function mkSlot(key){
     $('bm').textContent=pdf.getPageCount()+' pages';$('sv').innerHTML=savedLine(key);$('res').innerHTML='<iframe class="pdf" src="'+OUT[key].blob+'"></iframe>';done[step]=1;nav()}
   catch(e){$('bm').textContent=e.message||'Could not build the PDF'}
   $('bd').disabled=false}
-function s3(){slotStep('tt01')}function s5(){slotStep('poa')}function s6(){slotStep('other')}
+function s3(){slotStep('tt01')}function s5(){slotStep('poa')}function s6(){slotStep('tppoa')}function s7(){slotStep('other')}
 /* ---------- step 4: certified ID ---------- */
 const cs={pid:null,x:.29,y:.6,w:.42,date:todayStr(),drag:null,sigImg:null,stampImg:null,base:null,crop:true,items:[],sel:{}};
 function s4(){
@@ -232,10 +241,10 @@ async function mkCert(){
   }catch(e){$('mkm').textContent=e.message||'Could not build the PDF'}
   $('mk').disabled=false}
 /* ---------- step 7 ---------- */
-function s7(){
-  const rows=[['TT01','tt01','TT01'],['Certified ID','certid','Certified ID'],['Proof of Address','poa','Proof of Address'],['Other Documents','other','Other Documents']];
+function s8(){
+  const rows=[['Application form (TT01)','tt01'],['Certified ID','certid'],['Proof of Address','poa'],['Power of Attorney / Letter of Appointment','tppoa'],['Letter','letter'],['Other Documents','other']];
   $('body').innerHTML='<div class="card"><h2>Submit on SARS</h2><div class="mut">Upload each saved PDF in the matching SARS box.</div>'
-   +rows.map(r=>r[1]==='certid'?PEOPLE.map(p=>'<div class="row"><label>Certified ID · '+esc(p.full_name)+'</label>'+savedLine('certid-'+p.id.slice(0,8))+'</div>').join(''):'<div class="row"><label>'+esc(r[0])+'</label>'+savedLine(r[1])+'</div>').join('')+'</div>'}
+   +rows.map(r=>r[1]==='certid'?PEOPLE.map(p=>'<div class="row"><label>Certified ID · '+esc(p.full_name)+'</label>'+savedLine('certid-'+p.id.slice(0,8))+'</div>').join(''):'<div class="row"><label>'+esc(r[0])+'</label>'+(r[1]==='letter'?'<span class="mut">Leave empty</span>':savedLine(r[1]))+'</div>').join('')+'</div>'}
 (async()=>{
   if(EMBED)$('topbar').style.display='none';
   if(!ID0){$('msg').innerHTML='<span class="red">Open this page from a Turnover Tax assignment.</span>';return}
@@ -248,7 +257,7 @@ function s7(){
     try{PRAC=(await call({action:'prac-list'})).prac||{}}catch(e){}
     $('msg').textContent='';$('ttl').textContent=APP.business_name||'Turnover Tax registration';
     ['tt01','certid','poa','other'].forEach(()=>{});
-    done[2]=!!OUT.tt01;done[4]=!!OUT.poa;done[5]=!!OUT.other;done[3]=PEOPLE.length>0&&PEOPLE.every(p=>OUT['certid-'+p.id.slice(0,8)]);
+    done[2]=!!OUT.tt01;done[4]=!!OUT.poa;done[5]=!!OUT.tppoa;done[6]=!!OUT.other;done[3]=PEOPLE.length>0&&PEOPLE.every(p=>OUT['certid-'+p.id.slice(0,8)]);
     go(0)
   }catch(e){$('msg').innerHTML='<span class="red">'+esc(e.message)+'</span>'}
 })();
