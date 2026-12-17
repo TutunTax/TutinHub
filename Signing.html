@@ -121,8 +121,8 @@ function drawNew(){
   const tools=T.map(t=>'<button class="tool'+(S.tool.type===t[0]?' on':'')+'" data-tool="'+t[0]+'"><span class="ic">'+t[1]+'</span>'+t[2]+'</button>').join('');
   const sgn=[1,2,3].slice(0,S.signers).map(k=>'<button class="sgb'+(S.tool.signer===k?' on':'')+'" data-sg="'+k+'" style="--c:'+COL[k-1]+'"><i></i>'+esc(contact(k).name.trim().split(' ')[0]||'Signer '+k)+'</button>').join('');
   const people=[1,2,3].slice(0,S.signers).map(k=>{const c=contact(k);return '<div class="pc" style="--c:'+COL[k-1]+'"><div class="ph"><i></i>Signer '+k+'</div>'+
-    '<label>Full name<input type="text" data-c="'+k+'.name" value="'+esc(c.name)+'" placeholder="e.g. Maryna Muller"></label>'+
-    '<label>WhatsApp number<input type="text" data-c="'+k+'.phone" value="'+esc(c.phone)+'" placeholder="082 123 4567"></label>'+
+    '<label>Full name<input type="text" data-c="'+k+'.name" value="'+esc(c.name)+'" placeholder="e.g. John Doe"></label>'+
+    '<label>WhatsApp number<input type="text" data-c="'+k+'.phone" value="'+esc(c.phone)+'" placeholder="e.g. 000 000 0000"></label>'+
     '<label>Email address<input type="text" data-c="'+k+'.email" value="'+esc(c.email)+'" placeholder="name@example.com"></label></div>'}).join('');
   $('pane').innerHTML=
    '<div class="step"><div class="sh"><span class="n">1</span><div><b>Choose the documents</b><div class="mut">PDF files. Several at once is fine: each person gets one link for all of them. Save Word letters as PDF first.</div></div></div>'+
