@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Turnover Tax registration</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="tutin-core.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Segoe UI,sans-serif;margin:0;color:#1d2433;font-size:14px;background:#f8fafc}
+.top{padding:12px 20px;border-bottom:1px solid #e3e6ec;display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#fff}
+h1{font-size:19px;color:#840811;margin:0}h2{font-size:16px;margin:0 0 10px}h3{font-size:14px;margin:12px 0 6px}
+.steps{display:flex;gap:6px;flex-wrap:wrap;padding:10px 20px;background:#fff;border-bottom:1px solid #e3e6ec}
+.steps button{border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:600;color:#6b7280;cursor:pointer}
+.steps button.on{background:#840811;color:#fff;border-color:#840811}
+.steps button.ok{border-color:#166534;color:#166534}
+.page{padding:16px 20px;max-width:1000px}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:8px;padding:14px;margin-bottom:14px}
+button.b{padding:8px 14px;border:0;border-radius:6px;background:#840811;color:#fff;font-weight:600;font-size:14px;cursor:pointer}
+button.g{padding:6px 10px;border:0;border-radius:6px;background:#e5e7eb;color:#1d2433;font-weight:600;font-size:13px;cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.mut{color:#6b7280;font-size:12px}.red{color:#b91c1c;font-weight:600}.grn{color:#166534;font-weight:600}
+.row{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9}
+.row label{width:190px;color:#6b7280;flex:none}
+.row input[type=text]{flex:1;padding:7px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px;min-width:0}
+.row.d span{flex:1}
+select{font-size:13px;padding:6px;border:1px solid #cbd5e1;border-radius:6px}
+canvas{max-width:100%;border:1px solid #cbd5e1;background:#fff;touch-action:none}
+.cp{min-width:64px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.err{color:#b91c1c}
+.tick{width:18px;height:18px}
+</style></head><body>
+<div class="top"><h1 id="ttl">Turnover Tax registration</h1><span id="sub" class="mut"></span><a href="TurnoverTax.html" class="mut" style="margin-left:auto">&larr; Back to Turnover Tax</a></div>
+<div class="steps" id="steps"></div>
+<div class="page"><div id="msg" class="mut"></div><div id="body"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const STAMP='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAQDAwMDAgQDAwMEBAQFBgoGBgUFBgwICQcKDgwPDg4MDQ0PERYTDxAVEQ0NExoTFRcYGRkZDxIbHRsYHRYYGRj/2wBDAQQEBAYFBgsGBgsYEA0QGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBj/wAARCAHJA+gDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8/wCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/2Q==';
+const STAMP_RATIO=457/1000;
+const KIND={tppoa:'TPPOA',tt01:'TT01',id_copy:'ID copy',selfie_id:'Selfie with ID',por_person:'Home proof of address',business_por:'Business proof of address',bank_statement:'Bank statement',cra01:'CRA01',cra01_biz:'CRA01 (business)'};
+const SLOTS=[
+ {key:'tt01',name:'TT01',kinds:['tt01'],note:'The signed TT01 pages, in one PDF.'},
+ {key:'poa',name:'Proof of Address',kinds:['por_person','business_por','cra01','cra01_biz'],note:'Home proof of address for each person, the business proof of address and any CRA01.'},
+ {key:'other',name:'Other Documents',kinds:['tppoa','bank_statement'],note:'The TPPOA and the bank statement. Add your own ID and selfie with the button below if SARS needs them.'}
+];
+const STEPS=['Check','SARS details','Certified ID','TT01','Proof of Address','Other Documents','Submit'];
+let A=null,D=null,step=0,done={},sigData=null,cert={},out={},pdfjsReady=false;
+try{sigData=localStorage.getItem('tot_sig')}catch(e){}
+function call(body){return Tutin.sb.functions.invoke('tot-admin',{body}).then(async r=>{
+  if(r.error){let m=r.error.message||'Request failed';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
+  if(r.data&&r.data.error)throw new Error(r.data.error);return r.data})}
+function safe(s){return String(s||'').replace(/[^A-Za-z0-9 ._-]/g,'').replace(/\s+/g,' ').trim()}
+function todayStr(){const d=new Date(new Date().toLocaleString('en-US',{timeZone:'Africa/Johannesburg'}));return d.getFullYear()+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+String(d.getDate()).padStart(2,'0')}
+function nav(){$('steps').innerHTML=STEPS.map((s,i)=>'<button class="'+(i===step?'on':done[i]?'ok':'')+'" onclick="go('+i+')">'+(i+1)+'. '+esc(s)+'</button>').join('')}
+function go(i){step=i;nav();draw()}
+function draw(){const f=[s1,s2,s3,s4,s5,s6,s7][step];$('body').innerHTML='';f()}
+function personName(id){const p=D.people.find(x=>x.id===id);return p?p.full_name:''}
+/* ---------- helpers: documents and PDFs ---------- */
+async function docBytes(doc){const r=await call({action:'doc',document_id:doc.id});const b=await fetch(r.url).then(x=>{if(!x.ok)throw new Error('Could not download a document');return x.arrayBuffer()});return new Uint8Array(b)}
+function typeOf(b){if(b[0]===0x25&&b[1]===0x50)return 'pdf';if(b[0]===0xFF&&b[1]===0xD8)return 'jpg';if(b[0]===0x89&&b[1]===0x50)return 'png';return 'img'}
+async function bitmapCanvas(bytes,maxW){
+  const bmp=await createImageBitmap(new Blob([bytes]),{imageOrientation:'from-image'});
+  const s=Math.min(1,maxW/bmp.width);const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);return c}
+async function pdfFirstPage(bytes,w){
+  if(!pdfjsReady){pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';pdfjsReady=true}
+  const d=await pdfjsLib.getDocument({data:bytes.slice()}).promise;const p=await d.getPage(1);const v0=p.getViewport({scale:1});const v=p.getViewport({scale:w/v0.width});
+  const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);await p.render({canvasContext:c.getContext('2d'),viewport:v}).promise;return c}
+async function firstPageCanvas(bytes){return typeOf(bytes)==='pdf'?pdfFirstPage(bytes,1600):bitmapCanvas(bytes,1600)}
+function canvasJpg(c,q){return new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(a=>r(new Uint8Array(a))),'image/jpeg',q||0.88))}
+async function addBytes(pdf,bytes){
+  if(typeOf(bytes)==='pdf'){const s=await PDFLib.PDFDocument.load(bytes,{ignoreEncryption:true});const pg=await pdf.copyPages(s,s.getPageIndices());pg.forEach(p=>pdf.addPage(p));return}
+  await addCanvas(pdf,await bitmapCanvas(bytes,2000))}
+async function addCanvas(pdf,c){
+  const im=await pdf.embedJpg(await canvasJpg(c,0.85));const land=c.width>c.height;const W=land?842:595,H=land?595:842,m=24;
+  const s=Math.min((W-2*m)/c.width,(H-2*m)/c.height);const w=c.width*s,h=c.height*s;
+  const p=pdf.addPage([W,H]);p.drawImage(im,{x:(W-w)/2,y:(H-h)/2,width:w,height:h})}
+function download(bytes,name){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'application/pdf'}));a.download=name;document.body.appendChild(a);a.click();a.remove()}
+function mb(n){return (n/1048576).toFixed(1)+' MB'}
+/* ---------- step 1: check ---------- */
+function s1(){
+  const a=A.app,pw=a.powers||{};
+  $('body').innerHTML='<div class="card"><h2>Check the application</h2>'
+   +(A.missing.length?'<div class="red">Missing: '+A.missing.map(esc).join('; ')+'</div>':'<div class="grn">All required documents received</div>')
+   +'<div class="mut" style="margin-top:6px">Status: '+esc(a.status)+' &middot; paid '+(a.paid_at?new Date(a.paid_at).toLocaleDateString('en-ZA'):'not yet')+'</div></div>'
+   +'<div class="card"><h2>People</h2>'+A.people.map(p=>'<div style="margin-bottom:6px"><b>'+esc(p.full_name)+'</b> <span class="mut">'+esc(p.role)+'</span><div class="mut">ID '+esc(p.id_number||'')+' &middot; '+esc(p.email||'')+' &middot; '+esc(p.cell||'')+'</div></div>').join('')+'</div>'
+   +'<div class="card"><h2>Documents</h2>'+A.docs.map((d,i)=>'<div class="row d"><span>'+esc(KIND[d.kind]||d.kind)+(d.person_id?' &middot; '+esc(personName(d.person_id)):'')+' <span class="mut">'+new Date(d.uploaded_at).toLocaleDateString('en-ZA')+'</span></span><button class="g" onclick="openDoc('+i+')">View</button></div>').join('')+'</div>'
+   +'<button class="b" onclick="done[0]=1;go(1)">Looks right, next</button>'}
+async function openDoc(i){try{const r=await call({action:'doc',document_id:A.docs[i].id});window.open(r.url,'_blank','noopener')}catch(e){alert(e.message)}}
+/* ---------- step 2: SARS details ---------- */
+let subj='biz';
+function splitName(n){n=String(n||'').trim();const i=n.lastIndexOf(' ');return i<0?[n,'']:[n.slice(0,i),n.slice(i+1)]}
+function s2(){
+  const a=A.app;let rows;
+  if(subj==='biz'){rows=[['Entity Type',({company:'Company',sole:'Individual',partnership:'Partnership'})[a.entity_type]||''],['Name',a.business_name],['Surname',''],['Tax Type','Income Tax'],['Income Tax Number',a.tax_reference],['ID Type','South African ID Number'],['ID Number',a.identifier],['Mobile Number',a.cell],['Telephone Number',''],['Email',a.email]]}
+  else{const p=A.people.find(x=>x.id===subj),n=splitName(p.full_name);rows=[['Entity Type','Individual'],['Name',n[0]],['Surname',n[1]],['Tax Type','Income Tax'],['Income Tax Number',''],['ID Type','South African ID Number'],['ID Number',p.id_number],['Mobile Number',p.cell||a.cell],['Telephone Number',''],['Email',p.email||a.email]]}
+  $('body').innerHTML='<div class="card"><h2>SARS: Taxpayer Details</h2><div class="mut" style="margin-bottom:8px">On the SARS page choose: Individual or an Entity in my capacity as their Registered Representative. Then copy each field across. You can edit a value before copying.</div>'
+   +'<div style="margin-bottom:8px">Details for: <select onchange="subj=this.value;s2()"><option value="biz"'+(subj==='biz'?' selected':'')+'>The business</option>'+A.people.map(p=>'<option value="'+p.id+'"'+(subj===p.id?' selected':'')+'>'+esc(p.full_name)+'</option>').join('')+'</select></div>'
+   +rows.map((r,i)=>'<div class="row"><label for="f'+i+'">'+esc(r[0])+'</label><input type="text" id="f'+i+'" value="'+esc(r[1])+'"><button class="g cp" onclick="cp('+i+',this)">Copy</button></div>').join('')+'</div>'
+   +'<button class="b" onclick="done[1]=1;go(2)">Next</button>'}
+function cp(i,b){const v=$('f'+i).value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).catch(()=>{$('f'+i).select();document.execCommand('copy')}).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}
+/* ---------- step 3: certified ID ---------- */
+let cs={pid:null,base:null,x:.04,y:.72,w:.42,date:todayStr(),drag:null,sigImg:null,stampImg:null,idDoc:null,selfieDoc:null};
+function s3(){
+  if(!cs.pid)cs.pid=A.people[0]&&A.people[0].id;
+  $('body').innerHTML='<div class="card"><h2>Certified ID</h2><div class="mut">Stamp and sign the ID copy. The certified ID and the selfie are saved as one PDF for each person.</div>'
+   +'<div style="margin:8px 0">Person: <select id="pp" onchange="cs.pid=this.value;cs.base=null;s3()">'+A.people.map(p=>'<option value="'+p.id+'"'+(cs.pid===p.id?' selected':'')+'>'+esc(p.full_name)+(cert[p.id]?' (done)':'')+'</option>').join('')+'</select></div><div id="c3"></div></div>';
+  buildC3()}
+function docsOf(kind,pid){return A.docs.filter(d=>d.kind===kind&&d.person_id===pid)}
+function buildC3(){
+  const ids=docsOf('id_copy',cs.pid),sf=docsOf('selfie_id',cs.pid);
+  if(!ids.length){$('c3').innerHTML='<div class="red">No ID copy uploaded for this person.</div>';return}
+  cs.idDoc=cs.idDoc&&ids.find(d=>d.id===cs.idDoc.id)||ids[0];cs.selfieDoc=sf[0]||null;
+  $('c3').innerHTML='<div class="two"><div><div class="mut" style="margin-bottom:4px">Drag the stamp into place on the ID copy.</div><canvas id="cv"></canvas>'
+   +'<div style="margin:8px 0;display:flex;gap:12px;align-items:center;flex-wrap:wrap"><label>Stamp size <input type="range" id="sz" min="20" max="80" value="'+Math.round(cs.w*100)+'" oninput="cs.w=this.value/100;paint()"></label><label>Date <input type="text" id="dt" value="'+esc(cs.date)+'" size="11" oninput="cs.date=this.value;paint()"></label></div></div>'
+   +'<div><h3>Your signature</h3><canvas id="sg" width="420" height="130" style="width:100%;max-width:420px"></canvas><div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap"><button class="g" onclick="sigClear()">Clear</button><button class="b" onclick="sigSave()">Save my signature</button><label class="g" style="cursor:pointer">Upload image<input type="file" accept="image/*" hidden onchange="sigUpload(this)"></label></div><div class="mut" id="sgm">'+(sigData?'Saved signature loaded. Draw again to replace it.':'Draw your signature, then Save it. It stays on this computer only.')+'</div>'
+   +(cs.selfieDoc?'':'<div class="red" style="margin-top:8px">No selfie uploaded for this person. The PDF will hold the ID only.</div>')
+   +'<div style="margin-top:14px"><button class="b" id="mk" onclick="mkCert()">Save certified ID as PDF</button> <span id="mkm" class="mut"></span></div></div></div>';
+  sigInit();loadBase()}
+function loadImg(src){return new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=src})}
+async function loadBase(){
+  try{if(!cs.stampImg)cs.stampImg=await loadImg(STAMP);if(sigData&&!cs.sigImg)cs.sigImg=await loadImg(sigData);
+    if(!cs.base){$('mkm').textContent='Loading the ID copy…';cs.base=await firstPageCanvas(await docBytes(cs.idDoc));$('mkm').textContent=''}
+    const c=$('cv');c.width=cs.base.width;c.height=cs.base.height;paint();dragInit()}catch(e){$('c3').insertAdjacentHTML('afterbegin','<div class="red">'+esc(e.message||'Could not load the ID copy')+'</div>')}}
+function paint(c0,full){
+  const c=c0||$('cv');if(!c||!cs.base)return;const x=c.getContext('2d');x.drawImage(cs.base,0,0);
+  const W=c.width,sw=cs.w*W,sh=sw*STAMP_RATIO,sx=cs.x*W,sy=cs.y*W;
+  x.drawImage(cs.stampImg,sx,sy,sw,sh);
+  if(cs.sigImg){const bw=sw*.42,bh=sh*.2,r=Math.min(bw/cs.sigImg.width,bh/cs.sigImg.height);const w=cs.sigImg.width*r,h=cs.sigImg.height*r;x.drawImage(cs.sigImg,sx+sw*.05,sy+sh*.52-h,w,h)}
+  x.fillStyle='#111';x.font=Math.round(sh*.075)+'px system-ui,Segoe UI,sans-serif';x.textAlign='center';x.fillText(cs.date,sx+sw*.755,sy+sh*.5)}
+function dragInit(){
+  const c=$('cv');const pos=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.width/r.width]};
+  c.onpointerdown=e=>{const [px,py]=pos(e),W=c.width,sw=cs.w*W,sh=sw*STAMP_RATIO,sx=cs.x*W,sy=cs.y*W;if(px>=sx&&px<=sx+sw&&py>=sy&&py<=sy+sh){cs.drag=[px-sx,py-sy];c.setPointerCapture(e.pointerId)}};
+  c.onpointermove=e=>{if(!cs.drag)return;const [px,py]=pos(e);cs.x=Math.max(0,Math.min(1-cs.w,(px-cs.drag[0])/c.width));cs.y=Math.max(0,(py-cs.drag[1])/c.width);paint()};
+  c.onpointerup=()=>{cs.drag=null}}
+function sigInit(){
+  const c=$('sg'),x=c.getContext('2d');x.lineWidth=2.5;x.lineCap='round';x.strokeStyle='#111';let d=false;
+  const p=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]};
+  c.onpointerdown=e=>{d=true;const [a,b]=p(e);x.beginPath();x.moveTo(a,b);c.setPointerCapture(e.pointerId)};
+  c.onpointermove=e=>{if(!d)return;const [a,b]=p(e);x.lineTo(a,b);x.stroke()};c.onpointerup=()=>{d=false}}
+function sigClear(){const c=$('sg');c.getContext('2d').clearRect(0,0,c.width,c.height)}
+function trim(c){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height).data;let a=c.width,b=c.height,e=0,f=0;for(let j=0;j<c.height;j++)for(let i=0;i<c.width;i++)if(d[(j*c.width+i)*4+3]>10){if(i<a)a=i;if(i>e)e=i;if(j<b)b=j;if(j>f)f=j}
+  if(e<a)return null;const o=document.createElement('canvas');o.width=e-a+1;o.height=f-b+1;o.getContext('2d').drawImage(c,a,b,o.width,o.height,0,0,o.width,o.height);return o}
+async function sigSave(){const t=trim($('sg'));if(!t){$('sgm').textContent='Draw your signature first.';return}
+  sigData=t.toDataURL('image/png');try{localStorage.setItem('tot_sig',sigData)}catch(e){}cs.sigImg=await loadImg(sigData);$('sgm').textContent='Saved.';paint()}
+async function sigUpload(inp){const f=inp.files[0];if(!f)return;const c=await bitmapCanvas(new Uint8Array(await f.arrayBuffer()),600);
+  const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height);for(let i=0;i<d.data.length;i+=4){const l=(d.data[i]+d.data[i+1]+d.data[i+2])/3;if(l>200)d.data[i+3]=0;else{d.data[i]=d.data[i+1]=d.data[i+2]=17}}x.putImageData(d,0,0);
+  sigData=c.toDataURL('image/png');try{localStorage.setItem('tot_sig',sigData)}catch(e){}cs.sigImg=await loadImg(sigData);$('sgm').textContent='Saved.';paint()}
+async function mkCert(){
+  if(!cs.sigImg){$('mkm').textContent='Save your signature first.';return}
+  $('mk').disabled=true;$('mkm').textContent='Building…';
+  try{
+    const f=document.createElement('canvas');f.width=cs.base.width;f.height=cs.base.height;paint(f);
+    const pdf=await PDFLib.PDFDocument.create();await addCanvas(pdf,f);
+    if(cs.selfieDoc)await addBytes(pdf,await docBytes(cs.selfieDoc));
+    const bytes=await pdf.save();cert[cs.pid]=bytes;
+    const nm=safe(A.app.business_name)+' - Certified ID '+safe(personName(cs.pid))+'.pdf';
+    download(bytes,nm);$('mkm').textContent='Saved '+nm+' ('+mb(bytes.length)+')';
+    done[2]=A.people.every(p=>cert[p.id]);nav()
+  }catch(e){$('mkm').textContent=e.message||'Could not build the PDF'}
+  $('mk').disabled=false}
+/* ---------- steps 4-6: compiled documents ---------- */
+let extra={};
+function slotStep(i){
+  const S=SLOTS[i],docs=[];S.kinds.forEach(k=>A.docs.filter(d=>d.kind===k).sort((a,b)=>String(a.uploaded_at).localeCompare(String(b.uploaded_at))).forEach(d=>docs.push(d)));
+  extra[S.key]=extra[S.key]||[];
+  $('body').innerHTML='<div class="card"><h2>'+esc(S.name)+'</h2><div class="mut" style="margin-bottom:8px">'+esc(S.note)+'</div>'
+   +(docs.length?docs.map((d,j)=>'<div class="row d"><input class="tick" type="checkbox" id="k'+j+'" checked><span>'+esc(KIND[d.kind]||d.kind)+(d.person_id?' &middot; '+esc(personName(d.person_id)):'')+' <span class="mut">'+new Date(d.uploaded_at).toLocaleDateString('en-ZA')+'</span></span><button class="g" onclick="openDoc('+A.docs.indexOf(d)+')">View</button></div>').join(''):'<div class="mut">Nothing uploaded for this slot.</div>')
+   +extra[S.key].map(f=>'<div class="row d"><span>Added: '+esc(f.name)+'</span></div>').join('')
+   +'<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center"><label class="g" style="cursor:pointer">Add a file<input type="file" accept=".pdf,.jpg,.jpeg,.png" multiple hidden onchange="addExtra(\''+S.key+'\','+i+',this)"></label><button class="b" id="bd" onclick="mkSlot('+i+')">Build PDF</button><span id="bm" class="mut">'+(out[S.key]?'Built: '+mb(out[S.key].length):'')+'</span></div></div>'
+   +'<button class="b" onclick="go('+(step+1)+')">Next</button>';
+  window.__docs=docs}
+async function addExtra(key,i,inp){for(const f of inp.files)extra[key].push({name:f.name,bytes:new Uint8Array(await f.arrayBuffer())});slotStep(i)}
+async function mkSlot(i){
+  const S=SLOTS[i],docs=window.__docs.filter((d,j)=>$('k'+j)&&$('k'+j).checked);
+  if(!docs.length&&!extra[S.key].length){$('bm').textContent='Nothing selected.';return}
+  $('bd').disabled=true;$('bm').textContent='Building…';
+  try{const pdf=await PDFLib.PDFDocument.create();
+    for(const d of docs)await addBytes(pdf,await docBytes(d));
+    for(const f of extra[S.key])await addBytes(pdf,f.bytes);
+    const bytes=await pdf.save();out[S.key]=bytes;const nm=safe(A.app.business_name)+' - '+S.name+'.pdf';
+    download(bytes,nm);$('bm').textContent='Saved '+nm+' ('+pdf.getPageCount()+' pages, '+mb(bytes.length)+')';done[step]=1;nav()}
+  catch(e){$('bm').textContent=e.message||'Could not build the PDF'}
+  $('bd').disabled=false}
+function s4(){slotStep(0)}function s5(){slotStep(1)}function s6(){slotStep(2)}
+/* ---------- step 7 ---------- */
+function s7(){
+  $('body').innerHTML='<div class="card"><h2>Submit on SARS</h2><ol style="line-height:1.8"><li>Step 2 values are copied into the SARS Taxpayer Details page.</li><li>Upload TT01 &rarr; <b>TT01</b> PDF.</li><li>Upload Certified ID &rarr; the certified ID PDF (one for each person).</li><li>Upload Proof of Address &rarr; the <b>Proof of Address</b> PDF.</li><li>Upload Other Documents &rarr; the <b>Other Documents</b> PDF.</li><li>Note the SARS case number.</li></ol>'
+   +'<div class="mut">Built so far: '+[...A.people.map(p=>cert[p.id]?'Certified ID '+personName(p.id):null),...SLOTS.map(s=>out[s.key]?s.name:null)].filter(Boolean).map(esc).join(', ')+'</div></div>'}
+(async()=>{
+  const id=new URLSearchParams(location.search).get('id');
+  if(!id){$('msg').innerHTML='<span class="err">Open this page from a Turnover Tax application.</span>';return}
+  await Tutin.ready();
+  try{A=await call({action:'detail',id});D=A;$('ttl').textContent=A.app.business_name||'Turnover Tax registration';$('sub').textContent='Guided registration';nav();draw()}
+  catch(e){$('msg').innerHTML='<span class="err">'+esc(e.message)+'</span>'}
+})();
+</script></body></html>
