@@ -214,7 +214,7 @@ function drawHead(){
   $('h-meta').innerHTML=m.join('<span style="color:#d1d5db">|</span>');
   const chip=(l,y,t)=>'<div class="chip '+(y?'y':(t==='No'||t==='Not registered'?'':'w'))+'"><small>'+l+'</small><b>'+esc(t)+'</b></div>';
   const vat=c.vat_vendor&&c.vat_vendor!=='Not Registered'?c.vat_vendor:'Not registered';
-  $('h-chips').innerHTML=chip('Provisional tax',c.provisional_taxpayer==='Yes',c.provisional_taxpayer||'No')+chip('VAT',vat!=='Not registered',vat)+chip('Employer',c.employer==='Yes',c.employer||'No')+chip('Tax clearance',c.tax_clearance==='Yes',c.tax_clearance||'No');
+  $('h-chips').innerHTML=chip('Provisional tax',c.provisional_taxpayer==='Yes',c.provisional_taxpayer||'No')+chip('VAT',vat!=='Not registered',vat)+chip('Employer',c.employer==='Yes',c.employer||'No')+chip('Tax clearance',c.tax_clearance==='Yes',c.tax_clearance||'No')+(c.tot?chip('Turnover Tax',true,'Yes'):'');
   $('tabs').innerHTML=TABS.map(t=>'<div class="tab'+(t[0]===tab?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</div>').join('');
 }
 $('tabs').onclick=e=>{const t=e.target.closest('[data-t]');if(t)showTab(t.dataset.t)};
@@ -234,10 +234,12 @@ const refresh=()=>showTab(tab);
 const fr=(l,v,cp)=>v?'<div class="fr"><div class="l">'+l+'</div><div class="v">'+esc(v)+(cp?'<button class="cp" data-cp="'+esc(v)+'" title="Copy">⧉</button>':'')+'</div></div>':'';
 const card=(t,body)=>'<div class="card"><h3>'+t+'</h3><div class="bd">'+body+'</div></div>';
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(b){navigator.clipboard.writeText(b.dataset.cp);toast('Copied')}});
+const totDate=d=>d?new Date(d+'T12:00:00').toLocaleDateString('en-ZA',{day:'numeric',month:'short',year:'numeric'}):'';
+const totText=c=>c.tot?'Yes'+(c.tot_start?', from '+totDate(c.tot_start):'')+(c.tot_end?', until '+totDate(c.tot_end):''):'';
 async function detailsHtml(){
   const c=cur;
   const co=fr('Trading as',c.trading_as)+fr('Registration no',c.reg_no,1)+fr('Entity type',ENT[c.entity_type]||c.entity_type)+fr('Financial year end',c.fy_end)+fr('CIPC renewal month',c.cipc_renewal_month)+fr('Nature of business',c.nature_of_business)+fr('Business address',c.business_address)+fr('Business tel',c.business_tel,1)+fr('Contact person',c.contact_person)+fr('Assigned to',c.assigned_to);
-  const sars=fr('Tax number',c.tax_ref,1)+fr('VAT number',c.vat_no,1)+fr('VAT vendor',c.vat_vendor)+fr('Tax clearance',c.tax_clearance)+fr('Provisional tax payer',c.provisional_taxpayer)+fr('SIC code',c.sic_code)+fr('Profit code',c.profit_code);
+  const sars=fr('Tax number',c.tax_ref,1)+fr('VAT number',c.vat_no,1)+fr('VAT vendor',c.vat_vendor)+fr('Tax clearance',c.tax_clearance)+fr('Provisional tax payer',c.provisional_taxpayer)+fr('Turnover Tax',totText(c))+fr('SIC code',c.sic_code)+fr('Profit code',c.profit_code);
   const hasReg=c.paye_no||c.uif_no||c.coida_no||c.coida_class||c.customs_code;
   const reg=hasReg?fr('PAYE number',c.paye_no,1)+fr('UIF number',c.uif_no,1)+fr('COIDA number',c.coida_no,1)+fr('COIDA class',c.coida_class)+fr('Customs code',c.customs_code):'<div class="note">Not registered for PAYE, UIF or COIDA.</div>';
   const bank=c.bank_details?fr('Bank details',c.bank_details):'<div class="note">No bank details captured.</div>';
@@ -258,6 +260,7 @@ const CLIENT_FIELDS=[
   {k:'vat_vendor',l:'VAT vendor',t:'select',o:['','Not Registered','Category A','Category B','Category C']},{k:'tax_clearance',l:'Tax clearance',t:'select',o:['','Yes','No']},
   {k:'provisional_taxpayer',l:'Provisional tax payer',t:'select',o:['','Yes','No']},{k:'employer',l:'Employer',t:'select',o:['','Yes','No','Zero Return']},
   {k:'sic_code',l:'SIC code'},{k:'profit_code',l:'Profit code'},
+  {k:'tot',l:'Turnover Tax',t:'select',o:['No','Yes']},{k:'tot_start',l:'Turnover Tax start date',t:'date'},{k:'tot_end',l:'Turnover Tax end date',t:'date'},
   {t:'sec',l:'Employer registrations'},
   {k:'paye_no',l:'PAYE number'},{k:'uif_no',l:'UIF number'},
   {k:'coida_no',l:'COIDA number'},{k:'coida_class',l:'COIDA class'},
@@ -273,22 +276,22 @@ function clientFields(){
 const CK=CLIENT_FIELDS.filter(f=>f.k).map(f=>f.k);
 async function editClient(){
   const c=cur;
-  const vals=Object.assign({},c);vals.status=(c.status||'Active');
+  const vals=Object.assign({},c);vals.status=(c.status||'Active');vals.tot=c.tot?'Yes':'No';
   const r=await dialog('Edit client',clientFields(),vals,{check:v=>v.name?'':'Name is required',onchange:(k,el)=>{if(k==='entity_type'&&['Company','CC','Trust'].includes(el.value))$('d_provisional_taxpayer').value='Yes'}});
   if(!r)return;
   const row={};CK.forEach(k=>row[k]=r.v[k]===''?null:r.v[k]);
-  row.name=r.v.name;row.status=r.v.status||'Active';row.active=row.status!=='Inactive';
+  row.name=r.v.name;row.status=r.v.status||'Active';row.active=row.status!=='Inactive';row.tot=r.v.tot==='Yes';
   const u=await sb.from('clients').update(row).eq('id',c.id).select().single();
   if(u.error)return fail(u.error,'Could not save');
   Object.assign(c,u.data);toast('Saved');drawList();drawHead();refresh();tellHub();
 }
 $('h-edit').onclick=editClient;
 $('newc').onclick=async()=>{
-  const r=await dialog('New client',clientFields(),{status:'Active'},{ok:'Create client',check:v=>v.name?'':'Name is required',onchange:(k,el)=>{if(k==='entity_type'&&['Company','CC','Trust'].includes(el.value))$('d_provisional_taxpayer').value='Yes'}});
+  const r=await dialog('New client',clientFields(),{status:'Active',tot:'No'},{ok:'Create client',check:v=>v.name?'':'Name is required',onchange:(k,el)=>{if(k==='entity_type'&&['Company','CC','Trust'].includes(el.value))$('d_provisional_taxpayer').value='Yes'}});
   if(!r)return;
   const row={};CK.forEach(k=>row[k]=r.v[k]===''?null:r.v[k]);
   row.name=r.v.name;row.status=r.v.status||'Active';row.active=row.status!=='Inactive';
-  row.client_key='_sp_'+Math.random().toString(36).slice(2,10);
+  row.tot=r.v.tot==='Yes';row.client_key='_sp_'+Math.random().toString(36).slice(2,10);
   const i=await sb.from('clients').insert(row).select().single();
   if(i.error)return fail(i.error,'Could not create client');
   CL.push(i.data);CL.sort((a,b)=>(a.name||'').localeCompare(b.name||''));
