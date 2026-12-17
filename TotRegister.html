@@ -266,7 +266,21 @@ async function mkCert(){
 function s9(){
   const rows=[['Application form (TT01)','tt01'],['Certified ID','certid'],['Proof of Address','poa'],['Power of Attorney / Letter of Appointment','tppoa'],['Letter','letter'],['Other Documents','other']];
   $('body').innerHTML='<div class="card"><h2>Submit on SARS</h2><div class="mut">Upload each saved PDF in the matching SARS box.</div>'
-   +rows.map(r=>r[1]==='certid'?PEOPLE.map(p=>'<div class="row"><label>Certified ID · '+esc(p.full_name)+'</label>'+savedLine('certid-'+p.id.slice(0,8))+'</div>').join(''):'<div class="row"><label>'+esc(r[0])+'</label>'+(savedLine(r[1]))+'</div>').join('')+'</div>'}
+   +rows.map(r=>r[1]==='certid'?PEOPLE.map(p=>'<div class="row"><label>Certified ID · '+esc(p.full_name)+'</label>'+savedLine('certid-'+p.id.slice(0,8))+'</div>').join(''):'<div class="row"><label>'+esc(r[0])+'</label>'+(savedLine(r[1]))+'</div>').join('')+'</div>'
+   +'<div class="card"><h2>SARS case number</h2><div class="mut" style="margin-bottom:8px">Type the case number SARS gave after you submitted.</div><div class="row"><label for="cn">Case number</label><input type="text" id="cn" value="'+esc(CASE.no)+'"><button class="b" id="cnb" onclick="saveCase()">Save</button></div><div id="cnm" class="mut">'+(CASE.no?'Saved on the assignment'+(CASE.sub?' ('+esc(CASE.sub)+')':'')+'.':'')+'</div></div>'
+   +'<div class="card" id="wa"></div>';drawWa()}
+let CASE={no:'',sub:''};
+function waNum(c){let d=String(c||'').replace(/\D/g,'');if(d.startsWith('0'))d='27'+d.slice(1);return d}
+function waText(no){const p=PEOPLE[0],first=p?String(p.full_name).split(' ')[0]:'';
+  return 'Hi '+first+', the Turnover Tax registration for '+APP.business_name+' has been submitted to SARS.\n\nCase number: '+no+'\n\nPlease forward any communication you receive from SARS to us, so we can deal with it.\n\nJohan Muller\nTutin Tax'}
+function drawWa(){const box=$('wa');if(!box)return;
+  if(!CASE.no){box.innerHTML='<h2>Message to the client</h2><div class="mut">Save the case number first.</div>';return}
+  box.innerHTML='<h2>Message to the client</h2><div class="mut" style="margin-bottom:8px">Nothing is sent from here. Check the number and text, then open WhatsApp and send it yourself.</div><div class="row"><label for="wn">WhatsApp number</label><input type="text" id="wn" value="'+esc(waNum(APP.cell||(PEOPLE[0]&&PEOPLE[0].cell)))+'"></div><textarea id="wt" style="width:100%;min-height:150px;margin-top:8px;font:inherit;padding:8px;border:1px solid #cbd5e1;border-radius:6px">'+esc(waText(CASE.no))+'</textarea><div style="margin-top:8px;display:flex;gap:8px"><button class="b" onclick="openWa()">Open WhatsApp</button><button class="g" onclick="cpWa(this)">Copy text</button></div>'}
+function openWa(){window.open('https://wa.me/'+waNum($('wn').value)+'?text='+encodeURIComponent($('wt').value),'_blank','noopener')}
+function cpWa(b){const v=$('wt').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).catch(()=>{$('wt').select();document.execCommand('copy')}).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy text',1200)})}
+async function saveCase(){const v=$('cn').value.trim();$('cnb').disabled=true;$('cnm').textContent='Saving…';
+  try{const r=await call({action:'case-save',caseNo:v});CASE={no:r.caseNo,sub:r.submitted};$('cnm').textContent='Saved on the assignment ('+r.submitted+').';drawWa()}catch(e){$('cnm').innerHTML='<span class="red">'+esc(e.message)+'</span>'}
+  $('cnb').disabled=false}
 (async()=>{
   if(EMBED)$('topbar').style.display='none';
   if(!ID0){$('msg').innerHTML='<span class="red">Open this page from a Turnover Tax assignment.</span>';return}
@@ -279,7 +293,8 @@ function s9(){
     try{const ud=(await udCall({action:'list'})).docs||{};PRAC={};if(ud.id)PRAC.id=ud.id;if(ud.selfie)PRAC.selfie=ud.selfie;if(ud.signature){const bl=await (await fetch(ud.signature.url)).blob();sigData=await new Promise(rs=>{const fr=new FileReader();fr.onload=()=>rs(fr.result);fr.readAsDataURL(bl)})}}catch(e){}
     $('msg').textContent='';$('ttl').textContent=APP.business_name||'Turnover Tax registration';
     ['tt01','certid','poa','other'].forEach(()=>{});
-    done[2]=!!OUT.tt01;done[4]=!!OUT.poa;done[5]=!!OUT.tppoa;done[6]=!!OUT.letter;done[7]=!!OUT.other;done[3]=PEOPLE.length>0&&PEOPLE.every(p=>OUT['certid-'+p.id.slice(0,8)]);
+    done[2]=!!OUT.tt01;done[4]=!!OUT.poa;done[5]=!!OUT.tppoa;try{const c=await call({action:'case-get'});CASE={no:c.caseNo||'',sub:c.submitted||''}}catch(e){}
+    done[6]=!!OUT.letter;done[7]=!!OUT.other;done[3]=PEOPLE.length>0&&PEOPLE.every(p=>OUT['certid-'+p.id.slice(0,8)]);
     go(0)
   }catch(e){$('msg').innerHTML='<span class="red">'+esc(e.message)+'</span>'}
 })();
