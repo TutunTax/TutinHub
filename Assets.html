@@ -332,7 +332,7 @@
           <div class="form-group"><label>Financial Year End (MM-DD)</label><input id="s-fyend" type="text" placeholder="02-28 or 03-31"></div>
           <div class="form-group"><label>Current Year</label><input id="s-yr" type="number"></div>
           <div class="form-group"><label>Tax Rate (%)</label><input id="s-taxrate" type="number" step="0.1"></div>
-          <div class="form-group"><label>Capitalisation Threshold (R)</label><input id="s-threshold" type="number"><div style="font-size:10px;color:var(--text3);margin-top:3px;">Assets costing less than this are written off in full (down to R1) in the month of acquisition. Leave blank or 0 to switch off.</div></div>
+          <div class="form-group"><label>Capitalisation Threshold (R)</label><input id="s-threshold" type="number"></div>
           <div class="form-group"><label>Prepared by</label><input id="s-prep" type="text"></div>
           <div class="form-group"><label>Reviewed by</label><input id="s-review" type="text"></div>
           <button class="btn btn-primary" onclick="saveSettings()">Save Settings</button>
@@ -362,10 +362,9 @@
       <div class="card-body">
         <div class="form-group" style="max-width:280px;margin-bottom:16px;">
           <label>Accounting System</label>
-          <select id="s-accsys" onchange="_attachTbList()">
+          <select id="s-accsys">
             <option value="sage">Sage 200 / Sage One</option>
             <option value="qbo">QuickBooks Online</option>
-            <option value="tb">TutinBooks only</option>
             <option value="generic">Generic (CSV)</option>
           </select>
         </div>
@@ -798,8 +797,11 @@ function _rawAccumDeprForFY(asset, fyYear) {
   if (db && db.ledger) {
     const opening = (db.openings || {})[asset.id] || 0;
     const assetLedger = db.ledger[asset.id] || {};
-    if (opening > 0 || Object.keys(assetLedger).length > 0) {
-      const startFY = parseInt((db.meta || {}).firstLedgerFY || 2023);
+    const _ledStartFY = parseInt((db.meta || {}).firstLedgerFY || 2023);
+    // Years before the first ledger year have no ledger to sum — fall through
+    // to the stored yearly history instead of returning 0.
+    if (fyYear >= _ledStartFY && (opening > 0 || Object.keys(assetLedger).length > 0)) {
+      const startFY = _ledStartFY;
       const closedYears = (db.closedYears || []);
 
       // Sum every FY from the first ledger year through fyYear via
@@ -812,6 +814,14 @@ function _rawAccumDeprForFY(asset, fyYear) {
       // even for a year that's only partially posted (e.g. only March of
       // the new FY has been locked so far).
       let total = opening;
+      // No explicit opening balance: the first ledger year opens at the
+      // closing accumulated depreciation held in the stored yearly history
+      // for the year before it (otherwise earlier years' depreciation
+      // would vanish from every ledger-year figure).
+      if (!(opening > 0)) {
+        const _h = ((db.yearlyHistory || {})[String(startFY - 1)] || {})[asset.id];
+        if (_h && typeof _h.accumDepr === 'number') total = _h.accumDepr;
+      }
       for (let yr = startFY; yr <= fyYear; yr++) {
         // Skip a closed year with no ledger data at all — treat as no movement
         if (closedYears.includes(yr) && !assetLedger[String(yr)]) continue;
@@ -859,13 +869,6 @@ function _calcAccumFormula(asset, fyYear) {
   // base and drifted from the monthly figures for any freshly-added asset
   // still on the pure-formula path.)
   const base = cost - residual;
-  const _thr2 = parseFloat((db && db.client || {}).capitalThreshold) || 0;
-  if (_thr2 > 0 && cost < _thr2) {
-    const _ad = new Date(asset.acquisitionDate);
-    const _em = parseFYEnd().endMonth;
-    const _fyEnd = new Date(fyYear, _em - 1, new Date(fyYear, _em, 0).getDate());
-    return new Date(_ad.getFullYear(), _ad.getMonth(), 1) > _fyEnd ? 0 : Math.max(0, Math.round((cost - Math.max(residual, 1)) * 100) / 100);
-  }
   const monthly = base * rate / 12;
   const acqDate = new Date(asset.acquisitionDate);
   const acqDay = acqDate.getDate();
@@ -1143,9 +1146,6 @@ function _calcMonthlyFormula(asset, fyYear) {
     ? new Date(acqDate.getFullYear(), acqDate.getMonth(), 1)
     : new Date(acqDate.getFullYear(), acqDate.getMonth() + 1, 1);
 
-  const _thr = parseFloat((db && db.client || {}).capitalThreshold) || 0;
-  const writeOffAtAcq = _thr > 0 && cost < _thr;
-
   // Opening accum at start of this FY
   let runningAccum = getAccumDeprForFY(asset, fyYear - 1);
   const results = [];
@@ -1157,12 +1157,6 @@ function _calcMonthlyFormula(asset, fyYear) {
     const monthEnd   = fyMonthEndDate(fyYear, monthAbbr);
     const monthStart = new Date(monthEnd.getFullYear(), monthEnd.getMonth(), 1);
 
-    // Below the capitalisation threshold: written off in full (down to the
-    // residual / R1 floor) in the month of acquisition — no day-of-month rule.
-    if (writeOffAtAcq) {
-      const acqMonthStart = new Date(acqDate.getFullYear(), acqDate.getMonth(), 1);
-      if (monthStart < acqMonthStart) { results.push(0); continue; }
-    } else
     if (monthStart < deprStart) { results.push(0); continue; }
     if (asset.disposed && asset.disposalDate && new Date(asset.disposalDate) < monthStart) {
       results.push(0); continue;
@@ -1170,7 +1164,7 @@ function _calcMonthlyFormula(asset, fyYear) {
     // Stop when BV has reached residual (floor)
     if (cost - runningAccum <= floor) { results.push(0); continue; }
 
-    let amt = writeOffAtAcq ? (cost - floor) - runningAccum : monthlyDepr;
+    let amt = monthlyDepr;
     // Don't depreciate below residual
     const remaining = (cost - floor) - runningAccum;
     if (amt > remaining) amt = Math.max(0, Math.round(remaining * 10000) / 10000);
@@ -2427,8 +2421,7 @@ function renderMonthlyConfirmations(fyYear) {
     </div>`;
   });
   html += '</div>';
-  const _mcb = document.getElementById('monthly-confirm-body');
-  if (_mcb) _mcb.innerHTML = html;
+  document.getElementById('monthly-confirm-body').innerHTML = html;
 }
 
 /** Post & Lock a month — shows preview modal before committing */
@@ -2487,7 +2480,6 @@ function postAndLockMonth(fyYear, month) {
       Click any amount to edit it for this month only. Formula continues unchanged next month.
     </div>
     <div style="max-height:360px;overflow-y:auto;">${buildTableHtml()}</div>
-    <div id="jnl-tb" style="margin-top:12px;font-size:11px;color:var(--text2);">Checking TutinBooks…</div>
     <div style="margin-top:10px;">
       <label style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:var(--text2);">
         Journal Reference</label>
@@ -2501,7 +2493,6 @@ function postAndLockMonth(fyYear, month) {
 
   modalBg.classList.add('open');
   window._journalModalState = { fyYear, month, idx, lines, savedBody, savedFooter };
-  _tbPreview(fyYear, month);
 }
 
 function _updateJournalTotal() {
@@ -2543,27 +2534,9 @@ function _exportJournalCSV(fyYear, month, idx) {
   showToast(`✓ CSV downloaded`, 'green');
 }
 
-async function _confirmPostAndLock(fyYear, month, idx) {
-  const st = window._journalModalState || {};
-  const { lines } = st;
-  if (st.busy) return;
+function _confirmPostAndLock(fyYear, month, idx) {
+  const { lines, savedBody, savedFooter } = window._journalModalState || {};
   const ref = document.getElementById('jnl-ref-input')?.value || '';
-  const tbOn = !!document.getElementById('jnl-tb-post')?.checked && !!st.tb;
-  if (tbOn) {
-    const by = {};
-    (lines || []).forEach(l => { by[l.groupId] = (by[l.groupId] || 0) + (parseFloat(l.amount) || 0); });
-    const prow = Object.keys(by).map(gid => { const a = _grpAccts(gid); return { exp: a.exp, acc: a.acc, amount: Math.round(by[gid] * 100) / 100 }; }).filter(r => r.amount > 0);
-    st.busy = true;
-    try {
-      const r = await Tutin.sb.rpc('ar_post', { p_client: curClientId, p_fy: fyYear, p_ym: st.tb.ym, p_date: st.tb.date, p_ref: ref || ('AR-' + st.tb.ym.replace('-', '')), p_rows: prow });
-      if (r.error) throw new Error(r.error.message);
-      delete _tbInfoCache[curClientId + '|' + fyYear];
-    } catch (e) {
-      st.busy = false;
-      alert('TutinBooks did not accept the journal, so the month was NOT locked.\n\n' + e.message);
-      return;
-    }
-  }
 
   // Restore modal
   _cancelJournalModal();
@@ -2595,26 +2568,17 @@ async function _confirmPostAndLock(fyYear, month, idx) {
 
   _clearCache();
   _markDirty();
-  showToast(`✓ ${month} ${fyYear} posted and locked` + (tbOn ? ' · journal posted to TutinBooks' : ''), 'green');
+  showToast(`✓ ${month} ${fyYear} posted and locked`, 'green');
   renderDashboard();
   renderMonthlyConfirmations(fyYear);
   renderDashboard();
 }
 
 /** Unlock a posted month — removes ledger entries for that month index */
-async function unlockMonth(fyYear, month) {
-  if (!confirm(`Unlock ${month} ${fyYear}? This will allow recalculation of this month.\n\nIf this month's journal was posted to TutinBooks from the register, it is removed from TutinBooks as well.`)) return;
+function unlockMonth(fyYear, month) {
+  if (!confirm(`Unlock ${month} ${fyYear}? This will allow recalculation of this month.`)) return;
   const idx = FY_MONTHS.indexOf(month);
   if (idx < 0) return;
-  let removed = 0;
-  try {
-    if (curClientId && typeof Tutin !== 'undefined') {
-      const r = await Tutin.sb.rpc('ar_unpost', { p_client: curClientId, p_fy: fyYear, p_ym: _ymOf(fyMonthEndDate(fyYear, month)) });
-      if (r.error) throw new Error(r.error.message);
-      removed = r.data || 0;
-      if (removed) delete _tbInfoCache[curClientId + '|' + fyYear];
-    }
-  } catch (e) { alert('The TutinBooks journal could not be removed, so the month stays locked.\n\n' + e.message); return; }
 
   // Remove the stored month value from each asset's ledger
   const assets = db.assets || [];
@@ -2630,7 +2594,7 @@ async function unlockMonth(fyYear, month) {
 
   _clearCache();
   _markDirty();
-  showToast(`${month} ${fyYear} unlocked` + (removed ? ' · TutinBooks journal removed' : ''), '');
+  showToast(`${month} ${fyYear} unlocked`, '');
   renderMonthlyConfirmations(fyYear);
   renderDashboard();
 }
@@ -3191,7 +3155,7 @@ function renderSettings() {
   document.getElementById('s-fyend').value = c.fyEnd||'02-28';
   document.getElementById('s-yr').value = c.currentYear||2027;
   document.getElementById('s-taxrate').value = c.taxRate||27;
-  document.getElementById('s-threshold').value = (c.capitalThreshold ?? 5000);
+  document.getElementById('s-threshold').value = c.capitalThreshold||5000;
   document.getElementById('s-prep').value = c.preparedBy||'';
   document.getElementById('s-review').value = c.reviewer||'';
   document.getElementById('s-notes').value = c.notes||'';
@@ -3208,7 +3172,7 @@ function saveSettings() {
   db.client.fyEnd = document.getElementById('s-fyend').value;
   db.client.currentYear = parseInt(document.getElementById('s-yr').value);
   db.client.taxRate = parseFloat(document.getElementById('s-taxrate').value);
-  db.client.capitalThreshold = parseFloat(document.getElementById('s-threshold').value) || 0;
+  db.client.capitalThreshold = parseFloat(document.getElementById('s-threshold').value);
   db.client.preparedBy = document.getElementById('s-prep').value;
   db.client.reviewer = document.getElementById('s-review').value;
   document.getElementById('hdr-client').textContent = db.client.name;
@@ -3254,7 +3218,6 @@ function renderAccountingSettings() {
         placeholder="Asset Disposal"></td>
     </tr>`;
   }).join('');
-  _attachTbList();
 }
 
 function saveAccountingSettings() {
@@ -3275,135 +3238,6 @@ function saveAccountingSettings() {
 }
 
 // ═══════════════════════════════════════════════════════
-// TUTINBOOKS LINK  (post monthly depreciation journals, reconcile)
-// ═══════════════════════════════════════════════════════
-const _tbInfoCache = {};
-async function _tbInfo(fy, force) {
-  if (!curClientId || typeof Tutin === 'undefined') return null;
-  const k = curClientId + '|' + fy;
-  if (!force && _tbInfoCache[k]) return _tbInfoCache[k];
-  const r = await Tutin.sb.rpc('ar_tb_info', { p_client: curClientId, p_fy: fy });
-  if (r.error) throw new Error(r.error.message);
-  _tbInfoCache[k] = r.data; return r.data;
-}
-function _ymOf(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
-function _isoOf(d) { return _ymOf(d) + '-' + String(d.getDate()).padStart(2, '0'); }
-function _escA(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
-function _grpAccts(gid) {
-  const ac = ((db.client && db.client.accounts) || {})[gid] || {};
-  return { exp: (ac.deprExpense || '').trim(), acc: (ac.accumDepr || '').trim(), cost: (ac.assetCost || '').trim() };
-}
-async function _attachTbList() {
-  try {
-    let dl = document.getElementById('tb-accts');
-    if (!dl) { dl = document.createElement('datalist'); dl.id = 'tb-accts'; document.body.appendChild(dl); }
-    const tbl = document.getElementById('s-accounts-table');
-    let hint = document.getElementById('s-tb-hint');
-    if (!hint && tbl) {
-      hint = document.createElement('div'); hint.id = 's-tb-hint';
-      hint.style.cssText = 'font-size:11px;color:var(--text3);margin-top:8px;';
-      tbl.parentNode.appendChild(hint);
-    }
-    const sysSel = document.getElementById('s-accsys');
-    const sys = (sysSel && sysSel.value) || (db.client && db.client.accountingSystem) || 'sage';
-    // QuickBooks clients: take the account names from the QuickBooks chart loaded in Bill Review
-    if (sys === 'qbo') {
-      let list = [];
-      if (curClientId && typeof Tutin !== 'undefined') {
-        const r = await Tutin.sb.from('client_accounts').select('account_name,account_type').eq('client_id', curClientId).order('account_name');
-        if (r.error) throw new Error(r.error.message);
-        list = r.data || [];
-      }
-      dl.innerHTML = list.map(a => `<option value="${_escA(a.account_name)}">${_escA(a.account_type || '')}</option>`).join('');
-      document.querySelectorAll('#s-accounts-body input').forEach(i => i.setAttribute('list', 'tb-accts'));
-      if (hint) hint.textContent = list.length
-        ? 'These boxes take the exact account names from this client\'s QuickBooks chart of accounts (' + list.length + ' accounts, loaded in Bill Review): start typing to pick one.'
-        : 'No QuickBooks chart of accounts is loaded for this client yet. Load it in Bill Review, on the Chart of accounts tab.';
-      return;
-    }
-    const fy = parseInt(db.client && db.client.currentYear) || new Date().getFullYear();
-    let info = await _tbInfo(fy);
-    if (!info || !info.book_id) info = await _tbInfo(fy - 1);
-    if (!info || !info.book_id) { dl.innerHTML = ''; if (hint) hint.textContent = ''; return; }
-    dl.innerHTML = (info.accounts || []).map(a => `<option value="${_escA(a.name)}">${_escA(a.cat)}</option>`).join('');
-    document.querySelectorAll('#s-accounts-body input').forEach(i => i.setAttribute('list', 'tb-accts'));
-    if (hint) hint.textContent = 'These boxes also take the exact account names from TutinBooks (' + (info.book_name || '') + '): start typing to pick one. Posting depreciation to TutinBooks uses the Depreciation Expense and Accumulated Depreciation accounts.';
-  } catch (e) { console.warn('Account list', e); }
-}
-
-/** Fill the TutinBooks section of the Post & Lock window. */
-async function _tbPreview(fyYear, month) {
-  const box = document.getElementById('jnl-tb'); const st = window._journalModalState;
-  if (!box || !st) return;
-  const d = fyMonthEndDate(fyYear, month), ym = _ymOf(d);
-  st.tb = { ym, date: _isoOf(d) };
-  const note = (c, t) => `<div style="padding:8px 10px;border-radius:4px;background:${c};font-size:11px;line-height:1.5;">${t}</div>`;
-  let info;
-  try { info = await _tbInfo(fyYear, true); }
-  catch (e) { box.innerHTML = note('var(--surface)', 'Could not read TutinBooks (' + _escA(e.message) + '). The month can still be locked here.'); return; }
-  if (!info || !info.book_id) { box.innerHTML = note('var(--surface)', 'There is no TutinBooks book for FY' + fyYear + ', so this month will only be locked in the register.'); return; }
-  const names = new Set((info.accounts || []).map(a => a.name));
-  const posted = {};
-  (info.posted || []).forEach(p => { if (p.ym === ym) posted[p.acct] = (posted[p.acct] || 0) + Number(p.net); });
-  const viaAR = (info.ar_txns || []).includes('ar-' + fyYear + '-' + ym);
-  const by = {};
-  (st.lines || []).forEach(l => { by[l.groupId] = (by[l.groupId] || 0) + (parseFloat(l.amount) || 0); });
-  const gname = {}; (db.groups || []).forEach(g => { gname[g.id] = g.name; });
-  let allOk = true, tbTotal = 0, rows = '';
-  Object.keys(by).forEach(gid => {
-    const a = _grpAccts(gid), amt = by[gid];
-    const missing = !a.exp || !a.acc || !names.has(a.exp) || !names.has(a.acc);
-    if (missing) allOk = false;
-    const inTb = posted[a.exp] || 0; tbTotal += inTb;
-    rows += `<tr><td>${_escA(gname[gid] || gid)}</td><td class="r">${fmt(amt)}</td><td class="r">${fmt(inTb)}</td>
-      <td style="color:${missing ? 'var(--red)' : 'var(--green)'};">${missing ? 'Account not set up' : '✓'}</td></tr>`;
-  });
-  if (!rows) { box.innerHTML = note('var(--surface)', 'No depreciation this month, so nothing to post to TutinBooks.'); return; }
-  let msg = '', checked = false, disabled = false;
-  if (!allOk) { disabled = true; msg = 'Set the TutinBooks account names for the groups marked above in Settings, under Accounting System &amp; Journal Accounts. Until then this month can only be locked in the register.'; }
-  else if (viaAR) { disabled = true; msg = 'This month was already posted to TutinBooks from the register.'; }
-  else if (tbTotal > 0.005) { msg = 'TutinBooks already has R ' + fmt(tbTotal) + ' depreciation in this month (from an import or an earlier journal). Posting again would double it, so posting is switched off. You can still lock the month.'; }
-  else { checked = true; }
-  box.innerHTML = `<div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.3px;color:var(--text2);margin-bottom:4px;">TutinBooks</div>
-    <table class="journal-tbl" style="width:100%;margin-bottom:6px;"><thead><tr><th>Group</th><th class="r">Register</th><th class="r">Already in TutinBooks</th><th></th></tr></thead><tbody>${rows}</tbody></table>
-    <label style="display:flex;gap:6px;align-items:flex-start;font-size:12px;${disabled ? 'opacity:.6;' : ''}">
-      <input type="checkbox" id="jnl-tb-post" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''} style="margin-top:2px;width:auto;">
-      <span>Post this journal to TutinBooks (${_escA(info.book_name || '')}), dated ${st.tb.date}</span></label>
-    ${msg ? '<div style="margin-top:6px;font-size:11px;color:var(--text2);">' + msg + '</div>' : ''}`;
-}
-
-/** Closing cost and accumulated depreciation per group for a FY, kept in the database so TutinBooks can compare its PPE note. */
-function _snapRows(fy) {
-  const end = _isoOf(getFYBoundaries(fy).fyEndDate);
-  return (db.groups || []).map(g => {
-    const as = (db.assets || []).filter(a => a.groupId === g.id && a.acquisitionDate && a.acquisitionDate <= end &&
-      !(a.disposed && (!a.disposalDate || a.disposalDate <= end)));
-    const cost = as.reduce((s, a) => s + (a.cost || 0), 0);
-    const accum = as.reduce((s, a) => s + (getAccumDeprForFY(a, fy) || 0), 0);
-    const open = as.reduce((s, a) => s + (getAccumDeprForFY(a, fy - 1) || 0), 0);
-    const ac = _grpAccts(g.id);
-    const r2 = n => Math.round(n * 100) / 100;
-    return { group_id: g.id, group_name: g.name, cost: r2(cost), accum: r2(accum), expense: r2(accum - open), cost_acct: ac.cost, accum_acct: ac.acc, exp_acct: ac.exp };
-  });
-}
-const _snapSent = {};
-async function _pushSnapshots() {
-  try {
-    if (!db || !curClientId || typeof Tutin === 'undefined') return;
-    const cy = parseInt(db.client && db.client.currentYear) || 0; if (!cy) return;
-    const sel = parseInt((document.getElementById('dash-year') || {}).value) || 0;
-    for (const fy of [...new Set([cy, cy - 1, sel].filter(Boolean))]) {
-      const rows = _snapRows(fy);
-      if (!rows.some(r => r.cost || r.accum)) continue;
-      const j = JSON.stringify(rows), k = curClientId + '|' + fy;
-      if (_snapSent[k] === j) continue;
-      const r = await Tutin.sb.rpc('ar_snapshot_save', { p_client: curClientId, p_fy: fy, p_rows: rows });
-      if (!r.error) _snapSent[k] = j;
-    }
-  } catch (e) { console.warn('snapshot', e); }
-}
-
-// ═══════════════════════════════════════════════════════
 // JOURNAL CSV GENERATORS
 // ═══════════════════════════════════════════════════════
 
@@ -3413,12 +3247,13 @@ function _buildJournalCSV(rows, sys) {
   // For Sage: ONE line per entry — debit account + affecting account (contra implied)
   // Only include Debit rows; Sage handles the credit via Affecting Account
   if (sys === 'qbo') {
-    // QBO: only these headings are accepted by the QuickBooks journal import
-    const header = 'Date,Reference Number,Account,Description,Debit,Credit,Name';
+    // QBO: Date,Journal No,Currency,Memo,Account,Debits,Credits,Description,Name,Location,Class
+    const header = 'Date,Journal No,Currency,Memo,Account,Debits,Credits,Description,Name,Location,Class';
     const lines  = rows.map(r => {
       const debit  = r.dc === 'Debit'  ? r.amount.toFixed(2) : '';
       const credit = r.dc === 'Credit' ? r.amount.toFixed(2) : '';
-      return [r.date, r.ref, r.account, r.desc, debit, credit, ''].map(v=>`"${v}"`).join(',');
+      return [r.date, r.ref, 'ZAR', r.affecting||'', r.account,
+              debit, credit, r.desc, '', '', ''].map(v=>`"${v}"`).join(',');
     });
     return header + '\n' + lines.join('\n');
   } else {
@@ -3443,7 +3278,9 @@ function _downloadDeprJournalCSV(fyYear, month, ref) {
   const calYr    = fyB.calYearOf(month);
   const mo       = ALL_MONTHS_NUM[month];
   const lastDay  = new Date(calYr, mo, 0).getDate();
-  const dateStr  = `${lastDay}/${String(mo).padStart(2,'0')}/${calYr}`;
+  const dateStr  = sys === 'qbo'
+    ? `${String(mo).padStart(2,'0')}/${lastDay}/${calYr}`
+    : `${lastDay}/${String(mo).padStart(2,'0')}/${calYr}`;
   const idx      = FY_MONTHS.indexOf(month);
 
   // Sum per group
@@ -3514,7 +3351,7 @@ function generateDisposalJournal() {
   let dateStr = dispDate;
   if (dispDate) {
     const [yr,mo,dy] = dispDate.split('-');
-    dateStr = `${dy}/${mo}/${yr}`;
+    dateStr = sys==='qbo' ? `${mo}/${dy}/${yr}` : `${dy}/${mo}/${yr}`;
   }
 
   const ref        = `DISP-${a.id.toUpperCase()}`;
@@ -4035,7 +3872,7 @@ async function openCurrent() {
     if (R.asset_settings.length) {
       const d = AssetStore.fromRows(R);
       _rows = AssetStore.toRows(id, d);      // baseline: what is already stored
-      _processLoadedData(d, cl); setTimeout(_pushSnapshots, 800);
+      _processLoadedData(d, cl);
     } else {
       _rows = null;                          // nothing stored yet: first save writes everything
       _processLoadedData(blankRegister(cl.name, cl), cl); showTab('settings');
@@ -4049,7 +3886,7 @@ async function saveClient() {
   _saving = true; _setSaveState('Saving…');
   try {
     _rows = await AssetStore.save(Tutin.sb, curClientId, db, _rows);
-    _lastSaved = json; _markClean(); _setSaveState('Saved'); _pushSnapshots();
+    _lastSaved = json; _markClean(); _setSaveState('Saved');
   } catch (e) { _setSaveState('Not saved — will retry'); console.error(e); }
   _saving = false;
 }
