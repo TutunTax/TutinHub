@@ -81,7 +81,8 @@ const sb=Tutin.sb;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const linkify=s=>esc(s).replace(/(https?:\/\/[^\s<]+)/g,u=>'<a href="'+u+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+(/\.csv\b|file=/.test(u)?'Open file':u)+'</a>');
-const totLink=a=>{const m=String(a.current_note||'').match(/application ([0-9a-f]{8}-[0-9a-f-]{27})/);return ((a.title||'').indexOf('Register for Turnover Tax')===0&&m)?'<div class="full"><a class="p" style="display:inline-block;padding:9px 14px;border-radius:6px;background:#840811;color:#fff;font-weight:600;text-decoration:none" href="TotRegister.html?id='+m[1]+'">Open guided registration</a></div>':''};
+const totId=a=>{const m=String(a.current_note||'').match(/application ([0-9a-f]{8}-[0-9a-f-]{27})/);return ((a.title||'').indexOf('Register for Turnover Tax')===0&&m)?m[1]:null};
+const totFrame=a=>{const t=totId(a);return t?'<div class="full" style="margin:-4px -8px 4px"><iframe src="TotRegister.html?embed=1&id='+t+'" style="width:100%;height:82vh;border:1px solid #e3e6ec;border-radius:8px;background:#fff"></iframe></div>':''};
 const noteLinks=s=>{const m=String(s||'').match(/https?:\/\/[^\s<]+/g);return m?'<div class="full" style="font-size:13px">'+m.map(u=>'<a href="'+esc(u)+'" target="_blank" rel="noopener">'+(/\.csv\b|file=/.test(u)?'Open file':esc(u))+'</a>').join(' · ')+'</div>':''};
 const CATS=['IRP6','ITR14','ITR12','EMP201','EMP501','VAT201','COIDA','CIPC','Audit','Bookkeeping','Payroll','Secretarial','Compliance','Internal','Other'];
 const STATUSES=['Not Started','In Progress','Waiting','Complete'];
@@ -221,10 +222,11 @@ $('pane').addEventListener('click',e=>{const r=e.target.closest('[data-a]');if(r
 function opts(l,sel){return l.map(o=>{const a=Array.isArray(o)?o:[o,o];return '<option value="'+esc(a[0])+'"'+(String(a[0])===String(sel)?' selected':'')+'>'+esc(a[1])+'</option>'}).join('')}
 function openDetail(id){
   const a=ASN.find(x=>x.id===id);if(!a)return;
+  $('md').style.width=totId(a)?'min(1280px,98vw)':'';
   const st=STEPS[id]||[],done=st.filter(s=>s.completed).length;
   const users=USERS.includes(a.assigned_to)||!a.assigned_to?USERS:USERS.concat([a.assigned_to]);
   const stepsHtml=st.length?'<div style="display:flex;justify-content:space-between;align-items:center"><b>'+done+' of '+st.length+' steps complete</b><button class="s" id="st-add">+ Add step</button></div><div class="pb"><div style="width:'+Math.round(done/st.length*100)+'%"></div></div>'+st.map(s=>'<div class="step"><input type="checkbox" data-st="'+s.id+'"'+(s.completed?' checked':'')+'><div><div class="'+(s.completed?'dn':'')+'">'+esc(s.step)+'</div>'+(s.instruction?'<div class="mut">'+esc(s.instruction)+'</div>':'')+(s.completed?'<div class="mut">✓ '+esc(s.completed_by||'')+' · '+esc(s.completed_date||'')+'</div>':'')+'</div></div>').join(''):'<div style="display:flex;justify-content:space-between;align-items:center"><span class="mut">No steps for this assignment.</span><button class="s" id="st-add">+ Add step</button></div>';
-  $('md').innerHTML='<div class="h">'+esc((a.assignment_ref?a.assignment_ref+' — ':'')+a.title)+'<div class="mut" style="font-weight:400">'+esc(cname(a.client_id))+'</div></div><div class="b">'+
+  $('md').innerHTML='<div class="h">'+esc((a.assignment_ref?a.assignment_ref+' — ':'')+a.title)+'<div class="mut" style="font-weight:400">'+esc(cname(a.client_id))+'</div></div><div class="b">'+totFrame(a)+
     '<div><label>Status</label><select id="a-status">'+opts(STATUSES,a.status)+'</select></div>'+
     '<div><label>Assigned to</label><select id="a-asg">'+opts([['','— Unassigned —']].concat(users),a.assigned_to||'')+'</select></div>'+
     '<div><label>Category</label><select id="a-cat">'+opts([['','—']].concat(CATS),a.category||'')+'</select></div>'+
@@ -232,7 +234,7 @@ function openDetail(id){
     '<div><label>Period</label><input type="text" id="a-per" value="'+esc(a.period||'')+'"></div>'+
     '<div><label>Waiting on</label><select id="a-wait">'+opts(WAITS.map(w=>[w,w||'— None —']),a.waiting_on||'')+'</select></div>'+
     '<div class="full"><label>Current note</label><textarea id="a-note">'+esc(a.current_note||'')+'</textarea></div>'+
-    noteLinks(a.current_note)+totLink(a)+
+    noteLinks(a.current_note)+
     (a.status==='Complete'?'<div class="full" style="color:#166534">✅ Completed '+esc(a.completed_date||'')+' by '+esc(a.completed_by||'')+'</div>':'')+
     '<div class="full" style="border-top:1px solid #e3e6ec;padding-top:12px" id="steps">'+stepsHtml+'</div>'+
     '<div class="full" id="st-form" style="display:none;background:#f8f9fb;border-radius:8px;padding:10px"><label>Step name</label><input type="text" id="st-name"><label style="margin-top:8px">Instruction (optional)</label><input type="text" id="st-ins"><div style="margin-top:8px"><button class="p s" id="st-save">Add step</button> <button class="s" id="st-x">Cancel</button></div></div>'+
