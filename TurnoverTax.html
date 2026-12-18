@@ -88,6 +88,7 @@ const PW={register:'Register',change_particulars:'Change particulars',file_retur
 const KIND={tppoa:'TPPOA',tt01:'TT01',id_copy:'ID copy'};
 let D=null,cur=null,view={list:[],i:0,names:[]};
 const pill=s=>'<span class="pill p-'+esc(s)+'">'+esc(ST[s]||s)+'</span>';
+const wa=p=>'https://wa.me/'+String(p||'').replace(/\D/g,'');
 const dt=s=>s?new Date(s).toLocaleDateString('en-ZA',{timeZone:'Africa/Johannesburg'}):'';
 const rand=c=>'R'+(Number(c||0)/100).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2});
 function tab(n){$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('v3').hidden=n!==3;$('t1').className=n===1?'on':'';$('t2').className=n===2?'on':'';$('t3').className=n===3?'on':'';if(n===3)loadLeads()}
@@ -105,7 +106,7 @@ async function loadLeads(){
 function drawLeads(){
   const f=$('lf').value,st=$('ls').value;
   const r=LL.filter(l=>(!f||(f==='met'?l.meeting_date:!l.meeting_date))&&(!st||l.status===st));
-  $('lrows').innerHTML=r.length?r.map(l=>'<tr style="cursor:pointer'+(l.id===lcur?';background:#faf3f3':'')+'" onclick="openLead(\''+l.id+'\')"><td>'+esc(l.name||l.phone)+(l.name?'<div class="mut">'+esc(l.phone)+'</div>':'')+'</td><td>'+esc(LS[l.status]||l.status)+'</td><td>'+(l.meeting_date?esc(dt(l.meeting_date+'T12:00:00')):'')+'</td><td>'+esc(ldt(l.first_contact_at))+'</td><td>'+esc(ldt(l.last_contact_at))+'</td><td>'+l.messages+'</td></tr>').join(''):'<tr><td colspan="6" class="mut">No leads.</td></tr>';
+  $('lrows').innerHTML=r.length?r.map(l=>'<tr style="cursor:pointer'+(l.id===lcur?';background:#faf3f3':'')+'" onclick="openLead(\''+l.id+'\')"><td>'+(l.name?esc(l.name)+'<div class="mut"><a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a></div>':'<a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a>')+'</td><td>'+esc(LS[l.status]||l.status)+'</td><td>'+(l.meeting_date?esc(dt(l.meeting_date+'T12:00:00')):'')+'</td><td>'+esc(ldt(l.first_contact_at))+'</td><td>'+esc(ldt(l.last_contact_at))+'</td><td>'+l.messages+'</td></tr>').join(''):'<tr><td colspan="6" class="mut">No leads.</td></tr>';
 }
 async function openLead(id,keep){
   lcur=id;if(!keep)drawLeads();
@@ -113,8 +114,9 @@ async function openLead(id,keep){
   const [pg,ms]=await Promise.all([
     Tutin.sb.from('lead_progress').select('*').eq('lead_id',id).order('created_at',{ascending:false}),
     Tutin.sb.from('lead_messages').select('sent_at,direction,body').eq('lead_id',id).order('sent_at')]);
+  if(pg.error||ms.error){$('ldet').innerHTML='<div class="card err">'+esc((pg.error||ms.error).message)+'</div>';return}
   const P=pg.data||[],M=ms.data||[];
-  $('ldet').innerHTML='<div class="card"><h2>'+esc(l.name||l.phone)+'</h2><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">'
+  $('ldet').innerHTML='<div class="card"><h2>'+esc(l.name||l.phone)+' <a href="'+wa(l.phone)+'" target="_blank" rel="noopener" style="font-size:13px;font-weight:400;margin-left:8px">Open in WhatsApp</a></h2><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">'
    +'<div><div class="mut">Name</div><input id="ln" value="'+esc(l.name||'')+'" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></div>'
    +'<div><div class="mut">Status</div><select id="lst">'+Object.keys(LS).map(k=>'<option value="'+k+'"'+(k===l.status?' selected':'')+'>'+LS[k]+'</option>').join('')+'</select></div>'
    +'<div><div class="mut">Meeting held on</div><input type="date" id="lm" value="'+esc(l.meeting_date||'')+'" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></div>'
@@ -123,6 +125,7 @@ async function openLead(id,keep){
    +'<div style="margin-top:8px">'+(P.length?P.map(p=>'<div style="padding:6px 0;border-bottom:1px solid #eef0f3"><span class="mut">'+esc(ldt(p.created_at))+(p.created_by?' · '+esc(p.created_by):'')+'</span><br>'+esc(p.note)+'</div>').join(''):'<div class="mut">No progress recorded yet.</div>')+'</div>'
    +'<h2 style="margin-top:16px">WhatsApp conversation</h2><div style="max-height:320px;overflow:auto;background:#f6f7f9;border-radius:8px;padding:8px">'
    +M.map(m=>'<div style="margin:6px 0;text-align:'+(m.direction==='out'?'right':'left')+'"><span style="display:inline-block;max-width:80%;padding:6px 10px;border-radius:10px;background:'+(m.direction==='out'?'#dcf8c6':'#fff')+';text-align:left;white-space:pre-wrap;word-break:break-word">'+esc(m.body)+'<div class="mut" style="font-size:11px">'+esc(ldt(m.sent_at))+'</div></span></div>').join('')+'</div></div>';
+  if(!keep)$('ldet').scrollIntoView({behavior:'smooth',block:'start'});
 }
 async function saveLead(){
   const q=await Tutin.sb.from('leads').update({name:$('ln').value.trim()||null,status:$('lst').value,meeting_date:$('lm').value||null,updated_at:new Date().toISOString()}).eq('id',lcur);
