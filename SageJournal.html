@@ -336,7 +336,7 @@ async function loadTX(file){
     }
     let haveNet=new Set();
     if(exIds.length)haveNet=new Set((await fetchAll(()=>sb.from('sj_run_netpay').select('run_id').in('run_id',exIds))).map(x=>x.run_id));
-    const status={};let nNew=0,nSame=0,nChg=0;
+    const status={};let nNew=0,nSame=0,nChg=0,nNetFill=0;
     for(const date of dates){
       const g=res.groups[date];
       if(!byDate[date]){
@@ -347,11 +347,12 @@ async function loadTX(file){
       const id=byDate[date],ed={},em={};
       eDepts.filter(x=>x.run_id===id).forEach(x=>{ed[x.dept]=Number(x.wages);em[x.dept]=Number(x.mibfa)});
       const edd=eDeds.filter(x=>x.run_id===id).map(x=>({emp:x.employee_name,type:x.ded_type,amt:Number(x.amount)}));
-      if(sigRun(ed,em,edd)===sigRun(g.depts,g.mibfa,g.deds)){status[date]='same';nSame++;if(!haveNet.has(id))await writeNetPay(id,g)}
+      if(sigRun(ed,em,edd)===sigRun(g.depts,g.mibfa,g.deds)){status[date]='same';nSame++}
       else{status[date]='changed';nChg++}
+      if(!haveNet.has(id)){await writeNetPay(id,g);nNetFill++}
     }
     IMP={status,groups:res.groups,msg:''};
-    let m='<div class="alert '+(nChg||res.unresolved.length?'warn':'ok')+'">'+dates.length+' pay dates in '+esc(file.name)+': <b>'+nNew+' new</b> saved, '+nSame+' already saved (skipped)'+(nChg?', <b>'+nChg+' changed</b> (see Replace below)':'')+'.';
+    let m='<div class="alert '+(nChg||res.unresolved.length?'warn':'ok')+'">'+dates.length+' pay dates in '+esc(file.name)+': <b>'+nNew+' new</b> saved, '+nSame+' already saved (skipped)'+(nChg?', <b>'+nChg+' changed</b> (see Replace below)':'')+'.'+(nNetFill?' Net pay saved for '+nNetFill+' existing pay dates.':'');
     if(res.unresolved.length)m+='<br>⚠ These department headings are not in the mapping, so their employees were left out: <b>'+res.unresolved.map(esc).join(', ')+'</b>.';
     IMP.msg=m+'</div>';
     await loadRuns();draw();
