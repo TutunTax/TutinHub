@@ -100,7 +100,7 @@ let sb=null,CID=null,FIXED=false,CLIENT='';
 let MAP={deptAccts:{},creditAccts:{},dedTypeAccts:{},wageCols:[],dedCols:[],coa:[],coaDate:'',mibfaMatch:true,affecting:'Payroll Clearing Account'};
 const ST={runId:null,runDate:null,runDateStr:null,empCount:0,depts:{},dedItems:[],creditTotals:{},deptContribs:{},mibfa:{},acctFiles:[],acctDate:'',lines:[]};
 let RUNS=[],TAB='import',MSG1='';
-let REC={glAll:null,glName:'',glAccount:'',groups:null,unpaid:[],msg:'',tried:false};
+let REC={glAll:null,glName:'',glAccount:'',weeks:null,msg:'',tried:false,filter:'all'};
 
 /* ════ LOADING ════ */
 async function loadBase(){
@@ -556,7 +556,7 @@ function reconcile(gl,np){
   for(const r of res)if(!r.flag&&r.g.amount>0)r.flag='none';
   return{rows:res,unpaid:free.filter(x=>!x.used).map(x=>x.n)};
 }
-const FLAG_TEXT={ok:'Matches SimplePay',name:'Amount matches a SimplePay line, but the payee name differs',amount:'Payee found in SimplePay, but the amount differs',none:'No SimplePay line for this payment',credit:'Credit on the account'};
+const FLAG_TEXT={ok:'Matches SimplePay',name:'Amount matches a SimplePay line, but the payee name differs',amount:'Payee found in SimplePay, but the amount differs',none:'No SimplePay line for this payment',credit:'Credit on the account',unpaid:'No bank payment for this SimplePay net pay'};
 /*RECON-END*/
 
 /* ════ RECONCILE: flow ════ */
@@ -578,7 +578,7 @@ async function loadGL(file){
 }
 async function runRecon(){
   const net=await loadNetAll();
-  if(!net.length){REC.msg='<div class="alert err">No net pay is saved yet. Load the Transaction History on the Import tab first.</div>';REC.groups=null;draw();return}
+  if(!net.length){REC.msg='<div class="alert err">No net pay is saved yet. Load the Transaction History on the Import tab first.</div>';REC.weeks=null;draw();return}
   const gl=REC.glAll,dates=[...new Set(gl.map(l=>l.date))].sort(),glMin=dates[0],glMax=dates[dates.length-1];
   const free=net.map(n=>({n,used:false})),rows=[];
   for(const D of dates){
@@ -596,9 +596,7 @@ async function runRecon(){
     const rd=runDates[id];
     return dates.some(D=>dayDiff(rd,D)>=0&&dayDiff(rd,D)<=6)||(dayDiff(glMin,rd)>=-1&&dayDiff(rd,glMax)>=2);
   }));
-  REC.unpaid=free.filter(x=>!x.used&&covered.has(x.n.run_id)).map(x=>x.n);
-  const by={};rows.forEach(r=>(by[r.date]=by[r.date]||[]).push(r));
-  REC.groups=dates.map(d=>({date:d,rows:by[d]}));
+  REC.weeks=buildWeeks(rows,net,free.filter(x=>!x.used&&covered.has(x.n.run_id)).map(x=>x.n),covered);
   REC.msg='';draw();
   try{await saveRecon(rows,covered,glMax)}catch(e){toast('Could not save the reconciliation: '+(e.message||e),true)}
 }
@@ -617,6 +615,15 @@ async function saveRecon(rows,covered,glMax){
   const un=rows.filter(r=>!r.runId).length;
   toast('Reconciliation saved'+(un?' ('+un+' payments with no matching pay date were not saved)':''));
 }
+function buildWeeks(rows,net,unpaid,covered){
+  const by={},dateOf={};RUNS.forEach(r=>dateOf[r.id]=r.run_date);
+  const get=id=>by[id]||(by[id]={run_id:id,run_date:id==='none'?null:dateOf[id],rows:[],unpaid:[],spTotal:0,spCount:0});
+  rows.forEach(r=>get(r.runId||'none').rows.push(r));
+  covered.forEach(id=>get(id));
+  unpaid.forEach(n=>get(n.run_id).unpaid.push(n));
+  net.forEach(n=>{if(by[n.run_id]){by[n.run_id].spTotal=r2(by[n.run_id].spTotal+n.amount);by[n.run_id].spCount++}});
+  return Object.values(by).sort((a,b)=>(a.run_date||'9999').localeCompare(b.run_date||'9999'));
+}
 async function loadSavedRecon(){
   REC.tried=true;
   await loadRuns();
@@ -624,11 +631,9 @@ async function loadSavedRecon(){
   const gl=await fetchAll(()=>sb.from('sj_run_gl').select('run_id,gl_date,reference,description,amount,bank_account,netpay_id,flag').in('run_id',RUNS.map(r=>r.id)).order('gl_date'));
   if(!gl.length)return;
   const net=await loadNetAll(),byId={};net.forEach(n=>byId[n.id]=n);
-  const used=new Set(gl.map(x=>x.netpay_id).filter(Boolean)),reconRuns=new Set(RUNS.filter(r=>r.recon_date).map(r=>r.id));
-  const by={};
-  gl.forEach(x=>(by[x.gl_date]=by[x.gl_date]||[]).push({date:x.gl_date,ref:x.reference,desc:x.description,amount:Number(x.amount),flag:x.flag,np:x.netpay_id?byId[x.netpay_id]:null}));
-  REC.groups=Object.keys(by).sort().map(d=>({date:d,rows:by[d]}));
-  REC.unpaid=net.filter(n=>!used.has(n.id)&&reconRuns.has(n.run_id));
+  const used=new Set(gl.map(x=>x.netpay_id).filter(Boolean)),covered=new Set(RUNS.filter(r=>r.recon_date).map(r=>r.id));
+  const rows=gl.map(x=>({date:x.gl_date,ref:x.reference,desc:x.description,amount:Number(x.amount),flag:x.flag,np:x.netpay_id?byId[x.netpay_id]:null,runId:x.run_id}));
+  REC.weeks=buildWeeks(rows,net,net.filter(n=>!used.has(n.id)&&covered.has(n.run_id)),covered);
   REC.glAccount=gl[0].bank_account||'';
 }
 /* ════ SCREENS ════ */
@@ -726,24 +731,40 @@ function htmlExport(){
   else btn='<span style="color:#b91c1c;font-weight:600">Download again? Only do this if it was NOT posted in Sage.</span> <button class="p" id="dl">Yes, download again</button> <button id="dlno">Cancel</button>';
   return '<div class="card"><h2>Export</h2><div class="mut">Pay run '+esc(ST.runDateStr)+'</div>'+warn+'<div class="alert ok">✅ Journal balances — debits '+fmtR(j.b.dr)+' = credits '+fmtR(j.b.cr)+' · '+(ST.lines.length+dedLines().length)+' lines</div><div class="csv" style="margin-top:12px">'+esc(csv.split('\n').slice(0,25).join('\n'))+'\n…</div><div class="row" style="margin-top:14px"><button id="back3">← Back</button><span class="sp"></span>'+btn+'</div></div>';
 }
-function resultCard(g){
-  const R=g.rows,pay=R.filter(r=>r.amount>0),tot=r2(R.reduce((a,r)=>a+r.amount,0)),bad=R.filter(r=>r.flag!=='ok');
-  const rows=R.slice().sort((a,b)=>(a.flag==='ok'?1:0)-(b.flag==='ok'?1:0));
-  return '<div class="card"><h2>Bank payments on '+dmy(g.date)+'</h2><div class="chips"><div class="chip"><small>Bank payments</small><b>'+pay.length+' · '+fmtR(tot)+'</b></div><div class="chip '+(bad.length?'bad':'good')+'"><small>To check</small><b>'+bad.length+'</b></div></div>'+
-    '<div style="overflow-x:auto"><table><thead><tr><th>Reference</th><th>Bank description</th><th class="n">Amount</th><th>Result</th><th>SimplePay net pay</th></tr></thead><tbody>'+
-    rows.map(r=>{const b=r.flag!=='ok';const n=r.np?esc(r.np.name)+' · pay date '+dmy(r.np.run_date)+' · '+fmtR(r.np.amount):'';return '<tr class="'+(b?'flag':'')+'"><td class="mut">'+esc(r.ref)+'</td><td>'+esc(r.desc)+'</td><td class="n">'+fmtR(r.amount)+'</td><td>'+(b?'<b style="color:#b91c1c">':'<span style="color:#15803d">')+esc(FLAG_TEXT[r.flag]||r.flag)+(b?'</b>':'</span>')+'</td><td class="mut">'+n+'</td></tr>'}).join('')+
-    '</tbody></table></div></div>';
+function weekRows(w){
+  const out=w.rows.map(r=>({bank:r,ok:r.flag==='ok'}));
+  w.unpaid.forEach(n=>out.push({sp:n,ok:false}));
+  return out;
+}
+function weekCard(w){
+  const all=weekRows(w),f=REC.filter;
+  const list=all.filter(x=>f==='all'||(f==='ok'?x.ok:!x.ok)).sort((a,b)=>(a.ok?1:0)-(b.ok?1:0));
+  const bankTot=r2(w.rows.reduce((a,r)=>a+r.amount,0)),diff=r2(bankTot-w.spTotal),bad=all.filter(x=>!x.ok).length;
+  const dts=[...new Set(w.rows.map(r=>r.date))].sort().map(dmy).join(', ');
+  const title=w.run_date?'Pay date '+dmy(w.run_date)+(dts?' · bank payments '+dts:''):'Bank payments with no matching pay date';
+  let h='<div class="card"><h2>'+esc(title)+'</h2><div class="chips">'+
+    '<div class="chip"><small>SimplePay net pay</small><b>'+w.spCount+' · '+fmtR(w.spTotal)+'</b></div>'+
+    '<div class="chip"><small>Bank payments</small><b>'+w.rows.filter(r=>r.amount>0).length+' · '+fmtR(bankTot)+'</b></div>'+
+    '<div class="chip '+(Math.abs(diff)<0.005?'good':'bad')+'"><small>Difference (bank − SimplePay)</small><b>'+fmtR(diff)+'</b></div>'+
+    '<div class="chip '+(bad?'bad':'good')+'"><small>To check</small><b>'+bad+'</b></div></div>';
+  if(list.length)h+='<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Reference</th><th>Bank description</th><th class="n">Bank amount</th><th>Result</th><th>SimplePay net pay</th></tr></thead><tbody>'+
+    list.map(x=>{
+      if(x.bank){const r=x.bank,b=!x.ok;const n=r.np?esc(r.np.name)+' · '+fmtR(r.np.amount):'';return '<tr class="'+(b?'flag':'')+'"><td>'+dmy(r.date)+'</td><td class="mut">'+esc(r.ref)+'</td><td>'+esc(r.desc)+'</td><td class="n">'+fmtR(r.amount)+'</td><td>'+(b?'<b style="color:#b91c1c">':'<span style="color:#15803d">')+esc(FLAG_TEXT[r.flag]||r.flag)+(b?'</b>':'</span>')+'</td><td class="mut">'+n+'</td></tr>'}
+      return '<tr class="flag"><td></td><td></td><td></td><td></td><td><b style="color:#b91c1c">'+esc(FLAG_TEXT.unpaid)+'</b></td><td class="mut">'+esc(x.sp.name)+' · '+fmtR(x.sp.amount)+'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+  else h+='<div class="mut">Nothing to show with this filter.</div>';
+  return h+'</div>';
 }
 function htmlRecon(){
-  const have=REC.glAll||(REC.groups&&REC.groups.length);
-  let h='<div class="card"><h2>Reconcile the bank payments</h2><div class="mut" style="margin-bottom:12px">Load the Sage account transactions of the net pay account, for any period. Every bank payment is matched against the net pay saved from the Transaction History, and the result is saved against each pay date.</div>'+
+  const have=REC.glAll||(REC.weeks&&REC.weeks.length);
+  let h='<div class="card"><h2>Reconcile the bank payments</h2><div class="mut" style="margin-bottom:12px">Load the Sage account transactions of the net pay account, for any period. Every bank payment is matched against the net pay saved from the Transaction History, and the result is saved against each pay date. Load the file again after correcting Sage and the differences update.</div>'+
     '<div class="zones"><div class="zone '+(REC.glAll?'loaded':'')+'" data-z="fgl"><b>Sage account transactions</b><div class="mut">Account Transactions Report · .xls</div><div class="st">'+esc(REC.glAll?'✓ '+REC.glName+(REC.glAccount?' · '+REC.glAccount:'')+' · '+REC.glAll.length+' lines':(have?'Showing the last saved reconciliation. Load a file to redo it.':'Choose a file'))+'</div><input type="file" id="fgl" accept=".xls,.html,.htm" class="hide"></div></div>'+(REC.msg||'')+'</div>';
-  if(!REC.groups||!REC.groups.length)return h;
-  const allRows=REC.groups.flatMap(g=>g.rows),bad=allRows.filter(r=>r.flag!=='ok').length;
-  h+='<div class="card"><div class="chips"><div class="chip"><small>Bank payments</small><b>'+allRows.filter(r=>r.amount>0).length+' · '+fmtR(r2(allRows.reduce((a,r)=>a+r.amount,0)))+'</b></div><div class="chip '+(bad?'bad':'good')+'"><small>Bank payments to check</small><b>'+bad+'</b></div><div class="chip '+(REC.unpaid.length?'bad':'good')+'"><small>SimplePay net pay not paid</small><b>'+REC.unpaid.length+'</b></div></div></div>';
-  h+=REC.groups.map(resultCard).join('');
-  if(REC.unpaid.length)h+='<div class="card"><h2>SimplePay net pay with no bank payment</h2><div style="overflow-x:auto"><table><thead><tr><th>Pay date</th><th>Employee</th><th class="n">Net pay</th></tr></thead><tbody>'+REC.unpaid.slice().sort((a,b)=>a.run_date.localeCompare(b.run_date)).map(n=>'<tr class="flag"><td>'+dmy(n.run_date)+'</td><td>'+esc(n.name)+'</td><td class="n">'+fmtR(n.amount)+'</td></tr>').join('')+'</tbody></table></div></div>';
-  return h;
+  if(!REC.weeks||!REC.weeks.length)return h;
+  const ws=REC.weeks,bank=r2(ws.reduce((a,w)=>a+w.rows.reduce((x,r)=>x+r.amount,0),0)),sp=r2(ws.reduce((a,w)=>a+w.spTotal,0)),diff=r2(bank-sp),bad=ws.reduce((a,w)=>a+weekRows(w).filter(x=>!x.ok).length,0);
+  const fb=(k,t)=>'<button class="s'+(REC.filter===k?' p':'')+'" data-filter="'+k+'">'+t+'</button>';
+  h+='<div class="card"><div class="chips"><div class="chip"><small>SimplePay net pay</small><b>'+fmtR(sp)+'</b></div><div class="chip"><small>Bank payments</small><b>'+fmtR(bank)+'</b></div><div class="chip '+(Math.abs(diff)<0.005?'good':'bad')+'"><small>Difference</small><b>'+fmtR(diff)+'</b></div><div class="chip '+(bad?'bad':'good')+'"><small>To check</small><b>'+bad+'</b></div></div>'+
+    '<div class="row" style="margin-top:8px"><span class="mut">Show:</span>'+fb('all','All')+fb('ok','Matches')+fb('bad','Does not match')+'</div></div>';
+  return h+ws.map(weekCard).join('');
 }
 
 /* ════ EVENTS ════ */
@@ -759,6 +780,7 @@ document.addEventListener('click',async e=>{
   if(t.id==='next2'||t.id==='back3')return show('review');
   if(t.id==='back2')return show('mapping');
   if(t.id==='next3')return show('export');
+  if(t.dataset&&t.dataset.filter){REC.filter=t.dataset.filter;return draw()}
   if(t.id==='dlask'){EXPCONF=true;return draw()}
   if(t.id==='dlno'){EXPCONF=false;return draw()}
   if(t.id==='dl')return doDownload();
@@ -819,7 +841,7 @@ function loadCOA(file){
 async function boot(cid){
   CID=cid;
   Object.assign(ST,{status:'draft',exportedAt:null,runId:null,runDate:null,runDateStr:null,empCount:0,depts:{},dedItems:[],creditTotals:{},deptContribs:{},mibfa:{},acctFiles:[],acctDate:'',lines:[],txInfo:''});
-  Object.assign(REC,{glAll:null,glName:'',groups:null,unpaid:[],msg:'',tried:false});MSG1='';IMP={status:{},msg:''};TAB='import';
+  Object.assign(REC,{glAll:null,glName:'',weeks:null,msg:'',tried:false,filter:'all'});MSG1='';IMP={status:{},msg:''};TAB='import';
   if(!CID){$('pane').innerHTML='<div class="empty">Open this app from a client\'s Apps tab in the Hub.</div>';$('cl').textContent='';drawTabs();return}
   try{
     const ok=await loadBase();
