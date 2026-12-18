@@ -129,6 +129,11 @@ function getCOA(){return MAP.coa}
 async function loadRuns(){
   const r=await sb.from('sj_runs').select('id,run_date,emp_count,status,recon_date').eq('client_id',CID).order('run_date',{ascending:false}).limit(80);
   RUNS=dbok(r)||[];
+  if(RUNS.length){
+    const c=dbok(await sb.from('sj_run_credits').select('run_id').in('run_id',RUNS.map(x=>x.id)).limit(5000));
+    const has=new Set(c.map(x=>x.run_id));
+    RUNS.forEach(x=>x.hasAcct=has.has(x.id));
+  }
 }
 async function mapSave(kind,key,account){
   try{dbok(await sb.from('sj_map').upsert({client_id:CID,kind,key,account},{onConflict:'client_id,kind,key'}))}
@@ -220,38 +225,41 @@ function suggestAcct(empName,type){
   const match=coa.find(a=>{const al=a.toLowerCase();return(al.includes('staff loan')||al.includes('loan'))&&(al.includes(surname)||(first.length>2&&al.includes(first)))});
   return match||MAP.dedTypeAccts[type]||'';
 }
+function rowDate(v){
+  if(typeof v==='number'&&v>40000&&v<60000)return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);
+  const m=String(v||'').match(/\d{4}-\d{2}-\d{2}/);return m?m[0]:null;
+}
+// Reads a Transaction History grouped by department. One result per pay date found in the file.
 function parseTX(rows){
-  let dateStr=null,runDate=null,empCount=0;
-  for(let i=0;i<Math.min(8,rows.length);i++){
-    const c0=String(rows[i][0]||'').trim(),c1=String(rows[i][1]||'').trim();
-    if(c0==='Period:'){const all=c1.match(/\d{4}-\d{2}-\d{2}/g);const m=all?[null,all[all.length-1]]:null;if(m){dateStr=m[1];runDate=new Date(dateStr+'T12:00:00')}}
-    if(c0==='Number of employees:'){const n=parseInt(c1);if(n>0)empCount=n}
-  }
+  let periodText='';
+  for(let i=0;i<Math.min(8,rows.length);i++)if(String(rows[i][0]||'').trim()==='Period:')periodText=String(rows[i][1]||'').trim();
   const SKIP=new Set(['Transaction History Report','Period:','Number of employees:','Employee','Date','SUB TOTAL','TOTAL','']);
   const wageCols=new Set(MAP.wageCols),dedCols=new Set(MAP.dedCols);
-  const depts={},mibfa={},deds=[];
-  let curDept=null,headers=null;
+  const groups={},unres=new Set();
+  let curDept=null,headers=null,flat=false;
   for(let ri=0;ri<rows.length;ri++){
-    const row=rows[ri];
-    const c0=String(row[0]||'').trim();
+    const row=rows[ri],c0=String(row[0]||'').trim();
     if(c0==='TOTAL')break;
     if(c0==='SUB TOTAL'){curDept=null;headers=null;continue}
     if(c0==='Employee'){headers=[];for(let ci=0;ci<Math.max(row.length,200);ci++)headers.push(String(row[ci]||'').trim());continue}
     if(SKIP.has(c0)||ri<4)continue;
-    if(headers&&curDept&&c0&&(String(row[1]||'').match(/\d{4}-\d{2}-\d{2}/)||(typeof row[1]==='number'&&row[1]>40000&&row[1]<60000))){
+    const date=rowDate(row[1]);
+    if(headers&&c0&&date){
+      if(!curDept){flat=true;continue}
       const vals={};
       headers.forEach((h,ci)=>{if(!h)return;const cell=(ci<row.length)?row[ci]:'';const raw=String(cell===undefined||cell===null?'':cell).replace(/[,\s]/g,'');const n=parseFloat(raw);vals[h]=isNaN(n)?0:n});
+      const g=groups[date]||(groups[date]={date,depts:{},mibfa:{},deds:[],emps:new Set()});
+      g.emps.add(c0);
       let wage=0;for(const col of wageCols)wage+=vals[col]||0;
-      depts[curDept]=r2((depts[curDept]||0)+wage);
+      g.depts[curDept]=r2((g.depts[curDept]||0)+wage);
       let mib=0;for(const h of Object.keys(vals))if(h.startsWith('MIBFA'))mib+=vals[h]||0;
-      if(mib)mibfa[curDept]=r2((mibfa[curDept]||0)+mib);
-      for(const col of dedCols){const v=vals[col]||0;if(v>0)deds.push({emp:c0,type:col,dept:curDept,amt:r2(v),acct:MAP.dedTypeAccts[col]||''})}
+      if(mib)g.mibfa[curDept]=r2((g.mibfa[curDept]||0)+mib);
+      for(const col of dedCols){const v=vals[col]||0;if(v>0)g.deds.push({emp:c0,type:col,dept:curDept,amt:r2(v),acct:MAP.dedTypeAccts[col]||suggestAcct(c0,col)})}
       continue;
     }
-    if(c0&&!headers){curDept=resolveDept(c0);if(curDept&&!depts[curDept])depts[curDept]=0}
+    if(c0&&!headers){curDept=resolveDept(c0);if(!curDept)unres.add(c0)}
   }
-  deds.forEach(d=>{if(!d.acct)d.acct=suggestAcct(d.emp,d.type)});
-  return{dateStr,runDate,empCount,depts,deds,mibfa};
+  return{periodText,groups,flat,unresolved:[...unres]};
 }
 /* ════ PARSE: SimplePay Accounting Info (credits and employer contributions) ════ */
 function parseAcct(rows){
@@ -285,81 +293,116 @@ function parseAcct(rows){
 }
 
 /* ════ IMPORT ════ */
+var IMP={status:{},msg:''};
+function sigRun(depts,mibfa,deds){
+  const d=[...new Set(Object.keys(depts).concat(Object.keys(mibfa)))].filter(k=>(depts[k]||0)||(mibfa[k]||0)).sort().map(k=>k+':'+r2(depts[k]||0)+':'+r2(mibfa[k]||0));
+  const x=deds.map(e=>e.emp+'|'+e.type+'|'+r2(e.amt)).sort();
+  return d.join(';')+'#'+x.join(';');
+}
+async function writeRunData(id,g,oldContribs){
+  const names=[...new Set(Object.keys(g.depts).concat(Object.keys(g.mibfa),Object.keys(oldContribs||{})))];
+  const rows=names.map(d=>{const c=(oldContribs&&oldContribs[d])||{};return{run_id:id,dept:d,wages:g.depts[d]||0,mibfa:g.mibfa[d]||0,sdl_employer:c.sdl||0,uif_employer:c.uif||0,pf_employer:c.pf||0}});
+  if(rows.length)dbok(await sb.from('sj_run_depts').insert(rows));
+  const dd=[],ss=[];
+  g.deds.forEach((d,i)=>{const did=uuid();dd.push({id:did,run_id:id,employee_name:d.emp,ded_type:d.type,dept:d.dept,amount:d.amt,sort:i});ss.push({deduction_id:did,account:d.acct||null,amount:d.amt,sort:0})});
+  if(dd.length){dbok(await sb.from('sj_run_deductions').insert(dd));dbok(await sb.from('sj_run_splits').insert(ss))}
+}
 async function loadTX(file){
   if(!file)return;
   try{
     const rows=await xlsxTo2D(file);
-    let result;
-    try{result=parseTX(rows)}catch(pe){throw new Error('Parser error: '+pe.message)}
-    if(!result.runDate)throw new Error('Could not find the pay run date. Confirm this is the Transaction History report.');
-    const deptCount=Object.keys(result.depts).length,total=Object.values(result.depts).reduce((a,b)=>a+b,0);
-    if(deptCount===0)throw new Error('Found 0 departments and R0 wages ('+result.empCount+' employees). The file may be from a different report type.');
-    await window.__tutinFlush();
-    ST.runId=null;ST.runDate=result.runDate;ST.runDateStr=result.dateStr;ST.empCount=result.empCount;ST.depts=result.depts;ST.dedItems=result.deds;ST.mibfa=result.mibfa||{};
-    REC.result=null;REC.np=null;REC.glAll=null;
-    // a saved run for this date already holds the Accounting figures: reuse them
-    if(!Object.keys(ST.creditTotals).length||ST.acctDate!==ST.runDateStr){
-      const ex=await sb.from('sj_runs').select('id').eq('client_id',CID).eq('run_date',ST.runDateStr).maybeSingle();
-      if(ex.data){
-        const [cr,dp]=await Promise.all([sb.from('sj_run_credits').select('*').eq('run_id',ex.data.id),sb.from('sj_run_depts').select('*').eq('run_id',ex.data.id)]);
-        if(dbok(cr).length){
-          ST.creditTotals={};ST.deptContribs={};
-          for(const c of dbok(cr))ST.creditTotals[c.category]=Number(c.amount);
-          for(const d of dbok(dp)){const c={};if(Number(d.sdl_employer))c['SDL - Employer']=Number(d.sdl_employer);if(Number(d.uif_employer))c['UIF - Employer']=Number(d.uif_employer);if(Number(d.pf_employer))c['Provident Fund - Employer']=Number(d.pf_employer);if(Object.keys(c).length)ST.deptContribs[d.dept]=c}
-          ST.acctDate=ST.runDateStr;ST.acctFiles=[];
-        }
-      }
+    const res=parseTX(rows);
+    const dates=Object.keys(res.groups).sort();
+    if(!dates.length){
+      if(res.flat)throw new Error('This Transaction History has no department headings, so the wages cannot be split per department. In SimplePay, export the report grouped by department.');
+      throw new Error('No pay lines found. Confirm this is the Transaction History report, exported grouped by department.');
     }
-    MSG1='';ST.txName=file.name;ST.txInfo='✓ '+file.name+' · '+result.dateStr+' · '+result.empCount+' employees · '+deptCount+' depts · '+fmtR(total)+' wages';
-    drawHead();checkReady();if(TAB==='import')draw();
-    maybeSave();
-  }catch(err){MSG1='<div class="alert err">❌ '+esc(err.message)+'</div>';if(TAB==='import')draw()}
+    await window.__tutinFlush();
+    const ex=dbok(await sb.from('sj_runs').select('id,run_date').eq('client_id',CID).in('run_date',dates));
+    const exIds=ex.map(x=>x.id),byDate={};ex.forEach(x=>byDate[x.run_date]=x.id);
+    let eDepts=[],eDeds=[];
+    if(exIds.length){
+      eDepts=dbok(await sb.from('sj_run_depts').select('run_id,dept,wages,mibfa').in('run_id',exIds).limit(5000));
+      eDeds=dbok(await sb.from('sj_run_deductions').select('run_id,employee_name,ded_type,amount').in('run_id',exIds).limit(5000));
+    }
+    const status={};let nNew=0,nSame=0,nChg=0;
+    for(const date of dates){
+      const g=res.groups[date];
+      if(!byDate[date]){
+        const run=dbok(await sb.from('sj_runs').insert({client_id:CID,run_date:date,emp_count:g.emps.size}).select('id').single());
+        await writeRunData(run.id,g,null);
+        status[date]='new';nNew++;continue;
+      }
+      const id=byDate[date],ed={},em={};
+      eDepts.filter(x=>x.run_id===id).forEach(x=>{ed[x.dept]=Number(x.wages);em[x.dept]=Number(x.mibfa)});
+      const edd=eDeds.filter(x=>x.run_id===id).map(x=>({emp:x.employee_name,type:x.ded_type,amt:Number(x.amount)}));
+      if(sigRun(ed,em,edd)===sigRun(g.depts,g.mibfa,g.deds)){status[date]='same';nSame++}
+      else{status[date]='changed';nChg++}
+    }
+    IMP={status,groups:res.groups,msg:''};
+    let m='<div class="alert '+(nChg||res.unresolved.length?'warn':'ok')+'">'+dates.length+' pay dates in '+esc(file.name)+': <b>'+nNew+' new</b> saved, '+nSame+' already saved (skipped)'+(nChg?', <b>'+nChg+' changed</b> (see Replace below)':'')+'.';
+    if(res.unresolved.length)m+='<br>⚠ These department headings are not in the mapping, so their employees were left out: <b>'+res.unresolved.map(esc).join(', ')+'</b>.';
+    IMP.msg=m+'</div>';
+    await loadRuns();draw();
+  }catch(err){IMP.msg='<div class="alert err">❌ '+esc(err.message)+'</div>';draw()}
+}
+async function replaceRun(date){
+  const g=IMP.groups&&IMP.groups[date],run=RUNS.find(r=>r.run_date===date);
+  if(!g||!run)return;
+  try{
+    const old=dbok(await sb.from('sj_run_depts').select('dept,sdl_employer,uif_employer,pf_employer').eq('run_id',run.id));
+    const oc={};old.forEach(x=>oc[x.dept]={sdl:Number(x.sdl_employer),uif:Number(x.uif_employer),pf:Number(x.pf_employer)});
+    dbok(await sb.from('sj_run_depts').delete().eq('run_id',run.id));
+    dbok(await sb.from('sj_run_deductions').delete().eq('run_id',run.id));
+    await writeRunData(run.id,g,oc);
+    dbok(await sb.from('sj_runs').update({emp_count:g.emps.size,status:'draft',exported_at:null,updated_at:new Date().toISOString()}).eq('id',run.id));
+    if(ST.runId===run.id)Object.assign(ST,{runId:null,runDateStr:null,runDate:null,depts:{},creditTotals:{},dedItems:[],mibfa:{},deptContribs:{}});
+    IMP.status[date]='same';await loadRuns();draw();toast('Pay date '+dmy(date)+' replaced');
+  }catch(e){toast('Could not replace: '+(e.message||e),true)}
 }
 async function loadAcct(files){
   const list=files&&files.length!==undefined?Array.from(files):(files?[files]:[]);
   if(!list.length)return;
   try{
+    const by={};
     for(const file of list){
-      const rows=await xlsxTo2D(file);
-      const result=parseAcct(rows);
+      const result=parseAcct(await xlsxTo2D(file));
       if(!Object.keys(result.credits).length)throw new Error(file.name+': no credit data found. Is this the Accounting Info report?');
-      const entry={name:file.name,date:result.dateStr||'',credits:result.credits,deptContribs:result.deptContribs||{}};
-      const sig=JSON.stringify([entry.credits,entry.deptContribs]);
-      if(!ST.acctFiles||!ST.acctFiles.length||ST.acctFiles[0].date!==entry.date)ST.acctFiles=[entry];
-      else if(ST.acctFiles.some(f=>JSON.stringify([f.credits,f.deptContribs])===sig))continue;
-      else{const k=ST.acctFiles.findIndex(f=>f.name===entry.name);if(k>=0)ST.acctFiles[k]=entry;else ST.acctFiles.push(entry)}
+      if(!result.dateStr)throw new Error(file.name+': could not find the pay run date.');
+      const e={name:file.name,credits:result.credits,deptContribs:result.deptContribs||{}},sig=JSON.stringify([e.credits,e.deptContribs]);
+      const l=by[result.dateStr]=by[result.dateStr]||[];
+      if(!l.some(x=>JSON.stringify([x.credits,x.deptContribs])===sig))l.push(e);
     }
-    applyAcctFiles();
-  }catch(err){MSG1='<div class="alert err">❌ Accounting Report: '+esc(err.message)+'</div>';if(TAB==='import')draw()}
-}
-function applyAcctFiles(){
-  const credits={},contribs={};
-  for(const f of ST.acctFiles){
-    for(const[c,v]of Object.entries(f.credits))credits[c]=r2((credits[c]||0)+v);
-    for(const[d,cats]of Object.entries(f.deptContribs)){if(!contribs[d])contribs[d]={};for(const[c,v]of Object.entries(cats))contribs[d][c]=r2((contribs[d][c]||0)+v)}
-  }
-  ST.creditTotals=credits;ST.deptContribs=contribs;ST.acctDate=ST.acctFiles[0].date;
-  MSG1='';checkReady();if(TAB==='import')draw();maybeSave();
-}
-function removeAcct(i){
-  ST.acctFiles.splice(i,1);
-  if(ST.acctFiles.length){applyAcctFiles();return}
-  ST.creditTotals={};ST.deptContribs={};ST.acctDate='';checkReady();draw();
+    const done=[],missing=[];
+    for(const date of Object.keys(by).sort()){
+      const run=RUNS.find(r=>r.run_date===date);
+      if(!run){missing.push(date);continue}
+      const credits={},contribs={};
+      for(const f of by[date]){
+        for(const[c,v]of Object.entries(f.credits))credits[c]=r2((credits[c]||0)+v);
+        for(const[d,cats]of Object.entries(f.deptContribs)){const o=contribs[d]=contribs[d]||{};for(const[c,v]of Object.entries(cats))o[c]=r2((o[c]||0)+v)}
+      }
+      await window.__tutinFlush();
+      dbok(await sb.from('sj_run_credits').delete().eq('run_id',run.id));
+      dbok(await sb.from('sj_run_credits').insert(Object.entries(credits).map(([category,amount])=>({run_id:run.id,category,amount}))));
+      const old=dbok(await sb.from('sj_run_depts').select('dept,wages,mibfa').eq('run_id',run.id));
+      const names=[...new Set(old.map(x=>x.dept).concat(Object.keys(contribs)))];
+      const rows=names.map(d=>{const o=old.find(x=>x.dept===d)||{},c=contribs[d]||{};return{run_id:run.id,dept:d,wages:Number(o.wages||0),mibfa:Number(o.mibfa||0),sdl_employer:c['SDL - Employer']||0,uif_employer:c['UIF - Employer']||0,pf_employer:c['Provident Fund - Employer']||0}});
+      dbok(await sb.from('sj_run_depts').delete().eq('run_id',run.id));
+      if(rows.length)dbok(await sb.from('sj_run_depts').insert(rows));
+      if(ST.runId===run.id)Object.assign(ST,{runId:null,runDateStr:null,runDate:null,depts:{},creditTotals:{},dedItems:[],mibfa:{},deptContribs:{}});
+      done.push(date);
+    }
+    await loadRuns();
+    IMP.msg=(IMP.msg||'')+(done.length?'<div class="alert ok">Accounting report loaded for '+done.map(dmy).join(', ')+'.</div>':'')+(missing.length?'<div class="alert err">No Transaction History is saved for '+missing.map(dmy).join(', ')+'. Load the Transaction History first.</div>':'');
+    draw();
+  }catch(err){IMP.msg='<div class="alert err">❌ Accounting Report: '+esc(err.message)+'</div>';draw()}
 }
 function readyState(){
-  const hasTX=!!(ST.runDate&&Object.keys(ST.depts).length),hasCr=!!Object.keys(ST.creditTotals).length;
-  const mismatch=hasTX&&hasCr&&ST.acctDate&&ST.runDateStr&&ST.acctDate!==ST.runDateStr;
-  return{hasTX,hasCr,mismatch,ok:hasTX&&hasCr&&!mismatch};
+  const hasTX=!!(ST.runId&&Object.keys(ST.depts).length),hasCr=!!Object.keys(ST.creditTotals).length;
+  return{hasTX,hasCr,mismatch:false,ok:hasTX&&hasCr};
 }
-function maybeSave(){if(readyState().ok)queueSave()}
-function checkReady(){
-  const s=readyState(),tx=ST.runDateStr||'';
-  if(!s.hasTX&&!s.hasCr)MSG1=MSG1&&MSG1.includes('err')?MSG1:'';
-  else if(s.hasTX&&!s.hasCr)MSG1='<div class="alert warn">📊 Transaction History loaded ✓ — still need the Accounting Report for pay run '+esc(tx)+'</div>';
-  else if(!s.hasTX&&s.hasCr)MSG1='<div class="alert warn">🧾 Accounting data ready ('+esc(ST.acctDate)+') ✓ — still need the Transaction History Report</div>';
-  else if(s.mismatch)MSG1='<div class="alert err">⚠️ DATE MISMATCH — Transaction History is for <b>'+esc(tx)+'</b> but the Accounting Report is for <b>'+esc(ST.acctDate)+'</b>. Upload the Accounting Report for <b>'+esc(tx)+'</b>.</div>';
-  else MSG1='<div class="alert ok">✅ Both reports ready · pay run '+esc(tx)+' · '+ST.empCount+' employees · saved</div>';
-}
+function checkReady(){}
 
 /* ════ JOURNAL ════ */
 const DEBIT_DED=new Set(['Reimbursement (custom)','Staff Purchase Reimbursement (custom)']);
@@ -636,16 +679,16 @@ function zone(id,cls,title,desc,status,multi,extra){
   return '<div class="zone '+cls+'" data-z="'+id+'"><b>'+title+'</b><div class="mut">'+desc+'</div><div class="st">'+esc(status)+'</div>'+(extra||'')+'<input type="file" id="'+id+'" accept=".xlsx"'+(multi?' multiple':'')+' class="hide"></div>';
 }
 function htmlImport(){
-  const s=readyState();
-  const txCls=s.hasTX?'loaded':'',txSt=s.hasTX?(ST.txInfo||('✓ Saved run · '+ST.runDateStr+' · '+ST.empCount+' employees')):'Not loaded';
-  const acList=(ST.acctFiles||[]).map((f,i)=>'<div class="row" style="justify-content:space-between;margin-top:6px;font-size:12px"><span>'+esc(f.name)+' · '+esc(f.date)+'</span><button class="s" data-rm="'+i+'">✕</button></div>').join('');
-  const acCls=s.hasCr?(ST.acctFiles.length?'loaded':'stored'):'',acSt=s.hasCr?('✓ '+ST.acctDate+(ST.acctFiles.length>1?' — '+ST.acctFiles.length+' pay runs added together':ST.acctFiles.length?'':' — from the saved run')):'Not loaded';
-  const runs=RUNS.length?'<table><thead><tr><th>Pay run ending</th><th class="n">Employees</th><th>Journal</th><th>Reconciled</th><th></th></tr></thead><tbody>'+RUNS.map(r=>'<tr><td><b>'+dmy(r.run_date)+'</b></td><td class="n">'+r.emp_count+'</td><td><span class="badge '+(r.status==='exported'?'g':'n')+'">'+(r.status==='exported'?'Exported':'Draft')+'</span></td><td>'+(r.recon_date?'<span class="badge g">'+dmy(r.recon_date)+'</span>':'<span class="mut">—</span>')+'</td><td style="text-align:right"><button class="s" data-open="'+r.id+'">Open</button></td></tr>').join('')+'</tbody></table>':'<div class="mut">No pay runs saved yet.</div>';
-  return '<div class="card"><h2>Load the SimplePay reports</h2><div class="mut" style="margin-bottom:12px">Both must be from the same pay run. The run is saved as soon as both are loaded.</div><div class="zones">'+
-    zone('f1',txCls,'Transaction History Report','SimplePay → Reports → Transaction History<br>Export as .xlsx',txSt,false)+
-    zone('f2',acCls,'Accounting Report(s)','SimplePay → Reports → Accounting Info<br>Export as .xlsx. Two pay runs on the same date? Select both files.',acSt,true,acList)+
-    '</div>'+MSG1+'<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="p" id="next1"'+(s.ok?'':' disabled')+'>Next: Mapping →</button></div></div>'+
-    '<div class="card"><h2>Saved pay runs</h2>'+runs+'</div>';
+  const rows=RUNS.map(r=>{
+    const st=IMP.status[r.run_date];
+    const tx=st==='new'?'<span class="badge g">New</span>':st==='same'?'<span class="badge n">Already saved</span>':st==='changed'?'<span class="badge a">Changed</span> <button class="s" data-replace="'+r.run_date+'">Replace</button>':'<span class="badge n">Saved</span>';
+    return '<tr><td><b>'+dmy(r.run_date)+'</b></td><td class="n">'+r.emp_count+'</td><td>'+tx+'</td><td>'+(r.hasAcct?'<span class="badge g">Loaded</span>':'<span class="badge r">Missing</span>')+'</td><td><span class="badge '+(r.status==='exported'?'g':'n')+'">'+(r.status==='exported'?'Exported':'Draft')+'</span></td><td>'+(r.recon_date?'<span class="badge g">'+dmy(r.recon_date)+'</span>':'<span class="mut">—</span>')+'</td><td style="text-align:right"><button class="s" data-open="'+r.id+'"'+(r.hasAcct?'':' disabled title="Load the Accounting report for this pay date first"')+'>Open</button></td></tr>';
+  }).join('');
+  return '<div class="card"><h2>Load the SimplePay reports</h2><div class="mut" style="margin-bottom:12px">The Transaction History (grouped by department) can cover any period. It is split by pay date, and dates already saved are skipped. Load the Accounting report for each pay date you want to journal; reports selected together for the same date are added together.</div><div class="zones">'+
+    zone('f1','','Transaction History Report','SimplePay → Reports → Transaction History, grouped by department<br>Export as .xlsx','Choose a file',false)+
+    zone('f2','','Accounting Report(s)','SimplePay → Reports → Accounting Info<br>Export as .xlsx. Select several files to load several pay dates.','Choose one or more files',true)+
+    '</div>'+(IMP.msg||'')+'</div>'+
+    '<div class="card"><h2>Pay dates</h2>'+(RUNS.length?'<div style="overflow-x:auto"><table><thead><tr><th>Pay date</th><th class="n">Employees</th><th>Transaction History</th><th>Accounting report</th><th>Journal</th><th>Reconciled</th><th></th></tr></thead><tbody>'+rows+'</tbody></table></div>':'<div class="mut">No pay dates saved yet.</div>')+'</div>';
 }
 function htmlMapping(){
   const sec=(title,desc,obj,kind)=>{
@@ -737,11 +780,10 @@ document.addEventListener('click',async e=>{
   const t=e.target;
   if(t.closest('[data-t]'))return show(t.closest('[data-t]').dataset.t);
   const z=t.closest('.zone');
-  if(z&&!t.closest('[data-rm]')&&!t.closest('input')){const f=$(z.dataset.z);if(f)f.click();return}
-  if(t.closest('[data-rm]'))return removeAcct(+t.closest('[data-rm]').dataset.rm);
+  if(z&&!t.closest('input')){const f=$(z.dataset.z);if(f)f.click();return}
+  if(t.closest('[data-replace]'))return replaceRun(t.closest('[data-replace]').dataset.replace);
   if(t.closest('[data-open]'))return openRun(t.closest('[data-open]').dataset.open).catch(err=>toast('Could not open the run: '+(err.message||err),true));
-  if(t.id==='next1')return show('mapping');
-  if(t.id==='back1')return show('import');
+    if(t.id==='back1')return show('import');
   if(t.id==='next2'||t.id==='back3')return show('review');
   if(t.id==='back2')return show('mapping');
   if(t.id==='next3')return show('export');
@@ -805,7 +847,7 @@ function loadCOA(file){
 async function boot(cid){
   CID=cid;
   Object.assign(ST,{runId:null,runDate:null,runDateStr:null,empCount:0,depts:{},dedItems:[],creditTotals:{},deptContribs:{},mibfa:{},acctFiles:[],acctDate:'',lines:[],txInfo:''});
-  Object.assign(REC,{np:null,glAll:null,result:null,msg:'',dates:[],date:'',month:false,reports:[],groups:[]});MSG1='';TAB='import';
+  Object.assign(REC,{np:null,glAll:null,result:null,msg:'',dates:[],date:'',month:false,reports:[],groups:[]});MSG1='';IMP={status:{},msg:''};TAB='import';
   if(!CID){$('pane').innerHTML='<div class="empty">Open this app from a client\'s Apps tab in the Hub.</div>';$('cl').textContent='';drawTabs();return}
   try{
     const ok=await loadBase();
