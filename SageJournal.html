@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sage Payroll Journal — Tutin</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%}
+body{font-family:Inter,'Segoe UI',system-ui,sans-serif;margin:0;background:#f4f6f8;color:#1d2433;font-size:14px;display:flex;flex-direction:column}
+button,select,input{font:inherit}
+button{cursor:pointer;border-radius:7px;border:1px solid #d1d5db;background:#fff;padding:7px 14px;color:#1d2433}
+button.p{background:#840811;color:#fff;border-color:#840811;font-weight:600}
+button.s{padding:4px 10px;font-size:13px}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=text],input[type=number]{padding:7px 9px;border:1px solid #d1d5db;border-radius:6px;background:#fff;color:#1d2433;min-width:0}
+#hd{background:#fff;border-bottom:1px solid #e3e6ec;padding:14px 24px 0}
+#hd h1{margin:0;font-size:22px}
+#hd .meta{color:#5b6475;font-size:13px;margin-top:3px;display:flex;gap:18px;flex-wrap:wrap}
+.tabs{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}
+.tab{padding:10px 16px;cursor:pointer;color:#5b6475;border-bottom:3px solid transparent;font-weight:600}
+.tab.on{color:#840811;border-bottom-color:#840811}
+#pane{flex:1;overflow:auto;padding:16px 24px 60px}
+.card{background:#fff;border:1px solid #e3e6ec;border-radius:10px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 4px;font-size:15px;color:#840811}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.mut{color:#6b7280;font-size:12px}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#6b7280;padding:8px 10px;border-bottom:1px solid #e3e6ec;background:#fafafa;white-space:nowrap}
+td{padding:6px 10px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.zones{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:800px){.zones{grid-template-columns:1fr}}
+.zone{border:2px dashed #d1d5db;border-radius:10px;padding:22px 14px;text-align:center;cursor:pointer;background:#fff}
+.zone:hover,.zone.drag{border-color:#840811;background:#fdf6f6}
+.zone.loaded{border-color:#16a34a;border-style:solid;background:#f3fbf6}
+.zone.stored{border-color:#9ca3af;border-style:solid}
+.zone b{display:block;font-size:14px;margin-bottom:3px}
+.zone .st{font-size:12px;margin-top:6px;color:#6b7280;word-break:break-word}
+.zone.loaded .st{color:#15803d}
+.alert{padding:9px 14px;border-radius:7px;font-size:13px;margin-top:12px}
+.alert.ok{background:#ecfdf3;border:1px solid #bbf7d0;color:#166534}
+.alert.warn{background:#fffbeb;border:1px solid #fde68a;color:#92400e}
+.alert.err{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 4px}
+.chip{padding:8px 14px;border-radius:8px;border:1px solid #e5e7eb;background:#f3f4f6}
+.chip small{display:block;font-size:10px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;opacity:.7}
+.chip b{font-size:16px;font-variant-numeric:tabular-nums}
+.chip.bad{background:#fee2e2;border-color:#fecaca}.chip.good{background:#dcfce7;border-color:#bbf7d0}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:11px;font-weight:700}
+.badge.g{background:#dcfce7;color:#166534}.badge.n{background:#eef0f4;color:#4b5563}.badge.r{background:#fee2e2;color:#991b1b}.badge.a{background:#fef3c7;color:#92400e}
+.sec{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#6b7280;padding:14px 0 6px;border-bottom:1px solid #e3e6ec;margin-bottom:8px}
+.mrow{display:flex;align-items:center;gap:8px;padding:6px 10px;background:#fafafa;border:1px solid #e5e7eb;border-radius:6px}
+.mrow .k{flex:0 0 210px;font-size:12px;color:#4b5563;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrow input{flex:1}
+.mgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:1000px){.mgrid{grid-template-columns:1fr}}
+.dbox{border:1px solid #e5e7eb;border-radius:7px;margin-bottom:8px;overflow:hidden;background:#fafafa}
+.dhead{display:flex;align-items:center;gap:12px;padding:8px 12px;border-bottom:1px solid #e5e7eb;background:#fff}
+.srow{display:grid;grid-template-columns:1fr 110px auto;gap:8px;align-items:center;padding:6px 12px}
+.srow input{width:100%}
+.sv{padding:4px 12px;font-size:12px;border-top:1px solid #e5e7eb}
+tr.flag td{background:#fef2f2}
+tr.warnr td{background:#fffbeb}
+.csv{background:#f8fafc;border:1px solid #e5e7eb;border-radius:7px;padding:12px;font-family:Consolas,monospace;font-size:11px;white-space:pre;overflow:auto;max-height:300px}
+.empty{padding:30px;text-align:center;color:#6b7280}
+#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1d2433;color:#fff;padding:10px 18px;border-radius:9px;display:none;z-index:200;max-width:90vw}
+#toast.err{background:#991b1b}
+.hide{display:none!important}
+</style></head><body>
+<div id="hd">
+  <h1>Sage Payroll Journal</h1>
+  <div class="meta"><span id="cl"></span><span id="runinfo"></span><span id="bal"></span><span id="savest"></span></div>
+  <div class="tabs" id="tabs"></div>
+</div>
+<div id="pane"><div class="empty">Loading…</div></div>
+<div id="toast"></div>
+<datalist id="coaList"></datalist>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tutin-core.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+'use strict';
+const APP_VERSION='1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const r2=v=>Math.round((v||0)*100)/100;
+const fmtR=v=>'R\u00a0'+(v||0).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2});
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDateSage=d=>d?d.toLocaleDateString('en-GB'):'';
+const fmtDateShort=d=>d?String(d.getDate()).padStart(2,'0')+'-'+MON[d.getMonth()]+'-'+d.getFullYear():'';
+const isoToDate=s=>new Date(s+'T12:00:00');
+const dmy=iso=>iso?iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(0,4):'';
+function toast(m,err){const t=$('toast');t.textContent=m;t.className=err?'err':'';t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',err?7000:3000)}
+const dbok=r=>{if(r.error)throw r.error;return r.data};
+const uuid=()=>(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16)}));
+
+/* ════ STATE ════ */
+let sb=null,CID=null,FIXED=false,CLIENT='';
+let MAP={deptAccts:{},creditAccts:{},dedTypeAccts:{},wageCols:[],dedCols:[],coa:[],coaDate:'',mibfaMatch:true,affecting:'Payroll Clearing Account'};
+const ST={runId:null,runDate:null,runDateStr:null,empCount:0,depts:{},dedItems:[],creditTotals:{},deptContribs:{},mibfa:{},acctFiles:[],acctDate:'',lines:[]};
+let RUNS=[],TAB='import',MSG1='';
+const REC={np:null,npPeriod:'',glAll:null,glAccount:'',dates:[],date:'',result:null,msg:''};
+
+/* ════ LOADING ════ */
+async function loadBase(){
+  const [c,s,m,co]=await Promise.all([
+    sb.from('clients').select('name').eq('id',CID).maybeSingle(),
+    sb.from('sj_settings').select('*').eq('client_id',CID).maybeSingle(),
+    sb.from('sj_map').select('kind,key,account').eq('client_id',CID).limit(5000),
+    sb.from('sj_coa').select('account_name').eq('client_id',CID).order('account_name').limit(5000)]);
+  CLIENT=(dbok(c)||{}).name||'';
+  const st=dbok(s);
+  if(!st)return false;
+  MAP={deptAccts:{},creditAccts:{},dedTypeAccts:{},wageCols:[],dedCols:[],coa:[],coaDate:st.coa_date||'',mibfaMatch:st.mibfa_match!==false,affecting:st.affecting_account||'Payroll Clearing Account'};
+  for(const r of dbok(m)){
+    if(r.kind==='dept')MAP.deptAccts[r.key]=r.account||'';
+    else if(r.kind==='credit')MAP.creditAccts[r.key]=r.account||'';
+    else if(r.kind==='ded_type')MAP.dedTypeAccts[r.key]=r.account||'';
+    else if(r.kind==='wage_col')MAP.wageCols.push(r.key);
+    else if(r.kind==='ded_col')MAP.dedCols.push(r.key);
+  }
+  MAP.coa=dbok(co).map(x=>x.account_name);
+  fillCoaList();
+  return true;
+}
+function fillCoaList(){$('coaList').innerHTML=getCOA().map(o=>'<option value="'+esc(o)+'">').join('')}
+function getCOA(){return MAP.coa}
+async function loadRuns(){
+  const r=await sb.from('sj_runs').select('id,run_date,emp_count,status,recon_date').eq('client_id',CID).order('run_date',{ascending:false}).limit(80);
+  RUNS=dbok(r)||[];
+}
+async function mapSave(kind,key,account){
+  try{dbok(await sb.from('sj_map').upsert({client_id:CID,kind,key,account},{onConflict:'client_id,kind,key'}))}
+  catch(e){toast('Could not save the mapping: '+(e.message||e),true)}
+}
+
+/* ════ SAVE THE PAY RUN ════ */
+let saveTimer=null,savingP=Promise.resolve();
+function setSave(t){const e=$('savest');if(e)e.textContent=t}
+function queueSave(){
+  if(!ST.runDateStr||!Object.keys(ST.depts).length||!Object.keys(ST.creditTotals).length)return;
+  clearTimeout(saveTimer);setSave('Saving…');
+  saveTimer=setTimeout(()=>{saveTimer=null;savingP=savingP.then(saveRun).then(()=>setSave('Saved')).catch(e=>{setSave('');toast('Could not save: '+(e.message||e),true)})},700);
+}
+window.__tutinFlush=async()=>{
+  if(saveTimer){clearTimeout(saveTimer);saveTimer=null;savingP=savingP.then(saveRun).then(()=>setSave('Saved')).catch(e=>toast('Could not save: '+(e.message||e),true))}
+  try{await savingP}catch(e){}
+};
+async function saveRun(){
+  const up=dbok(await sb.from('sj_runs').upsert({client_id:CID,run_date:ST.runDateStr,emp_count:ST.empCount,updated_at:new Date().toISOString()},{onConflict:'client_id,run_date'}).select('id').single());
+  const id=up.id;ST.runId=id;
+  for(const t of ['sj_run_depts','sj_run_credits','sj_run_deductions'])dbok(await sb.from(t).delete().eq('run_id',id));
+  const names=[...new Set(Object.keys(ST.depts).concat(Object.keys(ST.deptContribs)))];
+  const drows=names.map(d=>{const c=ST.deptContribs[d]||{};return{run_id:id,dept:d,wages:ST.depts[d]||0,mibfa:ST.mibfa[d]||0,sdl_employer:c['SDL - Employer']||0,uif_employer:c['UIF - Employer']||0,pf_employer:c['Provident Fund - Employer']||0}});
+  if(drows.length)dbok(await sb.from('sj_run_depts').insert(drows));
+  const crows=Object.entries(ST.creditTotals).map(([category,amount])=>({run_id:id,category,amount}));
+  if(crows.length)dbok(await sb.from('sj_run_credits').insert(crows));
+  const dd=[],ss=[];
+  ST.dedItems.forEach((d,i)=>{
+    d.id=d.id||uuid();
+    dd.push({id:d.id,run_id:id,employee_name:d.emp,ded_type:d.type,dept:d.dept,amount:d.amt,sort:i});
+    (d.splits&&d.splits.length?d.splits:[{acct:d.acct,amt:d.amt}]).forEach((sp,k)=>ss.push({deduction_id:d.id,account:sp.acct||null,amount:sp.amt,sort:k}));
+  });
+  if(dd.length){dbok(await sb.from('sj_run_deductions').insert(dd));if(ss.length)dbok(await sb.from('sj_run_splits').insert(ss))}
+  await loadRuns();
+}
+
+/* ════ OPEN A SAVED RUN ════ */
+async function openRun(id){
+  await window.__tutinFlush();
+  const [r,dp,cr,dd]=await Promise.all([
+    sb.from('sj_runs').select('*').eq('id',id).single(),
+    sb.from('sj_run_depts').select('*').eq('run_id',id),
+    sb.from('sj_run_credits').select('*').eq('run_id',id),
+    sb.from('sj_run_deductions').select('*,sj_run_splits(account,amount,sort)').eq('run_id',id).order('sort')]);
+  const run=dbok(r);
+  ST.runId=run.id;ST.runDateStr=run.run_date;ST.runDate=isoToDate(run.run_date);ST.empCount=run.emp_count;ST.acctFiles=[];ST.acctDate=run.run_date;
+  ST.depts={};ST.mibfa={};ST.deptContribs={};ST.creditTotals={};
+  for(const d of dbok(dp)){
+    ST.depts[d.dept]=Number(d.wages);
+    if(Number(d.mibfa))ST.mibfa[d.dept]=Number(d.mibfa);
+    const c={};
+    if(Number(d.sdl_employer))c['SDL - Employer']=Number(d.sdl_employer);
+    if(Number(d.uif_employer))c['UIF - Employer']=Number(d.uif_employer);
+    if(Number(d.pf_employer))c['Provident Fund - Employer']=Number(d.pf_employer);
+    if(Object.keys(c).length)ST.deptContribs[d.dept]=c;
+  }
+  for(const c of dbok(cr))ST.creditTotals[c.category]=Number(c.amount);
+  ST.dedItems=dbok(dd).map(d=>{
+    const sp=(d.sj_run_splits||[]).slice().sort((a,b)=>a.sort-b.sort).map(x=>({acct:x.account||'',amt:Number(x.amount)}));
+    return{id:d.id,emp:d.employee_name,type:d.ded_type,dept:d.dept,amt:Number(d.amount),acct:sp.length?sp[0].acct:'',splits:sp.length?sp:[{acct:'',amt:Number(d.amount)}]};
+  });
+  MSG1='';
+  await loadSavedRecon();
+  drawHead();
+  checkReady();
+  show('review');
+}
+
+/* ════ PARSE: SimplePay Transaction History ════ */
+function xlsxTo2D(file){
+  return new Promise((res,rej)=>{
+    const rd=new FileReader();
+    rd.onload=e=>{try{const wb=XLSX.read(e.target.result,{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];res(XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''}))}catch(err){rej(err)}};
+    rd.onerror=rej;rd.readAsArrayBuffer(file);
+  });
+}
+function resolveDept(section){
+  const known=Object.keys(MAP.deptAccts);
+  for(const k of known){if(section===k)return k;if(section.endsWith(' - '+k))return k;if(section.endsWith('- '+k))return k}
+  for(const k of known){if(section.includes(k))return k}
+  return null;
+}
+function suggestAcct(empName,type){
+  const coa=MAP.coa||[];
+  const parts=empName.split(',');
+  const surname=(parts[0]||'').trim().toLowerCase();
+  const first=((parts[1]||'').trim().split(' ')[0]||'').toLowerCase();
+  const match=coa.find(a=>{const al=a.toLowerCase();return(al.includes('staff loan')||al.includes('loan'))&&(al.includes(surname)||(first.length>2&&al.includes(first)))});
+  return match||MAP.dedTypeAccts[type]||'';
+}
+function parseTX(rows){
+  let dateStr=null,runDate=null,empCount=0;
+  for(let i=0;i<Math.min(8,rows.length);i++){
+    const c0=String(rows[i][0]||'').trim(),c1=String(rows[i][1]||'').trim();
+    if(c0==='Period:'){const all=c1.match(/\d{4}-\d{2}-\d{2}/g);const m=all?[null,all[all.length-1]]:null;if(m){dateStr=m[1];runDate=new Date(dateStr+'T12:00:00')}}
+    if(c0==='Number of employees:'){const n=parseInt(c1);if(n>0)empCount=n}
+  }
+  const SKIP=new Set(['Transaction History Report','Period:','Number of employees:','Employee','Date','SUB TOTAL','TOTAL','']);
+  const wageCols=new Set(MAP.wageCols),dedCols=new Set(MAP.dedCols);
+  const depts={},mibfa={},deds=[];
+  let curDept=null,headers=null;
+  for(let ri=0;ri<rows.length;ri++){
+    const row=rows[ri];
+    const c0=String(row[0]||'').trim();
+    if(c0==='TOTAL')break;
+    if(c0==='SUB TOTAL'){curDept=null;headers=null;continue}
+    if(c0==='Employee'){headers=[];for(let ci=0;ci<Math.max(row.length,200);ci++)headers.push(String(row[ci]||'').trim());continue}
+    if(SKIP.has(c0)||ri<4)continue;
+    if(headers&&curDept&&c0&&(String(row[1]||'').match(/\d{4}-\d{2}-\d{2}/)||(typeof row[1]==='number'&&row[1]>40000&&row[1]<60000))){
+      const vals={};
+      headers.forEach((h,ci)=>{if(!h)return;const cell=(ci<row.length)?row[ci]:'';const raw=String(cell===undefined||cell===null?'':cell).replace(/[,\s]/g,'');const n=parseFloat(raw);vals[h]=isNaN(n)?0:n});
+      let wage=0;for(const col of wageCols)wage+=vals[col]||0;
+      depts[curDept]=r2((depts[curDept]||0)+wage);
+      let mib=0;for(const h of Object.keys(vals))if(h.startsWith('MIBFA'))mib+=vals[h]||0;
+      if(mib)mibfa[curDept]=r2((mibfa[curDept]||0)+mib);
+      for(const col of dedCols){const v=vals[col]||0;if(v>0)deds.push({emp:c0,type:col,dept:curDept,amt:r2(v),acct:MAP.dedTypeAccts[col]||''})}
+      continue;
+    }
+    if(c0&&!headers){curDept=resolveDept(c0);if(curDept&&!depts[curDept])depts[curDept]=0}
+  }
+  deds.forEach(d=>{if(!d.acct)d.acct=suggestAcct(d.emp,d.type)});
+  return{dateStr,runDate,empCount,depts,deds,mibfa};
+}
+/* ════ PARSE: SimplePay Accounting Info (credits and employer contributions) ════ */
+function parseAcct(rows){
+  let dateStr=null;const credits={},deptContribs={};
+  const EMPLOYER_CATS=new Set(['SDL - Employer','UIF - Employer','Provident Fund - Employer']);
+  for(let i=0;i<Math.min(5,rows.length);i++){
+    for(let j=0;j<(rows[i]||[]).length;j++){const m=String(rows[i][j]||'').match(/(\d{4}-\d{2}-\d{2})/);if(m){dateStr=m[1];break}}
+    if(dateStr)break;
+  }
+  let debitCat=null;
+  for(const row of rows){
+    const a=String(row[0]||''),b=String(row[1]||'').trim(),aStr=a.trim();
+    if(aStr==='Total Debits')break;
+    const numB=parseFloat(b.replace(/[,\s]/g,'')),bIsNum=b!==''&&!isNaN(numB);
+    if(aStr&&!a.startsWith(' ')&&!bIsNum){debitCat=aStr;continue}
+    if(a.startsWith(' ')&&aStr&&bIsNum&&debitCat&&EMPLOYER_CATS.has(debitCat)){
+      if(!deptContribs[aStr])deptContribs[aStr]={};
+      deptContribs[aStr][debitCat]=r2((deptContribs[aStr][debitCat]||0)+numB);
+    }
+  }
+  let creditCat=null;
+  for(const row of rows){
+    const d=String(row[3]||'').trim(),e=String(row[4]||'').trim();
+    if(!d&&!e)continue;
+    if(d==='Credits'||d==='Liabilities'||d==='Total Credits')continue;
+    const numE=parseFloat(e.replace(/[,\s]/g,'')),eIsNum=e!==''&&!isNaN(numE);
+    if(d&&!eIsNum){creditCat=d;continue}
+    if(d&&eIsNum&&creditCat)credits[creditCat]=r2((credits[creditCat]||0)+numE);
+  }
+  return{dateStr,credits,deptContribs};
+}
+
+/* ════ IMPORT ════ */
+async function loadTX(file){
+  if(!file)return;
+  try{
+    const rows=await xlsxTo2D(file);
+    let result;
+    try{result=parseTX(rows)}catch(pe){throw new Error('Parser error: '+pe.message)}
+    if(!result.runDate)throw new Error('Could not find the pay run date. Confirm this is the Transaction History report.');
+    const deptCount=Object.keys(result.depts).length,total=Object.values(result.depts).reduce((a,b)=>a+b,0);
+    if(deptCount===0)throw new Error('Found 0 departments and R0 wages ('+result.empCount+' employees). The file may be from a different report type.');
+    await window.__tutinFlush();
+    ST.runId=null;ST.runDate=result.runDate;ST.runDateStr=result.dateStr;ST.empCount=result.empCount;ST.depts=result.depts;ST.dedItems=result.deds;ST.mibfa=result.mibfa||{};
+    REC.result=null;REC.np=null;REC.glAll=null;
+    // a saved run for this date already holds the Accounting figures: reuse them
+    if(!Object.keys(ST.creditTotals).length||ST.acctDate!==ST.runDateStr){
+      const ex=await sb.from('sj_runs').select('id').eq('client_id',CID).eq('run_date',ST.runDateStr).maybeSingle();
+      if(ex.data){
+        const [cr,dp]=await Promise.all([sb.from('sj_run_credits').select('*').eq('run_id',ex.data.id),sb.from('sj_run_depts').select('*').eq('run_id',ex.data.id)]);
+        if(dbok(cr).length){
+          ST.creditTotals={};ST.deptContribs={};
+          for(const c of dbok(cr))ST.creditTotals[c.category]=Number(c.amount);
+          for(const d of dbok(dp)){const c={};if(Number(d.sdl_employer))c['SDL - Employer']=Number(d.sdl_employer);if(Number(d.uif_employer))c['UIF - Employer']=Number(d.uif_employer);if(Number(d.pf_employer))c['Provident Fund - Employer']=Number(d.pf_employer);if(Object.keys(c).length)ST.deptContribs[d.dept]=c}
+          ST.acctDate=ST.runDateStr;ST.acctFiles=[];
+        }
+      }
+    }
+    MSG1='';ST.txName=file.name;ST.txInfo='✓ '+file.name+' · '+result.dateStr+' · '+result.empCount+' employees · '+deptCount+' depts · '+fmtR(total)+' wages';
+    drawHead();checkReady();if(TAB==='import')draw();
+    maybeSave();
+  }catch(err){MSG1='<div class="alert err">❌ '+esc(err.message)+'</div>';if(TAB==='import')draw()}
+}
+async function loadAcct(files){
+  const list=files&&files.length!==undefined?Array.from(files):(files?[files]:[]);
+  if(!list.length)return;
+  try{
+    for(const file of list){
+      const rows=await xlsxTo2D(file);
+      const result=parseAcct(rows);
+      if(!Object.keys(result.credits).length)throw new Error(file.name+': no credit data found. Is this the Accounting Info report?');
+      const entry={name:file.name,date:result.dateStr||'',credits:result.credits,deptContribs:result.deptContribs||{}};
+      const sig=JSON.stringify([entry.credits,entry.deptContribs]);
+      if(!ST.acctFiles||!ST.acctFiles.length||ST.acctFiles[0].date!==entry.date)ST.acctFiles=[entry];
+      else if(ST.acctFiles.some(f=>JSON.stringify([f.credits,f.deptContribs])===sig))continue;
+      else{const k=ST.acctFiles.findIndex(f=>f.name===entry.name);if(k>=0)ST.acctFiles[k]=entry;else ST.acctFiles.push(entry)}
+    }
+    applyAcctFiles();
+  }catch(err){MSG1='<div class="alert err">❌ Accounting Report: '+esc(err.message)+'</div>';if(TAB==='import')draw()}
+}
+function applyAcctFiles(){
+  const credits={},contribs={};
+  for(const f of ST.acctFiles){
+    for(const[c,v]of Object.entries(f.credits))credits[c]=r2((credits[c]||0)+v);
+    for(const[d,cats]of Object.entries(f.deptContribs)){if(!contribs[d])contribs[d]={};for(const[c,v]of Object.entries(cats))contribs[d][c]=r2((contribs[d][c]||0)+v)}
+  }
+  ST.creditTotals=credits;ST.deptContribs=contribs;ST.acctDate=ST.acctFiles[0].date;
+  MSG1='';checkReady();if(TAB==='import')draw();maybeSave();
+}
+function removeAcct(i){
+  ST.acctFiles.splice(i,1);
+  if(ST.acctFiles.length){applyAcctFiles();return}
+  ST.creditTotals={};ST.deptContribs={};ST.acctDate='';checkReady();draw();
+}
+function readyState(){
+  const hasTX=!!(ST.runDate&&Object.keys(ST.depts).length),hasCr=!!Object.keys(ST.creditTotals).length;
+  const mismatch=hasTX&&hasCr&&ST.acctDate&&ST.runDateStr&&ST.acctDate!==ST.runDateStr;
+  return{hasTX,hasCr,mismatch,ok:hasTX&&hasCr&&!mismatch};
+}
+function maybeSave(){if(readyState().ok)queueSave()}
+function checkReady(){
+  const s=readyState(),tx=ST.runDateStr||'';
+  if(!s.hasTX&&!s.hasCr)MSG1=MSG1&&MSG1.includes('err')?MSG1:'';
+  else if(s.hasTX&&!s.hasCr)MSG1='<div class="alert warn">📊 Transaction History loaded ✓ — still need the Accounting Report for pay run '+esc(tx)+'</div>';
+  else if(!s.hasTX&&s.hasCr)MSG1='<div class="alert warn">🧾 Accounting data ready ('+esc(ST.acctDate)+') ✓ — still need the Transaction History Report</div>';
+  else if(s.mismatch)MSG1='<div class="alert err">⚠️ DATE MISMATCH — Transaction History is for <b>'+esc(tx)+'</b> but the Accounting Report is for <b>'+esc(ST.acctDate)+'</b>. Upload the Accounting Report for <b>'+esc(tx)+'</b>.</div>';
+  else MSG1='<div class="alert ok">✅ Both reports ready · pay run '+esc(tx)+' · '+ST.empCount+' employees · saved</div>';
+}
+
+/* ════ JOURNAL ════ */
+const DEBIT_DED=new Set(['Reimbursement (custom)','Staff Purchase Reimbursement (custom)']);
+function buildJournal(){
+  const lines=[],date=fmtDateSage(ST.runDate),short=fmtDateShort(ST.runDate),end=ST.runDateStr;
+  for(const[dept,wages]of Object.entries(ST.depts)){
+    if(wages===0)continue;
+    const acct=MAP.deptAccts[dept];if(!acct)continue;
+    const contribs=ST.deptContribs[dept]||{};
+    const contribTotal=r2(Object.values(contribs).reduce((a,b)=>a+b,0));
+    const total=r2(wages+contribTotal+((MAP.mibfaMatch!==false&&ST.mibfa[dept])||0));
+    lines.push({date,dc:'Debit',acct,ref:'CTC '+short,desc:'Simplepay Accounting info for payment run ending '+end,vat:'No VAT',excl:total,type:'debit'});
+  }
+  const mibTotal=MAP.mibfaMatch===false?0:r2(Object.entries(ST.mibfa).reduce((a,[d,v])=>a+(MAP.deptAccts[d]&&ST.depts[d]?v:0),0));
+  if(mibTotal>0)lines.push({date,dc:'Credit',acct:'MIBFA Payables',cat:'MIBFA Company Contribution',ref:'Deductions '+short,desc:'MIBFA Company Contribution '+short,vat:'No VAT',excl:mibTotal,type:'credit'});
+  const covered=new Set();
+  const typeMap={'Directors Loan M. Steenekamp (custom)':'Directors Loan M. Steenekamp','Directors Loan P. Kleinhans (custom)':'Directors Loan P. Kleinhans','Loan (custom)':'Loan Repayment','Loan Repayment':'Loan Repayment','Staff Purchase Reimbursement (custom)':'Debtors','Reimbursement (custom)':'Debtors'};
+  for(const d of ST.dedItems){const cat=typeMap[d.type];if(cat)covered.add(cat)}
+  for(const[cat,total]of Object.entries(ST.creditTotals)){
+    if(total===0)continue;
+    if(covered.has(cat))continue;
+    const acct=MAP.creditAccts[cat]||(cat==='Net Pay'?MAP.creditAccts['Nett Pay']:null)||null;
+    lines.push({date,dc:'Credit',acct,cat,ref:'Deductions '+short,desc:cat+' '+short,vat:'No VAT',excl:total,type:'credit'});
+  }
+  ST.lines=lines;
+}
+function getBalance(){
+  let dr=0,cr=0;
+  for(const l of ST.lines){if(l.type==='debit')dr+=l.excl;else cr+=l.excl}
+  for(const d of ST.dedItems){
+    const isDebit=DEBIT_DED.has(d.type);
+    const splits=d.splits&&d.splits.length?d.splits:[{acct:d.acct,amt:d.amt}];
+    for(const sp of splits){if(isDebit)dr+=sp.amt;else cr+=sp.amt}
+  }
+  return{dr:r2(dr),cr:r2(cr),diff:r2(dr-cr)};
+}
+function dedLines(){
+  const out=[],date=fmtDateSage(ST.runDate),short=fmtDateShort(ST.runDate);
+  for(const d of ST.dedItems){
+    const isDebit=DEBIT_DED.has(d.type);
+    const splits=d.splits&&d.splits.length?d.splits:[{acct:d.acct||'',amt:d.amt}];
+    splits.forEach((sp,si)=>{
+      if(sp.amt===0)return;
+      out.push({date,dc:isDebit?'Debit':'Credit',acct:sp.acct||'',ref:isDebit?'CTC '+short:'Deductions '+short,desc:d.type.replace(' (custom)','')+' – '+d.emp+(splits.length>1?' ('+(si+1)+'/'+splits.length+')':''),vat:'No VAT',excl:sp.amt,type:isDebit?'debit':'credit'});
+    });
+  }
+  return out;
+}
+function journalOK(){
+  buildJournal();
+  const b=getBalance(),balanced=Math.abs(b.diff)<0.02;
+  const allDeds=ST.dedItems.every(d=>{
+    const splits=d.splits&&d.splits.length?d.splits:[{acct:d.acct,amt:d.amt}];
+    const total=r2(splits.reduce((a,x)=>a+x.amt,0));
+    return splits.every(sp=>sp.acct&&sp.amt>0)&&Math.abs(total-d.amt)<0.02;
+  });
+  const allCr=ST.lines.filter(l=>l.type==='credit').every(l=>l.acct);
+  return{b,balanced,ok:balanced&&allDeds&&allCr};
+}
+function buildCSV(){
+  const rows=[['Date','Debit/Credit','Account','Reference','Description','VAT Type','Exclusive','VAT','Total','Affecting Account','Comment','Analysis Code 1','Analysis Code 2','Analysis Code 3']];
+  for(const l of ST.lines.concat(dedLines()))rows.push([l.date,l.dc,l.acct||'',l.ref,l.desc,l.vat,l.excl,0,l.excl,MAP.affecting,'','','','']);
+  return rows.map(r=>r.map(c=>{const s=String(c==null?'':c);return s.includes(',')||s.includes('"')||s.includes('\n')?'"'+s.replace(/"/g,'""')+'"':s}).join(',')).join('\r\n');
+}
+async function doDownload(){
+  const csv=buildCSV(),blob=new Blob([csv],{type:'text/csv'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download='Sage_Journal_'+(ST.runDateStr||'').replace(/-/g,'')+'.csv';document.body.appendChild(a);a.click();a.remove();
+  try{
+    await window.__tutinFlush();
+    if(ST.runId){dbok(await sb.from('sj_runs').update({status:'exported',exported_at:new Date().toISOString()}).eq('id',ST.runId));await loadRuns()}
+    toast('Journal downloaded');
+  }catch(e){toast('Downloaded, but could not mark the run as exported: '+(e.message||e),true)}
+}
+
+/* ════ RECONCILE: parse the two reports ════ */
+/*RECON-START*/
+function glNum(s){const t=String(s==null?'':s).replace(/[\s\u00a0,]/g,'');if(t==='')return 0;const n=parseFloat(t);return isNaN(n)?0:n}
+function parseGLHtml(text){
+  const doc=new DOMParser().parseFromString(text,'text/html');
+  const norm=s=>String(s||'').replace(/[\u00a0\s]+/g,' ').trim();
+  let account='';
+  const lab=[...doc.querySelectorAll('td')].find(td=>norm(td.textContent)==='Account:');
+  if(lab&&lab.nextElementSibling){
+    const parts=norm(lab.nextElementSibling.textContent).split(' - ');
+    if(parts.length%2===0&&parts.slice(0,parts.length/2).join(' - ')===parts.slice(parts.length/2).join(' - '))account=parts.slice(0,parts.length/2).join(' - ');
+    else account=parts.join(' - ');
+  }
+  const lines=[];
+  for(const tr of doc.querySelectorAll('tr')){
+    const tds=[...tr.children].filter(c=>c.tagName==='TD'||c.tagName==='TH');
+    if(tds.length!==8)continue;
+    const c=tds.map(x=>norm(x.textContent));
+    if(!/^\d{8}-\d+/.test(c[2]))continue;
+    const m=c[0].match(/^(\d{2})\/(\d{2})\/(\d{4})$/);if(!m)continue;
+    const amount=Math.round((glNum(c[5])-glNum(c[6]))*100)/100;
+    lines.push({date:m[3]+'-'+m[2]+'-'+m[1],bank:c[1],ref:c[2],type:c[3],desc:c[4],amount});
+  }
+  return{account,lines};
+}
+function parseNetPay(wb){
+  const out=[];let period='';
+  for(const name of wb.SheetNames){
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,raw:true,defval:''});
+    let method='',hdr=-1;
+    rows.forEach((r,i)=>{
+      const a=String(r[0]||'').trim();
+      if(a==='Period ending:'&&!period)period=String(r[1]||'').trim();
+      if(a==='Payment Method:')method=String(r[1]||'').trim();
+      if(a==='Name'&&hdr<0)hdr=i;
+    });
+    if(hdr<0)continue;
+    for(let i=hdr+1;i<rows.length;i++){
+      const r=rows[i],nm=String(r[0]||'').trim();
+      if(!nm||nm==='Total')continue;
+      const amt=typeof r[2]==='number'?r[2]:parseFloat(String(r[2]).replace(/[\s,]/g,''));
+      if(isNaN(amt)||amt===0)continue;
+      out.push({name:nm,no:String(r[1]||'').trim(),method:method||name.replace(/^Payments\s*-\s*/,''),amount:Math.round(amt*100)/100});
+    }
+  }
+  return{period,lines:out};
+}
+const letters=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/g,'');
+function spTokens(name){
+  const i=name.lastIndexOf(',');
+  const sur=i>=0?name.slice(0,i):name,first=i>=0?name.slice(i+1):'';
+  const w=x=>x.replace(/[()]/g,' ').split(/\s+/).flatMap(t=>t.includes('-')?[t].concat(t.split('-')):[t]).map(letters).filter(t=>t.length>=2);
+  return w(sur.replace(/\([^)]*\)/g,' ')).concat(w(first));
+}
+function bankName(desc){
+  let m=desc.match(/PAYMENT TO\s+\S+\s+(.+?)\s+WKE\d/i);
+  if(m)return m[1];
+  m=desc.match(/Transaction-(?:[A-Za-z ]+)-\s*(.+)$/);
+  return m?m[1]:desc;
+}
+// how many words of the bank's (truncated) beneficiary name are found at the start of a SimplePay name word
+function nameScore(desc,np){
+  const T=bankName(desc).split(/\s+/).map(letters).filter(t=>t.length>=3&&!/^(wage|wages|sala|salary)$/.test(t));
+  const S=spTokens(np.name);
+  return{score:T.filter(t=>S.some(s=>s.startsWith(t))).length,words:T.length};
+}
+const nameOK=(desc,np)=>nameScore(desc,np).score>=1;
+const nameStrong=(desc,np)=>{const r=nameScore(desc,np);return r.score>=2||(r.words===1&&r.score===1)};
+function reconcile(gl,np){
+  const cents=x=>Math.round(x*100);
+  const res=gl.map(g=>({g,np:null,flag:''}));
+  const free=np.filter(n=>n.amount>0).map(n=>({n,used:false}));
+  for(const r of res)if(r.g.amount<0)r.flag='credit';
+  const pass=(cond,flag)=>{
+    for(const r of res){
+      if(r.flag||r.g.amount<=0)continue;
+      const f=free.find(x=>!x.used&&cond(r,x.n));
+      if(!f)continue;
+      f.used=true;r.np=f.n;r.flag=flag(f.n);
+    }
+  };
+  const eft=n=>/^eft$/i.test(n.method);
+  const sameAmt=(r,n)=>cents(r.g.amount)===cents(n.amount);
+  pass((r,n)=>sameAmt(r,n)&&nameOK(r.g.desc,n)&&eft(n),()=>'ok');
+  pass((r,n)=>sameAmt(r,n)&&nameOK(r.g.desc,n)&&!eft(n),()=>'method');
+  pass((r,n)=>sameAmt(r,n)&&eft(n),()=>'name');
+  pass((r,n)=>sameAmt(r,n)&&!eft(n),()=>'method');
+  pass((r,n)=>nameStrong(r.g.desc,n),()=>'amount');
+  for(const r of res)if(!r.flag&&r.g.amount>0)r.flag='none';
+  return{rows:res,unpaid:free.filter(x=>!x.used).map(x=>x.n)};
+}
+const FLAG_TEXT={ok:'Matches SimplePay',method:'Paid by bank, but SimplePay says Cash/Cheque',name:'Amount matches a SimplePay line, but the payee name differs',amount:'Payee found in SimplePay, but the amount differs',none:'No SimplePay line for this payment',credit:'Credit on the account'};
+/*RECON-END*/
+
+/* ════ RECONCILE: flow ════ */
+async function loadNetPay(file){
+  if(!file)return;
+  try{
+    const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+    const r=parseNetPay(wb);
+    if(!r.lines.length)throw new Error('No payment lines found. Is this the SimplePay payment report?');
+    if(r.period&&ST.runDateStr&&r.period!==ST.runDateStr)throw new Error('This report is for the period ending '+r.period+', but the open pay run ends '+ST.runDateStr+'.');
+    REC.np=r.lines;REC.npPeriod=r.period;REC.msg='';REC.npName=file.name;
+    runRecon();
+  }catch(e){REC.msg='<div class="alert err">❌ '+esc(e.message)+'</div>';draw()}
+}
+async function loadGL(file){
+  if(!file)return;
+  try{
+    const r=parseGLHtml(await file.text());
+    if(!r.lines.length)throw new Error('No transactions found. Is this the Sage Account Transactions Report?');
+    REC.glAll=r.lines;REC.glAccount=r.account;REC.glName=file.name;
+    const by={};for(const l of r.lines){(by[l.date]=by[l.date]||{date:l.date,n:0,t:0});by[l.date].n++;by[l.date].t=r2(by[l.date].t+l.amount)}
+    REC.dates=Object.values(by).sort((a,b)=>a.date.localeCompare(b.date));
+    const after=REC.dates.find(d=>d.date>ST.runDateStr);
+    REC.date=(after||REC.dates[0]).date;REC.msg='';
+    runRecon();
+  }catch(e){REC.msg='<div class="alert err">❌ '+esc(e.message)+'</div>';draw()}
+}
+function runRecon(){
+  if(!REC.np||!REC.glAll){draw();return}
+  const lines=REC.glAll.filter(l=>l.date===REC.date);
+  const out=reconcile(lines,REC.np);
+  REC.result={date:REC.date,account:REC.glAccount,rows:out.rows.map(r=>({date:r.g.date,ref:r.g.ref,desc:r.g.desc,amount:r.g.amount,flag:r.flag,np:r.np})),unpaid:out.unpaid};
+  draw();
+  saveRecon().catch(e=>toast('Could not save the reconciliation: '+(e.message||e),true));
+}
+async function saveRecon(){
+  if(!ST.runId||!REC.result)return;
+  const id=ST.runId;
+  dbok(await sb.from('sj_run_gl').delete().eq('run_id',id));
+  dbok(await sb.from('sj_run_netpay').delete().eq('run_id',id));
+  const np=REC.np.map(n=>{n.id=n.id||uuid();return n});
+  if(np.length)dbok(await sb.from('sj_run_netpay').insert(np.map(n=>({id:n.id,run_id:id,employee_no:n.no||null,employee_name:n.name,method:n.method,amount:n.amount}))));
+  const g=REC.result.rows.map(r=>({run_id:id,gl_date:r.date,reference:r.ref,description:r.desc,amount:r.amount,bank_account:REC.result.account||null,netpay_id:r.np?r.np.id:null,flag:r.flag}));
+  if(g.length)dbok(await sb.from('sj_run_gl').insert(g));
+  dbok(await sb.from('sj_runs').update({recon_date:REC.result.date,gl_account:REC.result.account||null,updated_at:new Date().toISOString()}).eq('id',id));
+  await loadRuns();toast('Reconciliation saved');
+}
+async function loadSavedRecon(){
+  REC.np=null;REC.glAll=null;REC.result=null;REC.msg='';REC.dates=[];REC.date='';
+  if(!ST.runId)return;
+  const [n,g]=await Promise.all([sb.from('sj_run_netpay').select('*').eq('run_id',ST.runId),sb.from('sj_run_gl').select('*').eq('run_id',ST.runId).order('gl_date').order('reference')]);
+  const np=dbok(n).map(x=>({id:x.id,name:x.employee_name,no:x.employee_no||'',method:x.method,amount:Number(x.amount)}));
+  const gl=dbok(g);
+  if(np.length)REC.np=np;
+  if(gl.length){
+    const byId={};np.forEach(x=>byId[x.id]=x);
+    const used=new Set(gl.map(x=>x.netpay_id).filter(Boolean));
+    REC.result={date:gl[0].gl_date,account:gl[0].bank_account||'',rows:gl.map(x=>({date:x.gl_date,ref:x.reference,desc:x.description,amount:Number(x.amount),flag:x.flag,np:x.netpay_id?byId[x.netpay_id]:null})),unpaid:np.filter(x=>!used.has(x.id))};
+    REC.date=gl[0].gl_date;REC.glAccount=gl[0].bank_account||'';
+  }
+}
+
+/* ════ SCREENS ════ */
+const TABS=[['import','1. Import'],['mapping','2. Mapping'],['review','3. Review'],['export','4. Export'],['recon','5. Reconcile']];
+function drawTabs(){$('tabs').innerHTML=TABS.map(t=>'<div class="tab'+(t[0]===TAB?' on':'')+'" data-t="'+t[0]+'">'+t[1]+'</div>').join('')}
+function drawHead(){
+  $('cl').textContent=CLIENT;
+  $('runinfo').textContent=ST.runDateStr?'Pay run ending '+dmy(ST.runDateStr):'';
+  if(ST.runDateStr&&readyState().hasTX){buildJournal();const b=getBalance();$('bal').innerHTML='Debits '+fmtR(b.dr)+' · Credits '+fmtR(b.cr)+' · Diff <b style="color:'+(Math.abs(b.diff)<0.02?'#15803d':'#b91c1c')+'">'+fmtR(Math.abs(b.diff))+'</b>'}
+  else $('bal').textContent='';
+}
+function show(t){TAB=t;draw()}
+function draw(){
+  drawTabs();drawHead();
+  const p=$('pane');
+  if(TAB==='import')p.innerHTML=htmlImport();
+  else if(TAB==='mapping')p.innerHTML=htmlMapping();
+  else if(TAB==='review')p.innerHTML=htmlReview();
+  else if(TAB==='export')p.innerHTML=htmlExport();
+  else p.innerHTML=htmlRecon();
+}
+function zone(id,cls,title,desc,status,multi,extra){
+  return '<div class="zone '+cls+'" data-z="'+id+'"><b>'+title+'</b><div class="mut">'+desc+'</div><div class="st">'+esc(status)+'</div>'+(extra||'')+'<input type="file" id="'+id+'" accept=".xlsx"'+(multi?' multiple':'')+' class="hide"></div>';
+}
+function htmlImport(){
+  const s=readyState();
+  const txCls=s.hasTX?'loaded':'',txSt=s.hasTX?(ST.txInfo||('✓ Saved run · '+ST.runDateStr+' · '+ST.empCount+' employees')):'Not loaded';
+  const acList=(ST.acctFiles||[]).map((f,i)=>'<div class="row" style="justify-content:space-between;margin-top:6px;font-size:12px"><span>'+esc(f.name)+' · '+esc(f.date)+'</span><button class="s" data-rm="'+i+'">✕</button></div>').join('');
+  const acCls=s.hasCr?(ST.acctFiles.length?'loaded':'stored'):'',acSt=s.hasCr?('✓ '+ST.acctDate+(ST.acctFiles.length>1?' — '+ST.acctFiles.length+' pay runs added together':ST.acctFiles.length?'':' — from the saved run')):'Not loaded';
+  const runs=RUNS.length?'<table><thead><tr><th>Pay run ending</th><th class="n">Employees</th><th>Journal</th><th>Reconciled</th><th></th></tr></thead><tbody>'+RUNS.map(r=>'<tr><td><b>'+dmy(r.run_date)+'</b></td><td class="n">'+r.emp_count+'</td><td><span class="badge '+(r.status==='exported'?'g':'n')+'">'+(r.status==='exported'?'Exported':'Draft')+'</span></td><td>'+(r.recon_date?'<span class="badge g">'+dmy(r.recon_date)+'</span>':'<span class="mut">—</span>')+'</td><td style="text-align:right"><button class="s" data-open="'+r.id+'">Open</button></td></tr>').join('')+'</tbody></table>':'<div class="mut">No pay runs saved yet.</div>';
+  return '<div class="card"><h2>Load the SimplePay reports</h2><div class="mut" style="margin-bottom:12px">Both must be from the same pay run. The run is saved as soon as both are loaded.</div><div class="zones">'+
+    zone('f1',txCls,'Transaction History Report','SimplePay → Reports → Transaction History<br>Export as .xlsx',txSt,false)+
+    zone('f2',acCls,'Accounting Report(s)','SimplePay → Reports → Accounting Info<br>Export as .xlsx. Two pay runs on the same date? Select both files.',acSt,true,acList)+
+    '</div>'+MSG1+'<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="p" id="next1"'+(s.ok?'':' disabled')+'>Next: Mapping →</button></div></div>'+
+    '<div class="card"><h2>Saved pay runs</h2>'+runs+'</div>';
+}
+function htmlMapping(){
+  const sec=(title,desc,obj,kind)=>{
+    const rows=Object.entries(obj).map(([k,v])=>'<div class="mrow"><span class="k" title="'+esc(k)+'">'+esc(k)+'</span><input type="text" list="coaList" value="'+esc(v)+'" placeholder="Search accounts…" data-map="'+kind+'" data-key="'+esc(k)+'"></div>').join('');
+    return '<div class="sec">'+title+'</div><div class="mut" style="margin-bottom:8px">'+desc+'</div><div class="mgrid">'+rows+'</div>';
+  };
+  return '<div class="card"><div class="row"><h2>Account mapping</h2><span class="sp"></span><span class="mut">'+(MAP.coa.length?'COA: '+MAP.coa.length+' accounts'+(MAP.coaDate?' · '+MAP.coaDate:''):'No COA — click Update COA')+'</span><input type="file" id="fcoa" accept=".csv" class="hide"><button class="s" id="btnCoa" title="Import AccountExport.csv from Sage — only needed when the chart of accounts changes">Update COA</button></div>'+
+    sec('Department → Sage wages account','The Sage expense account debited for each payroll department.',MAP.deptAccts,'dept')+
+    sec('Credit items → Sage account','Liability accounts. These come from the Accounting Report.',MAP.creditAccts,'credit')+
+    sec('Individual deduction types → default Sage account','You can override per employee in Review.',MAP.dedTypeAccts,'ded_type')+
+    '<div class="row" style="margin-top:14px;justify-content:flex-end"><button id="back1">← Back</button><button class="p" id="next2">Next: Review →</button></div></div>';
+}
+function htmlReview(){
+  const s=readyState();
+  if(!s.hasTX||!s.hasCr)return '<div class="card"><div class="empty">No pay run loaded. Import the reports or open a saved pay run on the Import tab.</div></div>';
+  const j=journalOK(),b=j.b;
+  let h='<div class="chips"><div class="chip"><small>Total debits</small><b>'+fmtR(b.dr)+'</b></div><div class="chip"><small>Total credits</small><b>'+fmtR(b.cr)+'</b></div><div class="chip '+(j.balanced?'good':'bad')+'"><small>Difference</small><b>'+fmtR(Math.abs(b.diff))+'</b></div></div>';
+  const un=ST.lines.filter(l=>l.type==='credit'&&!l.acct);
+  if(un.length)h+='<div class="card"><h2>⚠️ Unmapped credit items</h2><div class="mut" style="margin-bottom:8px">Assign a Sage account to each before export is allowed.</div>'+un.map(l=>'<div class="mrow" style="margin-bottom:6px"><span class="k">'+esc(l.cat)+'</span><input type="text" list="coaList" placeholder="Type to search accounts…" data-unmap="'+ST.lines.indexOf(l)+'"><b>'+fmtR(l.excl)+'</b></div>').join('')+'</div>';
+  if(ST.dedItems.length){
+    ST.dedItems.forEach(d=>{if(!d.splits)d.splits=[{acct:d.acct||'',amt:d.amt}]});
+    const by={};ST.dedItems.forEach(d=>{const t=d.type.replace(' (custom)','');(by[t]=by[t]||[]).push(d)});
+    h+='<div class="card"><h2>Individual deductions &amp; loans</h2><div class="mut">Assign the exact Sage account per employee.</div>';
+    for(const[t,items]of Object.entries(by)){
+      h+='<div class="sec">'+esc(t)+'</div>';
+      items.forEach(d=>{
+        const i=ST.dedItems.indexOf(d);
+        h+='<div class="dbox"><div class="dhead"><div class="sp"><b>'+esc(d.emp)+'</b><div class="mut">'+esc(d.dept)+'</div></div><div>Total: <b>'+fmtR(d.amt)+'</b></div><button class="s" data-addsplit="'+i+'">+ Split</button></div>'+
+          d.splits.map((sp,si)=>'<div class="srow"><input type="text" list="coaList" value="'+esc(sp.acct)+'" placeholder="Search accounts…" data-sacct="'+i+'.'+si+'"><input type="number" step="0.01" min="0" value="'+sp.amt+'" data-samt="'+i+'.'+si+'" style="text-align:right"><button class="s" data-rmsplit="'+i+'.'+si+'"'+(d.splits.length===1?' disabled':'')+'>✕</button></div>').join('')+
+          '<div class="sv" id="sv'+i+'">'+splitMsg(d)+'</div></div>';
+      });
+    }
+    h+='</div>';
+  }
+  const all=ST.lines.concat(dedLines());
+  h+='<div class="card"><div class="row"><h2>Journal lines preview</h2><span class="sp"></span><span class="mut">'+all.length+' lines</span></div><div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Dr/Cr</th><th>Account</th><th>Reference</th><th>Description</th><th>VAT</th><th class="n">Exclusive</th><th>Affecting account</th></tr></thead><tbody>'+
+    all.map(l=>'<tr><td>'+l.date+'</td><td><span class="badge '+(l.type==='debit'?'n':'g')+'">'+l.dc+'</span></td><td'+(l.acct?'':' style="color:#b91c1c;font-weight:600"')+'>'+(l.acct?esc(l.acct):'⚠️ UNMAPPED')+'</td><td class="mut">'+esc(l.ref)+'</td><td class="mut">'+esc(l.desc)+'</td><td class="mut">'+l.vat+'</td><td class="n">'+fmtR(l.excl)+'</td><td class="mut">'+esc(MAP.affecting)+'</td></tr>').join('')+
+    '</tbody></table></div><div class="row" style="margin-top:14px;justify-content:flex-end"><button id="back2">← Back</button><button class="p" id="next3"'+(j.ok?'':' disabled')+'>Generate export →</button></div></div>';
+  return h;
+}
+function splitMsg(d){
+  const total=r2(d.splits.reduce((a,x)=>a+x.amt,0)),diff=r2(d.amt-total);
+  if(Math.abs(diff)<0.01)return '<span style="color:#15803d">✓ Splits balance</span>';
+  if(diff>0)return '<span style="color:#b45309">⚠ '+fmtR(diff)+' unallocated</span>';
+  return '<span style="color:#b91c1c">⚠ Over by '+fmtR(Math.abs(diff))+'</span>';
+}
+function htmlExport(){
+  const s=readyState();
+  if(!s.ok)return '<div class="card"><div class="empty">No pay run ready. Import the reports on the Import tab first.</div></div>';
+  const j=journalOK();
+  if(!j.ok)return '<div class="card"><div class="alert warn">The journal is not ready: it must balance and every line needs a Sage account. Go to Review.</div><div class="row" style="margin-top:12px"><button id="back3">← Review</button></div></div>';
+  const csv=buildCSV();
+  return '<div class="card"><h2>Export</h2><div class="mut">Pay run '+esc(ST.runDateStr)+'</div><div class="alert ok">✅ Journal balances — debits '+fmtR(j.b.dr)+' = credits '+fmtR(j.b.cr)+' · '+(ST.lines.length+dedLines().length)+' lines</div><div class="csv" style="margin-top:12px">'+esc(csv.split('\n').slice(0,25).join('\n'))+'\n…</div><div class="row" style="margin-top:14px"><button id="back3">← Back</button><span class="sp"></span><button class="p" id="dl">⬇ Download CSV</button></div></div>';
+}
+function htmlRecon(){
+  if(!ST.runId)return '<div class="card"><div class="empty">Open a saved pay run (or import and save one) before reconciling.</div></div>';
+  const npName=REC.npName?REC.npName:(REC.np?'saved with the run':'Not loaded');
+  const glName=REC.glName?REC.glName:(REC.result?'saved with the run':'Not loaded');
+  let h='<div class="card"><h2>Reconcile the bank payments</h2><div class="mut" style="margin-bottom:12px">Pay run ending '+dmy(ST.runDateStr)+'. Load the SimplePay payment report for this run and the Sage account transactions for the net pay account.</div><div class="zones">'+
+    '<div class="zone '+(REC.np?'loaded':'')+'" data-z="fnp"><b>SimplePay payment report</b><div class="mut">Payments (EFT, Cash, Cheque) · .xlsx</div><div class="st">'+esc(REC.np?'✓ '+npName+' · '+REC.np.length+' lines · '+fmtR(r2(REC.np.reduce((a,x)=>a+x.amount,0))):npName)+'</div><input type="file" id="fnp" accept=".xlsx" class="hide"></div>'+
+    '<div class="zone '+(REC.glAll||REC.result?'loaded':'')+'" data-z="fgl"><b>Sage account transactions</b><div class="mut">Account Transactions Report of the net pay account · .xls</div><div class="st">'+esc((REC.glAll||REC.result)?'✓ '+glName+(REC.glAccount?' · '+REC.glAccount:''):glName)+'</div><input type="file" id="fgl" accept=".xls,.html,.htm" class="hide"></div></div>';
+  if(REC.dates.length)h+='<div class="row" style="margin-top:12px"><label>Payment date to reconcile</label><select id="gldate">'+REC.dates.map(d=>'<option value="'+d.date+'"'+(d.date===REC.date?' selected':'')+'>'+dmy(d.date)+' — '+d.n+' payments, '+fmtR(d.t)+'</option>').join('')+'</select></div>';
+  h+=REC.msg+'</div>';
+  const R=REC.result;
+  if(!R)return h+(REC.np&&!REC.glAll?'<div class="alert warn">Now load the Sage account transactions.</div>':'');
+  const pay=R.rows.filter(r=>r.amount>0),glTot=r2(R.rows.reduce((a,r)=>a+r.amount,0)),npTot=REC.np?r2(REC.np.reduce((a,x)=>a+x.amount,0)):0;
+  const bad=R.rows.filter(r=>r.flag!=='ok'),
+    order=r=>r.flag==='ok'?1:0,rows=R.rows.slice().sort((a,b)=>order(a)-order(b));
+  h+='<div class="card"><h2>Result — payments on '+dmy(R.date)+'</h2><div class="chips"><div class="chip"><small>Bank payments</small><b>'+pay.length+' · '+fmtR(glTot)+'</b></div><div class="chip"><small>SimplePay net pay</small><b>'+(REC.np?REC.np.length+' · '+fmtR(npTot):'—')+'</b></div><div class="chip '+(bad.length?'bad':'good')+'"><small>Bank payments to check</small><b>'+bad.length+'</b></div><div class="chip '+(R.unpaid.length?'bad':'good')+'"><small>SimplePay lines not paid</small><b>'+R.unpaid.length+'</b></div></div>'+
+    '<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Reference</th><th>Bank description</th><th class="n">Amount</th><th>Result</th><th>SimplePay line</th></tr></thead><tbody>'+
+    rows.map(r=>{const bad=r.flag!=='ok';const np=r.np?esc(r.np.name)+' · '+esc(r.np.method)+' · '+fmtR(r.np.amount):'';return '<tr class="'+(bad?'flag':'')+'"><td>'+dmy(r.date)+'</td><td class="mut">'+esc(r.ref)+'</td><td>'+esc(r.desc)+'</td><td class="n">'+fmtR(r.amount)+'</td><td>'+(bad?'<b style="color:#b91c1c">':'<span style="color:#15803d">')+esc(FLAG_TEXT[r.flag]||r.flag)+(bad?'</b>':'</span>')+'</td><td class="mut">'+np+'</td></tr>'}).join('')+
+    '</tbody></table></div></div>';
+  if(R.unpaid.length)h+='<div class="card"><h2>SimplePay net pay with no bank payment</h2><div style="overflow-x:auto"><table><thead><tr><th>Employee</th><th>No.</th><th>Method</th><th class="n">Net pay</th></tr></thead><tbody>'+R.unpaid.map(n=>'<tr class="flag"><td>'+esc(n.name)+'</td><td class="mut">'+esc(n.no)+'</td><td>'+esc(n.method)+'</td><td class="n">'+fmtR(n.amount)+'</td></tr>').join('')+'</tbody></table></div></div>';
+  return h;
+}
+
+/* ════ EVENTS ════ */
+function splitAt(k){const[a,b]=k.split('.').map(Number);return{d:ST.dedItems[a],i:a,si:b}}
+document.addEventListener('click',async e=>{
+  const t=e.target;
+  if(t.closest('[data-t]'))return show(t.closest('[data-t]').dataset.t);
+  const z=t.closest('.zone');
+  if(z&&!t.closest('[data-rm]')&&!t.closest('input')){const f=$(z.dataset.z);if(f)f.click();return}
+  if(t.closest('[data-rm]'))return removeAcct(+t.closest('[data-rm]').dataset.rm);
+  if(t.closest('[data-open]'))return openRun(t.closest('[data-open]').dataset.open).catch(err=>toast('Could not open the run: '+(err.message||err),true));
+  if(t.id==='next1')return show('mapping');
+  if(t.id==='back1')return show('import');
+  if(t.id==='next2'||t.id==='back3')return show('review');
+  if(t.id==='back2')return show('mapping');
+  if(t.id==='next3')return show('export');
+  if(t.id==='dl')return doDownload();
+  if(t.id==='btnCoa')return $('fcoa').click();
+  const as=t.closest('[data-addsplit]');
+  if(as){const d=ST.dedItems[+as.dataset.addsplit];const used=d.splits.reduce((a,b)=>a+b.amt,0);d.splits.push({acct:'',amt:Math.max(0,r2(d.amt-used))});queueSave();return draw()}
+  const rs=t.closest('[data-rmsplit]');
+  if(rs){const{d,si}=splitAt(rs.dataset.rmsplit);if(d.splits.length>1){d.splits.splice(si,1);d.acct=d.splits[0].acct;queueSave();draw()}return}
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='f1')return loadTX(t.files[0]);
+  if(t.id==='f2'){const f=t.files;await loadAcct(f);t.value='';return}
+  if(t.id==='fnp')return loadNetPay(t.files[0]);
+  if(t.id==='fgl')return loadGL(t.files[0]);
+  if(t.id==='fcoa')return loadCOA(t.files[0]);
+  if(t.id==='gldate'){REC.date=t.value;return runRecon()}
+  if(t.dataset.map){const k=t.dataset.key,kind=t.dataset.map,o={dept:'deptAccts',credit:'creditAccts',ded_type:'dedTypeAccts'}[kind];MAP[o][k]=t.value;return mapSave(kind,k,t.value)}
+  if(t.dataset.unmap!==undefined){
+    const l=ST.lines[+t.dataset.unmap];if(!l)return;
+    l.acct=t.value;
+    if(l.cat&&l.cat!=='MIBFA Company Contribution'){MAP.creditAccts[l.cat]=t.value;mapSave('credit',l.cat,t.value)}
+    return draw();
+  }
+  if(t.dataset.sacct){const{d,si}=splitAt(t.dataset.sacct);d.splits[si].acct=t.value;d.acct=d.splits[0].acct;queueSave();return draw()}
+  if(t.dataset.samt){const{d,i,si}=splitAt(t.dataset.samt);d.splits[si].amt=parseFloat(t.value)||0;queueSave();return draw()}
+});
+document.addEventListener('dragover',e=>{const z=e.target.closest&&e.target.closest('.zone');if(z){e.preventDefault();z.classList.add('drag')}});
+document.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('.zone');if(z)z.classList.remove('drag')});
+document.addEventListener('drop',e=>{
+  const z=e.target.closest&&e.target.closest('.zone');if(!z)return;
+  e.preventDefault();z.classList.remove('drag');
+  const fs=e.dataTransfer.files;if(!fs||!fs.length)return;
+  const id=z.dataset.z;
+  if(id==='f1')loadTX(fs[0]);else if(id==='f2')loadAcct(fs);else if(id==='fnp')loadNetPay(fs[0]);else if(id==='fgl')loadGL(fs[0]);
+});
+function csvLine(line){const r=[];let c='',q=false;for(const ch of line){if(ch==='"'){q=!q;continue}if(ch===','&&!q){r.push(c);c='';continue}c+=ch}r.push(c);return r}
+function loadCOA(file){
+  if(!file)return;
+  const rd=new FileReader();
+  rd.onload=async e=>{
+    try{
+      const lines=e.target.result.split('\n'),hdr=lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,'')),ni=hdr.findIndex(h=>h==='Name');
+      if(ni<0)throw new Error('No "Name" column');
+      const accts=[];
+      for(let i=1;i<lines.length;i++){const name=(csvLine(lines[i])[ni]||'').trim();if(name&&!accts.includes(name))accts.push(name)}
+      if(!accts.length)throw new Error('No accounts found');
+      accts.sort();
+      dbok(await sb.from('sj_coa').delete().eq('client_id',CID));
+      for(let i=0;i<accts.length;i+=500)dbok(await sb.from('sj_coa').insert(accts.slice(i,i+500).map(a=>({client_id:CID,account_name:a}))));
+      const today=new Date().toISOString().slice(0,10);
+      dbok(await sb.from('sj_settings').update({coa_date:today,updated_at:new Date().toISOString()}).eq('client_id',CID));
+      MAP.coa=accts;MAP.coaDate=today;fillCoaList();draw();toast('COA updated — '+accts.length+' accounts saved');
+    }catch(err){toast('COA import failed: '+(err.message||err),true)}
+  };
+  rd.readAsText(file);
+}
+
+/* ════ START ════ */
+async function boot(cid){
+  CID=cid;
+  Object.assign(ST,{runId:null,runDate:null,runDateStr:null,empCount:0,depts:{},dedItems:[],creditTotals:{},deptContribs:{},mibfa:{},acctFiles:[],acctDate:'',lines:[],txInfo:''});
+  Object.assign(REC,{np:null,glAll:null,result:null,msg:'',dates:[],date:''});MSG1='';TAB='import';
+  if(!CID){$('pane').innerHTML='<div class="empty">Open this app from a client\'s Apps tab in the Hub.</div>';$('cl').textContent='';drawTabs();return}
+  try{
+    const ok=await loadBase();
+    if(!ok){$('cl').textContent=CLIENT;$('pane').innerHTML='<div class="empty">The Sage Payroll Journal has not been set up for this client.</div>';return}
+    await loadRuns();
+  }catch(e){console.error(e);$('pane').innerHTML='<div class="empty">Could not load: '+esc(e.message||e)+'</div>';return}
+  draw();
+}
+if(typeof Tutin!=='undefined'){
+  (async()=>{
+    if(typeof Tutin.ready==='function')await Tutin.ready();
+    sb=Tutin.sb;
+    const q=new URLSearchParams(location.search).get('client');
+    FIXED=!!q;
+    await boot(q||Tutin.currentClientId());
+    Tutin.onClientChange(async id=>{if(FIXED||id===CID)return;await window.__tutinFlush();boot(id)});
+  })();
+}
+</script>
+</body></html>
