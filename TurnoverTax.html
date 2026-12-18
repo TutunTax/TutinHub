@@ -42,15 +42,23 @@ tr.cl{cursor:pointer}tr.cl:hover{background:#faf3f3}tr.cl.sel{background:#f3dcde
 #vw img{max-width:100%;height:auto;background:#fff}
 #vw iframe{width:100%;height:100%;border:0;background:#fff}
 .err{color:#b91c1c}
+table.mg th,table.mg td{text-align:right;white-space:nowrap}table.mg th:first-child,table.mg td:first-child{text-align:left}
+table.mg td.m{cursor:pointer;min-width:84px;height:54px}table.mg td.m:hover{background:#faf3f3}
+table.mg tr.sel td:first-child{background:#f3dcde}table.mg td.nm{cursor:pointer}
+.ic{display:inline-flex;gap:4px;margin-top:3px;justify-content:flex-end;align-items:center}.ic svg{width:14px;height:14px;stroke:#840811;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 2px #dcfce7}
+#mm{position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:60;display:none;align-items:center;justify-content:center}
+#mm .bx{background:#fff;border-radius:10px;padding:18px 20px;width:340px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
+#mm label{display:block;font-size:12px;font-weight:600;color:#374151;margin:10px 0 3px}#mm input[type=number]{width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;font-size:14px}
 </style></head><body>
 <div class="top"><h1>Turnover Tax</h1>
-  <div class="tabs"><button id="t1" class="on" onclick="tab(1)">Clients</button><button id="t2" onclick="tab(2)">Registrations</button></div>
+  <div class="tabs"><button id="t1" class="on" onclick="tab(1)">Clients</button><button id="t2" onclick="tab(2)">Registrations</button><button id="t3" onclick="tab(3)">Leads</button></div>
   <button class="g" onclick="reload()" style="margin-left:auto">&#8635; Refresh</button></div>
 <div class="page">
  <div id="msg" class="mut"></div>
  <div class="sum" id="sum"></div>
  <div id="v1">
-  <div class="card"><h2>Turnover Tax clients</h2><div id="clients"></div></div>
+  <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h2 style="margin:0">Turnover Tax clients</h2><select id="yr" onchange="drawClients()"></select><span class="mut" id="selc"></span><span style="margin-left:auto;display:flex;gap:8px"><button class="g" id="bAsset" onclick="goReg('Asset Register')" disabled>Asset register</button><button class="g" id="bDebt" onclick="goReg('Finance Deals')" disabled>Debt register</button></span></div><div style="overflow-x:auto" id="clients"></div></div>
  </div>
  <div id="v2" hidden>
   <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
@@ -59,7 +67,15 @@ tr.cl{cursor:pointer}tr.cl:hover{background:#faf3f3}tr.cl.sel{background:#f3dcde
    <div style="overflow-x:auto"><table><thead><tr><th>Business</th><th>Type</th><th>Contact</th><th>Paid</th><th>Documents</th><th>Days left</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div></div>
   <div id="det"></div>
  </div>
+ <div id="v3" hidden>
+  <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">Leads from WhatsApp</h2>
+    <select id="lf" onchange="drawLeads()"><option value="">All leads</option><option value="met">Meeting held</option><option value="nomeet">No meeting yet</option></select>
+    <select id="ls" onchange="drawLeads()"><option value="">All statuses</option></select></div>
+   <div style="overflow-x:auto"><table><thead><tr><th>Lead</th><th>Status</th><th>Meeting</th><th>First contact</th><th>Last contact</th><th>Messages</th></tr></thead><tbody id="lrows"></tbody></table></div></div>
+  <div id="ldet"></div>
+ </div>
 </div>
+<div id="mm"><div class="bx"><h2 id="mt"></h2><div class="mut" id="ms"></div><label for="mv">Turnover for the month (rand)</label><input type="number" id="mv" step="0.01" min="0"><label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="mk"> Monthly report sent</label><div class="mut" id="mi" style="margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:14px"><button class="b" onclick="saveMonth()">Save</button><button class="g" onclick="closeMonth()">Cancel</button></div></div></div>
 <div id="vw"><div class="bar"><button onclick="step(-1)">&#9664; Previous</button><span id="vt"></span><button onclick="step(1)">Next &#9654;</button><a id="vo" target="_blank" rel="noopener">Open full size</a><button onclick="closeV()" style="margin-left:auto">Close</button></div><div class="bd" id="vb"></div></div>
 <script>
 const $=id=>document.getElementById(id);
@@ -74,7 +90,51 @@ let D=null,cur=null,view={list:[],i:0,names:[]};
 const pill=s=>'<span class="pill p-'+esc(s)+'">'+esc(ST[s]||s)+'</span>';
 const dt=s=>s?new Date(s).toLocaleDateString('en-ZA',{timeZone:'Africa/Johannesburg'}):'';
 const rand=c=>'R'+(Number(c||0)/100).toLocaleString('en-ZA',{minimumFractionDigits:2,maximumFractionDigits:2});
-function tab(n){$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('t1').className=n===1?'on':'';$('t2').className=n===2?'on':''}
+function tab(n){$('v1').hidden=n!==1;$('v2').hidden=n!==2;$('v3').hidden=n!==3;$('t1').className=n===1?'on':'';$('t2').className=n===2?'on':'';$('t3').className=n===3?'on':'';if(n===3)loadLeads()}
+
+const LS={new:'New',in_conversation:'In conversation',call_booked:'Call booked',qualified:'Qualified',client:'Client',not_interested:'Not interested',dead:'Dead'};
+let LL=[],lcur=null;
+const ldt=s=>s?new Date(s).toLocaleString('en-ZA',{timeZone:'Africa/Johannesburg',dateStyle:'medium',timeStyle:'short'}):'';
+async function loadLeads(){
+  const q=await Tutin.sb.from('lead_summary').select('*').order('last_contact_at',{ascending:false});
+  if(q.error){$('lrows').innerHTML='<tr><td colspan="6" class="err">'+esc(q.error.message)+'</td></tr>';return}
+  LL=q.data||[];
+  if($('ls').options.length<2)Object.keys(LS).forEach(k=>$('ls').add(new Option(LS[k],k)));
+  drawLeads();if(lcur)openLead(lcur,true);
+}
+function drawLeads(){
+  const f=$('lf').value,st=$('ls').value;
+  const r=LL.filter(l=>(!f||(f==='met'?l.meeting_date:!l.meeting_date))&&(!st||l.status===st));
+  $('lrows').innerHTML=r.length?r.map(l=>'<tr style="cursor:pointer'+(l.id===lcur?';background:#faf3f3':'')+'" onclick="openLead(\''+l.id+'\')"><td>'+esc(l.name||l.phone)+(l.name?'<div class="mut">'+esc(l.phone)+'</div>':'')+'</td><td>'+esc(LS[l.status]||l.status)+'</td><td>'+(l.meeting_date?esc(dt(l.meeting_date+'T12:00:00')):'')+'</td><td>'+esc(ldt(l.first_contact_at))+'</td><td>'+esc(ldt(l.last_contact_at))+'</td><td>'+l.messages+'</td></tr>').join(''):'<tr><td colspan="6" class="mut">No leads.</td></tr>';
+}
+async function openLead(id,keep){
+  lcur=id;if(!keep)drawLeads();
+  const l=LL.find(x=>x.id===id);if(!l)return;
+  const [pg,ms]=await Promise.all([
+    Tutin.sb.from('lead_progress').select('*').eq('lead_id',id).order('created_at',{ascending:false}),
+    Tutin.sb.from('lead_messages').select('sent_at,direction,body').eq('lead_id',id).order('sent_at')]);
+  const P=pg.data||[],M=ms.data||[];
+  $('ldet').innerHTML='<div class="card"><h2>'+esc(l.name||l.phone)+'</h2><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">'
+   +'<div><div class="mut">Name</div><input id="ln" value="'+esc(l.name||'')+'" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></div>'
+   +'<div><div class="mut">Status</div><select id="lst">'+Object.keys(LS).map(k=>'<option value="'+k+'"'+(k===l.status?' selected':'')+'>'+LS[k]+'</option>').join('')+'</select></div>'
+   +'<div><div class="mut">Meeting held on</div><input type="date" id="lm" value="'+esc(l.meeting_date||'')+'" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></div>'
+   +'<button class="b" onclick="saveLead()">Save</button><span id="lmsg" class="mut"></span></div>'
+   +'<h2 style="margin-top:16px">Progress</h2><div style="display:flex;gap:8px"><input id="lnote" placeholder="What happened?" style="flex:1;padding:8px;border:1px solid #cbd5e1;border-radius:6px"><button class="b" onclick="addProgress()">Add</button></div>'
+   +'<div style="margin-top:8px">'+(P.length?P.map(p=>'<div style="padding:6px 0;border-bottom:1px solid #eef0f3"><span class="mut">'+esc(ldt(p.created_at))+(p.created_by?' · '+esc(p.created_by):'')+'</span><br>'+esc(p.note)+'</div>').join(''):'<div class="mut">No progress recorded yet.</div>')+'</div>'
+   +'<h2 style="margin-top:16px">WhatsApp conversation</h2><div style="max-height:320px;overflow:auto;background:#f6f7f9;border-radius:8px;padding:8px">'
+   +M.map(m=>'<div style="margin:6px 0;text-align:'+(m.direction==='out'?'right':'left')+'"><span style="display:inline-block;max-width:80%;padding:6px 10px;border-radius:10px;background:'+(m.direction==='out'?'#dcf8c6':'#fff')+';text-align:left;white-space:pre-wrap;word-break:break-word">'+esc(m.body)+'<div class="mut" style="font-size:11px">'+esc(ldt(m.sent_at))+'</div></span></div>').join('')+'</div></div>';
+}
+async function saveLead(){
+  const q=await Tutin.sb.from('leads').update({name:$('ln').value.trim()||null,status:$('lst').value,meeting_date:$('lm').value||null,updated_at:new Date().toISOString()}).eq('id',lcur);
+  if(q.error){$('lmsg').innerHTML='<span class="err">'+esc(q.error.message)+'</span>';return}
+  await loadLeads();
+}
+async function addProgress(){
+  const n=$('lnote').value.trim();if(!n)return;
+  const q=await Tutin.sb.from('lead_progress').insert({lead_id:lcur,note:n,created_by:Tutin.profile?Tutin.profile.name:null});
+  if(q.error){alert(q.error.message);return}
+  openLead(lcur,true);
+}
 async function call(body){
   const r=await Tutin.sb.functions.invoke('tot-admin',{body});
   if(r.error){let m=r.error.message||'Request failed';try{const j=await r.error.context.json();if(j&&j.error)m=j.error}catch(e){}throw new Error(m)}
@@ -111,15 +171,86 @@ function drawList(){
     const miss=r.docs_got<r.docs_need;
     return '<tr class="cl'+(r.id===cur?' sel':'')+'" onclick="openApp(\''+r.id+'\')"><td><b>'+esc(r.business_name||'(no name yet)')+'</b></td><td>'+esc(ET[r.entity_type]||r.entity_type)+'</td><td>'+esc(r.email||'')+'<div class="mut">'+esc(r.cell||'')+'</div></td><td>'+dt(r.paid_at)+'</td><td class="'+(miss?'red':'grn')+'">'+r.docs_got+' of '+r.docs_need+'</td><td>'+(r.days_left==null||!['paid_pending_docs'].includes(r.status)?'':(r.days_left<0?'<span class="red">overdue</span>':r.days_left+' days'))+'</td><td>'+pill(r.status)+'</td></tr>'}).join(''):'<tr><td colspan="7" class="mut">No applications.</td></tr>';
 }
+const MN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const ICA='<svg viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></svg>';
+const ICL='<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 10h18M7 15h3"/></svg>';
+let selC=null,MC={},MI={};
+const taxStart=()=>{const n=new Date();return n.getMonth()>=2?n.getFullYear():n.getFullYear()-1};
+const per=(y,k)=>{const m=(k+2)%12,yy=y+(k+2>=12?1:0);return yy+'-'+String(m+1).padStart(2,'0')+'-01'};
+const zar=n=>'R'+Math.round(Number(n)).toLocaleString('en-ZA');
+function yearOpts(){
+  const f=$('yr');if(f.options.length)return;
+  for(let y=taxStart()+1;y>=2026;y--)f.insertAdjacentHTML('beforeend','<option value="'+y+'">Mar '+y+' to Feb '+(y+1)+'</option>');
+  f.value=String(taxStart());
+}
 async function drawClients(){
-  const r=await Tutin.sb.from('clients').select('id,name,entity_type,tot_start,tot_end,tot_registration(reg_status,assigned_to,channel_url)').eq('tot',true).order('name');
+  yearOpts();
+  const y=Number($('yr').value),s=per(y,0),e=per(y+1,0);
+  const r=await Tutin.sb.from('clients').select('id,name').eq('tot',true).order('name');
   if(r.error){$('clients').innerHTML='<span class="err">'+esc(r.error.message)+'</span>';return}
   const c=r.data||[];
-  $('clients').innerHTML=c.length?'<div style="overflow-x:auto"><table><thead><tr><th>Client</th><th>Type</th><th>Registration</th><th>Owner</th><th>Starts</th><th>Ends</th><th>Channel</th></tr></thead><tbody>'+c.map(x=>{
-    const g=Array.isArray(x.tot_registration)?x.tot_registration[0]:x.tot_registration;
-    const rs=g&&g.reg_status;
-    return '<tr><td><b>'+esc(x.name)+'</b></td><td>'+esc(x.entity_type||'')+'</td><td>'+(rs?'<span class="pill '+(rs==='registered'?'p-approved':rs==='rejected_by_sars'||rs==='stopped'?'p-rejected':'p-paid_pending_docs')+'">'+esc(REG[rs]||rs)+'</span>':'<span class="mut">not tracked yet</span>')+'</td><td>'+esc(g&&g.assigned_to||'')+'</td><td>'+dt(x.tot_start)+'</td><td>'+dt(x.tot_end)+'</td><td>'+(g&&g.channel_url?'<a href="'+esc(g.channel_url)+'" target="_blank" rel="noopener">Open</a>':'<span class="mut">no channel yet</span>')+'</td></tr>'}).join('')+'</tbody></table></div>'
-  :'<span class="mut">No client has the Turnover Tax switch on yet. Clients appear here when an application is approved, or when you switch an existing client over.</span>';
+  if(!c.length){$('clients').innerHTML='<span class="mut">No client has the Turnover Tax switch on yet. Switch it on in the client\'s Edit screen on the Clients page.</span>';return}
+  const ids=c.map(x=>x.id);
+  const [mo,as,li]=await Promise.all([
+    Tutin.sb.from('tot_monthly').select('*').in('client_id',ids).gte('period',s).lt('period',e),
+    Tutin.sb.from('assets').select('client_id,acquisition_date,disposal_date').in('client_id',ids).or('and(acquisition_date.gte.'+s+',acquisition_date.lt.'+e+'),and(disposal_date.gte.'+s+',disposal_date.lt.'+e+')'),
+    Tutin.sb.from('fd_deals').select('client_id,created_at').in('client_id',ids).gte('created_at',s).lt('created_at',e)
+  ]);
+  const err=mo.error||as.error||li.error;if(err){$('clients').innerHTML='<span class="err">'+esc(err.message)+'</span>';return}
+  MC={};MI={};const A=new Set(),L=new Set();
+  (mo.data||[]).forEach(x=>MC[x.client_id+'|'+x.period]=x);
+  const key=(id,d)=>id+'|'+String(d).slice(0,7)+'-01';
+  (as.data||[]).forEach(x=>{if(x.acquisition_date>=s&&x.acquisition_date<e)A.add(key(x.client_id,x.acquisition_date));if(x.disposal_date&&x.disposal_date>=s&&x.disposal_date<e)A.add(key(x.client_id,x.disposal_date))});
+  (li.data||[]).forEach(x=>L.add(key(x.client_id,x.created_at)));
+  let h='<table class="mg"><thead><tr><th>Client</th>';
+  for(let k=0;k<12;k++){const p=per(y,k);h+='<th>'+MN[Number(p.slice(5,7))-1]+' '+p.slice(2,4)+'</th>'}
+  h+='<th>Total</th></tr></thead><tbody>';
+  c.forEach(cl=>{
+    let tot=0;
+    h+='<tr'+(cl.id===selC?' class="sel"':'')+'><td class="nm" onclick="pickC(\''+cl.id+'\')"><b>'+esc(cl.name)+'</b></td>';
+    for(let k=0;k<12;k++){
+      const p=per(y,k),kk=cl.id+'|'+p,m=MC[kk],v=m&&m.turnover!=null?Number(m.turnover):null;
+      if(v!=null)tot+=v;
+      const a=A.has(kk),l=L.has(kk),sent=m&&m.report_sent_at;
+      h+='<td class="m" onclick="openMonth(\''+cl.id+'\',\''+p+'\')">'+(v!=null?'<b>'+zar(v)+'</b>':'<span class="mut">&ndash;</span>')+((a||l||sent)?'<div class="ic">'+(a?'<span title="Assets reported this month">'+ICA+'</span>':'')+(l?'<span title="Liabilities reported this month">'+ICL+'</span>':'')+(sent?'<span class="dot" title="Monthly report sent"></span>':'')+'</div>':'')+'</td>';
+    }
+    h+='<td><b>'+zar(tot)+'</b></td></tr>';
+  });
+  $('clients').innerHTML=h+'</tbody></table>';
+  MI={names:Object.fromEntries(c.map(x=>[x.id,x.name]))};
+}
+function pickC(id){
+  selC=id;Tutin.setCurrentClient(id);
+  $('bAsset').disabled=$('bDebt').disabled=false;
+  $('selc').textContent=(MI.names&&MI.names[id])||'';
+  drawClients();
+}
+function goReg(name){
+  if(!selC)return;Tutin.setCurrentClient(selC);
+  try{parent.open_(name)}catch(e){location.href=name==='Asset Register'?'Assets.html':'FinanceDeals.html'}
+}
+let mCur=null;
+function openMonth(id,p){
+  mCur={id,p};const m=MC[id+'|'+p]||{};
+  const d=new Date(p+'T12:00:00');
+  $('mt').textContent=(MI.names&&MI.names[id]||'')+' · '+MN[d.getMonth()]+' '+d.getFullYear();
+  $('ms').textContent='';$('mv').value=m.turnover!=null?m.turnover:'';$('mk').checked=!!m.report_sent_at;
+  $('mi').textContent=m.report_sent_at?'Marked sent '+dt(m.report_sent_at)+(m.report_sent_by?' by '+m.report_sent_by:''):'';
+  $('mm').style.display='flex';$('mv').focus();
+}
+function closeMonth(){$('mm').style.display='none';mCur=null}
+async function saveMonth(){
+  if(!mCur)return;const old=MC[mCur.id+'|'+mCur.p]||{};
+  const v=$('mv').value===''?null:Number($('mv').value),sent=$('mk').checked;
+  if(v!=null&&(!isFinite(v)||v<0)){$('ms').innerHTML='<span class="err">Enter a valid amount.</span>';return}
+  const who=Tutin.profile?Tutin.profile.name:null;
+  let q;
+  if(v==null&&!sent)q=await Tutin.sb.from('tot_monthly').delete().eq('client_id',mCur.id).eq('period',mCur.p);
+  else q=await Tutin.sb.from('tot_monthly').upsert({client_id:mCur.id,period:mCur.p,turnover:v,
+    report_sent_at:sent?(old.report_sent_at||new Date().toISOString()):null,report_sent_by:sent?(old.report_sent_by||who):null,
+    updated_at:new Date().toISOString(),updated_by:who},{onConflict:'client_id,period'});
+  if(q.error){$('ms').innerHTML='<span class="err">'+esc(q.error.message)+'</span>';return}
+  closeMonth();drawClients();
 }
 async function openApp(id,keep){
   cur=id;if(!keep)drawList();
