@@ -69,7 +69,7 @@ table.mg tr.sel td:first-child{background:#f3dcde}table.mg td.nm{cursor:pointer}
  </div>
  <div id="v3" hidden>
   <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">Leads from WhatsApp</h2>
-    <select id="lf" onchange="drawLeads()"><option value="">All leads</option><option value="met">Meeting held</option><option value="nomeet">No meeting yet</option></select>
+    <select id="lf" onchange="drawLeads()"><option value="">All leads</option><option value="met">Meeting held</option><option value="nomeet">No meeting yet</option><option value="need">Needs Johan</option><option value="passed">Passed the test</option></select>
     <select id="ls" onchange="drawLeads()"><option value="">All statuses</option></select></div>
    <div style="overflow-x:auto"><table><thead><tr><th>Lead</th><th>Status</th><th>Call booked</th><th>Meeting</th><th>First contact</th><th>Last contact</th><th>Messages</th></tr></thead><tbody id="lrows"></tbody></table></div></div>
   <div id="ldet"></div>
@@ -105,8 +105,8 @@ async function loadLeads(){
 }
 function drawLeads(){
   const f=$('lf').value,st=$('ls').value;
-  const r=LL.filter(l=>(!f||(f==='met'?l.meeting_date:!l.meeting_date))&&(st?l.status===st:l.status!=='dead'));
-  $('lrows').innerHTML=r.length?r.map(l=>'<tr style="cursor:pointer'+(l.id===lcur?';background:#faf3f3':'')+'" onclick="openLead(\''+l.id+'\')"><td>'+(l.name?esc(l.name)+'<div class="mut"><a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a></div>':'<a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a>')+'</td><td>'+esc(LS[l.status]||l.status)+'</td><td>'+esc(l.call_booked_at?ldt(l.call_booked_at):'')+'</td><td>'+(l.meeting_date?esc(dt(l.meeting_date+'T12:00:00')):'')+'</td><td>'+esc(ldt(l.first_contact_at))+'</td><td>'+esc(ldt(l.last_contact_at))+'</td><td>'+l.messages+'</td></tr>').join(''):'<tr><td colspan="7" class="mut">No leads.</td></tr>';
+  const r=LL.filter(l=>(!f||(f==='met'?l.meeting_date:f==='nomeet'?!l.meeting_date:f==='need'?l.needs_johan:l.test_result==='passed'))&&(st?l.status===st:l.status!=='dead'));
+  $('lrows').innerHTML=r.length?r.map(l=>'<tr style="cursor:pointer'+(l.needs_johan?';background:#fdecea':(l.id===lcur?';background:#faf3f3':''))+'" onclick="openLead(\''+l.id+'\')"><td>'+(l.name?esc(l.name)+'<div class="mut"><a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a></div>':'<a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a>')+'</td><td>'+esc(LS[l.status]||l.status)+(l.needs_johan?'<div><span style="background:#c0392b;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">NEEDS JOHAN</span></div><div class="mut" style="font-size:11px">'+esc(l.needs_johan_why||'')+'</div>':'')+(l.test_result==='passed'?'<div><span style="background:#1e8449;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">PASSED THE TEST</span></div>':l.test_result==='failed'?'<div><span style="background:#7f8c8d;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">Failed the test</span></div>':l.test_result==='vat'||l.test_result==='other'?'<div><span style="background:#7f8c8d;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">Test: not suitable</span></div>':'')+'</td><td>'+esc(l.call_booked_at?ldt(l.call_booked_at):'')+'</td><td>'+(l.meeting_date?esc(dt(l.meeting_date+'T12:00:00')):'')+'</td><td>'+esc(ldt(l.first_contact_at))+'</td><td>'+esc(ldt(l.last_contact_at))+'</td><td>'+l.messages+'</td></tr>').join(''):'<tr><td colspan="7" class="mut">No leads.</td></tr>';
 }
 async function openLead(id,keep){
   lcur=id;if(!keep)drawLeads();
