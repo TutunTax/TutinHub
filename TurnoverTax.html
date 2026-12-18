@@ -105,7 +105,7 @@ async function loadLeads(){
 }
 function drawLeads(){
   const f=$('lf').value,st=$('ls').value;
-  const r=LL.filter(l=>(!f||(f==='met'?l.meeting_date:!l.meeting_date))&&(!st||l.status===st));
+  const r=LL.filter(l=>(!f||(f==='met'?l.meeting_date:!l.meeting_date))&&(st?l.status===st:l.status!=='dead'));
   $('lrows').innerHTML=r.length?r.map(l=>'<tr style="cursor:pointer'+(l.id===lcur?';background:#faf3f3':'')+'" onclick="openLead(\''+l.id+'\')"><td>'+(l.name?esc(l.name)+'<div class="mut"><a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a></div>':'<a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a>')+'</td><td>'+esc(LS[l.status]||l.status)+'</td><td>'+(l.meeting_date?esc(dt(l.meeting_date+'T12:00:00')):'')+'</td><td>'+esc(ldt(l.first_contact_at))+'</td><td>'+esc(ldt(l.last_contact_at))+'</td><td>'+l.messages+'</td></tr>').join(''):'<tr><td colspan="6" class="mut">No leads.</td></tr>';
 }
 async function openLead(id,keep){
