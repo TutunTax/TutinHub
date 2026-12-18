@@ -576,8 +576,11 @@ async function loadGL(file){
     await runRecon();
   }catch(e){REC.msg='<div class="alert err">❌ '+esc(e.message)+'</div>';draw()}
 }
+const rkey=r=>r.ref+'|'+r.date+'|'+r2(r.amount);
 async function runRecon(){
   const net=await loadNetAll();
+  const conf=new Set();
+  if(RUNS.length)(await fetchAll(()=>sb.from('sj_run_gl').select('reference,gl_date,amount').in('run_id',RUNS.map(r=>r.id)).eq('confirmed',true))).forEach(x=>conf.add(x.reference+'|'+x.gl_date+'|'+r2(Number(x.amount))));
   if(!net.length){REC.msg='<div class="alert err">No net pay is saved yet. Load the Transaction History on the Import tab first.</div>';REC.weeks=null;draw();return}
   const gl=REC.glAll,dates=[...new Set(gl.map(l=>l.date))].sort(),glMin=dates[0],glMax=dates[dates.length-1];
   const free=net.map(n=>({n,used:false})),rows=[];
@@ -588,7 +591,9 @@ async function runRecon(){
     const main=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]||null;
     for(const r of out.rows){
       if(r.np)free.find(x=>x.n===r.np).used=true;
-      rows.push({date:D,ref:r.g.ref,desc:r.g.desc,amount:r.g.amount,flag:r.flag,np:r.np,runId:r.np?r.np.run_id:main});
+      const row={date:D,ref:r.g.ref,desc:r.g.desc,amount:r.g.amount,flag:r.flag,np:r.np,runId:r.np?r.np.run_id:main,confirmed:false};
+      row.confirmed=(r.flag==='name'||r.flag==='amount')&&conf.has(rkey(row));
+      rows.push(row);
     }
   }
   const runDates={};net.forEach(n=>runDates[n.run_id]=n.run_date);
@@ -606,7 +611,7 @@ async function saveRecon(rows,covered,glMax){
   const all=[...new Set(ids)];
   if(!all.length)return;
   dbok(await sb.from('sj_run_gl').delete().in('run_id',all));
-  const ins=rows.filter(r=>r.runId).map(r=>({run_id:r.runId,gl_date:r.date,reference:r.ref,description:r.desc,amount:r.amount,bank_account:REC.glAccount||null,netpay_id:r.np?r.np.id:null,flag:r.flag}));
+  const ins=rows.filter(r=>r.runId).map(r=>({run_id:r.runId,gl_date:r.date,reference:r.ref,description:r.desc,amount:r.amount,bank_account:REC.glAccount||null,netpay_id:r.np?r.np.id:null,flag:r.flag,confirmed:!!r.confirmed}));
   for(let i=0;i<ins.length;i+=500)dbok(await sb.from('sj_run_gl').insert(ins.slice(i,i+500)));
   const last={};
   rows.forEach(r=>{if(r.runId&&(!last[r.runId]||r.date>last[r.runId]))last[r.runId]=r.date});
@@ -628,11 +633,11 @@ async function loadSavedRecon(){
   REC.tried=true;
   await loadRuns();
   if(!RUNS.length)return;
-  const gl=await fetchAll(()=>sb.from('sj_run_gl').select('run_id,gl_date,reference,description,amount,bank_account,netpay_id,flag').in('run_id',RUNS.map(r=>r.id)).order('gl_date'));
+  const gl=await fetchAll(()=>sb.from('sj_run_gl').select('run_id,gl_date,reference,description,amount,bank_account,netpay_id,flag,confirmed').in('run_id',RUNS.map(r=>r.id)).order('gl_date'));
   if(!gl.length)return;
   const net=await loadNetAll(),byId={};net.forEach(n=>byId[n.id]=n);
   const used=new Set(gl.map(x=>x.netpay_id).filter(Boolean)),covered=new Set(RUNS.filter(r=>r.recon_date).map(r=>r.id));
-  const rows=gl.map(x=>({date:x.gl_date,ref:x.reference,desc:x.description,amount:Number(x.amount),flag:x.flag,np:x.netpay_id?byId[x.netpay_id]:null,runId:x.run_id}));
+  const rows=gl.map(x=>({date:x.gl_date,ref:x.reference,desc:x.description,amount:Number(x.amount),flag:x.flag,np:x.netpay_id?byId[x.netpay_id]:null,runId:x.run_id,confirmed:!!x.confirmed}));
   REC.weeks=buildWeeks(rows,net,net.filter(n=>!used.has(n.id)&&covered.has(n.run_id)),covered);
   REC.glAccount=gl[0].bank_account||'';
 }
@@ -644,6 +649,16 @@ function drawHead(){
   $('runinfo').innerHTML=ST.runDateStr?'Pay run ending '+dmy(ST.runDateStr)+(ST.status==='exported'?' · <b style="color:#166534">✔ EXPORTED '+esc(expText())+'</b>':''):'';
   if(ST.runDateStr&&readyState().hasTX){buildJournal();const b=getBalance();$('bal').innerHTML='Debits '+fmtR(b.dr)+' · Credits '+fmtR(b.cr)+' · Diff <b style="color:'+(Math.abs(b.diff)<0.02?'#15803d':'#b91c1c')+'">'+fmtR(Math.abs(b.diff))+'</b>'}
   else $('bal').textContent='';
+}
+async function toggleConfirm(key){
+  let row=null;
+  for(const w of REC.weeks||[])for(const r of w.rows)if(rkey(r)===key)row=r;
+  if(!row)return;
+  const v=!row.confirmed;
+  try{
+    if(row.runId)dbok(await sb.from('sj_run_gl').update({confirmed:v}).eq('run_id',row.runId).eq('gl_date',row.date).eq('reference',row.ref).eq('amount',row.amount));
+    row.confirmed=v;draw();
+  }catch(e){toast('Could not save the confirmation: '+(e.message||e),true)}
 }
 var EXPCONF=false;
 function show(t){TAB=t;EXPCONF=false;draw();if(t==='recon'&&!REC.tried&&!REC.glAll)loadSavedRecon().then(()=>draw()).catch(e=>toast('Could not load the reconciliation: '+(e.message||e),true))}
@@ -732,7 +747,7 @@ function htmlExport(){
   return '<div class="card"><h2>Export</h2><div class="mut">Pay run '+esc(ST.runDateStr)+'</div>'+warn+'<div class="alert ok">✅ Journal balances — debits '+fmtR(j.b.dr)+' = credits '+fmtR(j.b.cr)+' · '+(ST.lines.length+dedLines().length)+' lines</div><div class="csv" style="margin-top:12px">'+esc(csv.split('\n').slice(0,25).join('\n'))+'\n…</div><div class="row" style="margin-top:14px"><button id="back3">← Back</button><span class="sp"></span>'+btn+'</div></div>';
 }
 function weekRows(w){
-  const out=w.rows.map(r=>({bank:r,ok:r.flag==='ok'}));
+  const out=w.rows.map(r=>({bank:r,ok:r.flag==='ok'||!!r.confirmed}));
   w.unpaid.forEach(n=>out.push({sp:n,ok:false}));
   return out;
 }
@@ -747,10 +762,18 @@ function weekCard(w){
     '<div class="chip"><small>Bank payments</small><b>'+w.rows.filter(r=>r.amount>0).length+' · '+fmtR(bankTot)+'</b></div>'+
     '<div class="chip '+(Math.abs(diff)<0.005?'good':'bad')+'"><small>Difference (bank − SimplePay)</small><b>'+fmtR(diff)+'</b></div>'+
     '<div class="chip '+(bad?'bad':'good')+'"><small>To check</small><b>'+bad+'</b></div></div>';
-  if(list.length)h+='<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Reference</th><th>Bank description</th><th class="n">Bank amount</th><th>Result</th><th>SimplePay net pay</th></tr></thead><tbody>'+
+  if(list.length)h+='<div style="overflow-x:auto"><table><thead><tr><th>Date</th><th>Reference</th><th>Bank description</th><th class="n">Bank amount</th><th>Result</th><th>SimplePay net pay</th><th class="n">Difference</th></tr></thead><tbody>'+
     list.map(x=>{
-      if(x.bank){const r=x.bank,b=!x.ok;const n=r.np?esc(r.np.name)+' · '+fmtR(r.np.amount):'';return '<tr class="'+(b?'flag':'')+'"><td>'+dmy(r.date)+'</td><td class="mut">'+esc(r.ref)+'</td><td>'+esc(r.desc)+'</td><td class="n">'+fmtR(r.amount)+'</td><td>'+(b?'<b style="color:#b91c1c">':'<span style="color:#15803d">')+esc(FLAG_TEXT[r.flag]||r.flag)+(b?'</b>':'</span>')+'</td><td class="mut">'+n+'</td></tr>'}
-      return '<tr class="flag"><td></td><td></td><td></td><td></td><td><b style="color:#b91c1c">'+esc(FLAG_TEXT.unpaid)+'</b></td><td class="mut">'+esc(x.sp.name)+' · '+fmtR(x.sp.amount)+'</td></tr>';
+      if(x.bank){
+        const r=x.bank,b=!x.ok,n=r.np?esc(r.np.name)+' · '+fmtR(r.np.amount):'';
+        const d=r2(r.amount-(r.np?r.np.amount:0));
+        let res;
+        if(r.confirmed)res='<span style="color:#15803d">✔ Confirmed by you</span> <a href="#" data-confirm="'+esc(rkey(r))+'" class="mut">undo</a>';
+        else if(b)res='<b style="color:#b91c1c">'+esc(FLAG_TEXT[r.flag]||r.flag)+'</b>'+(r.np&&(r.flag==='name'||r.flag==='amount')?' <button class="s" data-confirm="'+esc(rkey(r))+'">Confirm</button>':'');
+        else res='<span style="color:#15803d">'+esc(FLAG_TEXT[r.flag]||r.flag)+'</span>';
+        return '<tr class="'+(b?'flag':'')+'"><td>'+dmy(r.date)+'</td><td class="mut">'+esc(r.ref)+'</td><td>'+esc(r.desc)+'</td><td class="n">'+fmtR(r.amount)+'</td><td>'+res+'</td><td class="mut">'+n+'</td><td class="n">'+(Math.abs(d)>=0.005?'<b style="color:#b91c1c">'+fmtR(d)+'</b>':'')+'</td></tr>';
+      }
+      return '<tr class="flag"><td></td><td></td><td></td><td></td><td><b style="color:#b91c1c">'+esc(FLAG_TEXT.unpaid)+'</b></td><td class="mut">'+esc(x.sp.name)+' · '+fmtR(x.sp.amount)+'</td><td class="n"><b style="color:#b91c1c">'+fmtR(-x.sp.amount)+'</b></td></tr>';
     }).join('')+'</tbody></table></div>';
   else h+='<div class="mut">Nothing to show with this filter.</div>';
   return h+'</div>';
@@ -780,6 +803,8 @@ document.addEventListener('click',async e=>{
   if(t.id==='next2'||t.id==='back3')return show('review');
   if(t.id==='back2')return show('mapping');
   if(t.id==='next3')return show('export');
+  const cf=t.closest&&t.closest('[data-confirm]');
+  if(cf){e.preventDefault();return toggleConfirm(cf.dataset.confirm)}
   if(t.dataset&&t.dataset.filter){REC.filter=t.dataset.filter;return draw()}
   if(t.id==='dlask'){EXPCONF=true;return draw()}
   if(t.id==='dlno'){EXPCONF=false;return draw()}
