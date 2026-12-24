@@ -18,6 +18,13 @@ select{font-size:13px;padding:6px;border:1px solid #cbd5e1;border-radius:6px}
 .sc{background:#fff;border:1px solid #e3e6ec;border-radius:8px;padding:10px 14px;min-width:150px}
 .sc b{display:block;font-size:20px;color:#840811}
 .sc span{font-size:12px;color:#6b7280}
+#lgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:14px;align-items:start}
+#lscroll{overflow:auto;max-height:calc(100vh - 190px)}
+#lscroll th{position:sticky;top:0;background:#fff;z-index:1}
+#ldet{position:sticky;top:8px;max-height:calc(100vh - 24px);overflow:auto}
+#ladd.show{display:flex!important}
+.lback{display:none}
+@media(max-width:1000px){#lgrid{grid-template-columns:1fr}#lscroll{max-height:none}#ldet{display:none;position:fixed;inset:0;z-index:50;max-height:none;background:#f6f7f9;padding:8px}#ldet.on{display:block}.lback{display:inline-block}}
 .card{background:#fff;border:1px solid #e3e6ec;border-radius:8px;padding:14px;margin-bottom:14px}
 table{width:100%;border-collapse:collapse}
 th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;padding:6px 8px;border-bottom:1px solid #e3e6ec;white-space:nowrap}
@@ -68,11 +75,21 @@ table.mg tr.sel td:first-child{background:#f3dcde}table.mg td.nm{cursor:pointer}
   <div id="det"></div>
  </div>
  <div id="v3" hidden>
-  <div class="card"><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">Leads from WhatsApp</h2>
-    <select id="lf" onchange="drawLeads()"><option value="">All leads</option><option value="met">Meeting held</option><option value="nomeet">No meeting yet</option><option value="need">Needs Johan</option><option value="passed">Passed the test</option></select>
-    <select id="ls" onchange="drawLeads()"><option value="">All statuses</option></select></div>
-   <div style="overflow-x:auto"><table><thead><tr><th>Lead</th><th>Status</th><th>Call booked</th><th>Meeting</th><th>First contact</th><th>Last contact</th><th>Messages</th></tr></thead><tbody id="lrows"></tbody></table></div></div>
-  <div id="ldet"></div>
+  <div id="lgrid">
+   <div id="llist"><div class="card">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><h2 style="margin:0">Leads from WhatsApp</h2>
+     <input id="lq" oninput="drawLeads()" placeholder="Search name or number" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px;min-width:190px">
+     <select id="lf" onchange="drawLeads()"><option value="">All leads</option><option value="hot">Hot leads</option><option value="met">Meeting held</option><option value="nomeet">No meeting yet</option><option value="need">Needs Johan</option><option value="passed">Passed the test</option></select>
+     <select id="ls" onchange="drawLeads()"><option value="">All statuses</option></select>
+     <button class="b" onclick="toggleAdd()" style="margin-left:auto">+ Add lead</button></div>
+    <div id="ladd" hidden style="display:none;gap:8px;flex-wrap:wrap;align-items:end;margin-bottom:10px;padding:10px;background:#f6f7f9;border-radius:8px">
+     <div><div class="mut">Name</div><input id="an" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></div>
+     <div><div class="mut">WhatsApp number</div><input id="ap" placeholder="082 351 2134" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></div>
+     <button class="b" onclick="addLead()">Add</button><span id="amsg" class="mut"></span></div>
+    <div id="lscroll"><table><thead><tr><th>Lead</th><th>Status</th><th>Call booked</th><th>Meeting</th><th>First contact</th><th>Last contact</th><th>Messages</th></tr></thead><tbody id="lrows"></tbody></table></div>
+   </div></div>
+   <div id="ldet"><div class="card mut">Select a lead to see the conversation.</div></div>
+  </div>
  </div>
 </div>
 <div id="mm"><div class="bx"><h2 id="mt"></h2><div class="mut" id="ms"></div><label for="mv">Turnover for the month (rand)</label><input type="number" id="mv" step="0.01" min="0"><label style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="mk"> Monthly report sent</label><div class="mut" id="mi" style="margin-top:6px"></div><div style="display:flex;gap:8px;margin-top:14px"><button class="b" onclick="saveMonth()">Save</button><button class="g" onclick="closeMonth()">Cancel</button></div></div></div>
@@ -103,29 +120,75 @@ async function loadLeads(){
   if($('ls').options.length<2)Object.keys(LS).forEach(k=>$('ls').add(new Option(LS[k],k)));
   drawLeads();if(lcur)openLead(lcur,true);
 }
+const TAG=(bg,t)=>'<div><span style="background:'+bg+';color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">'+t+'</span></div>';
 function drawLeads(){
   const f=$('lf').value,st=$('ls').value;
-  const r=LL.filter(l=>(!f||(f==='met'?l.meeting_date:f==='nomeet'?!l.meeting_date:f==='need'?l.needs_johan:l.test_result==='passed'))&&(st?l.status===st:l.status!=='dead'));
-  $('lrows').innerHTML=r.length?r.map(l=>'<tr style="cursor:pointer'+(l.needs_johan?';background:#fdecea':(l.id===lcur?';background:#faf3f3':''))+'" onclick="openLead(\''+l.id+'\')"><td>'+(l.name?esc(l.name)+'<div class="mut"><a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a></div>':'<a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a>')+'</td><td>'+esc(LS[l.status]||l.status)+(l.needs_johan?'<div><span style="background:#c0392b;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">NEEDS JOHAN</span></div><div class="mut" style="font-size:11px">'+esc(l.needs_johan_why||'')+'</div>':'')+(l.test_result==='passed'?'<div><span style="background:#1e8449;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">PASSED THE TEST</span></div>':l.test_result==='failed'?'<div><span style="background:#7f8c8d;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">Failed the test</span></div>':l.test_result==='vat'||l.test_result==='other'?'<div><span style="background:#7f8c8d;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px">Test: not suitable</span></div>':'')+'</td><td>'+esc(l.call_booked_at?ldt(l.call_booked_at):'')+'</td><td>'+(l.meeting_date?esc(dt(l.meeting_date+'T12:00:00')):'')+'</td><td>'+esc(ldt(l.first_contact_at))+'</td><td>'+esc(ldt(l.last_contact_at))+'</td><td>'+l.messages+'</td></tr>').join(''):'<tr><td colspan="7" class="mut">No leads.</td></tr>';
+  const q=($('lq').value||'').trim().toLowerCase(),qd=q.replace(/\D/g,''),qc=qd.replace(/^(27|0)/,'');
+  const hit=l=>!q||(l.name||'').toLowerCase().includes(q)||(qc.length>=2&&String(l.phone||'').replace(/\D/g,'').replace(/^27/,'').includes(qc));
+  const r=LL.filter(l=>hit(l)&&(!f||(f==='met'?l.meeting_date:f==='nomeet'?!l.meeting_date:f==='need'?l.needs_johan:f==='hot'?l.hot:l.test_result==='passed'))&&(st?l.status===st:(q||l.status!=='dead'))).sort((a,b)=>(b.hot?1:0)-(a.hot?1:0));
+  $('lrows').innerHTML=r.length?r.map(l=>{
+    const bg=l.needs_johan?'#fdecea':l.hot?'#fff4e0':l.id===lcur?'#eef4ff':'';
+    const flame='<span title="'+(l.hot?'Hot lead. Click to remove':'Mark as hot')+'" onclick="event.stopPropagation();toggleHot(\''+l.id+'\')" style="cursor:pointer;margin-right:6px;'+(l.hot?'':'opacity:.25;filter:grayscale(1)')+'">🔥</span>';
+    const num='<a href="'+wa(l.phone)+'" target="_blank" rel="noopener" onclick="event.stopPropagation()">'+esc(l.phone)+'</a>';
+    return '<tr style="cursor:pointer'+(bg?';background:'+bg:'')+(l.id===lcur?';box-shadow:inset 3px 0 0 #1f6feb':'')+'" onclick="openLead(\''+l.id+'\')"><td>'+flame+(l.name?esc(l.name)+'<div class="mut">'+num+'</div>':num)+'</td><td>'+esc(LS[l.status]||l.status)
+     +(l.needs_johan?TAG('#c0392b','NEEDS JOHAN')+'<div class="mut" style="font-size:11px">'+esc(l.needs_johan_why||'')+'</div>':'')
+     +(l.test_result==='passed'?TAG('#1e8449','PASSED THE TEST'):l.test_result==='failed'?TAG('#7f8c8d','Failed the test'):l.test_result==='vat'||l.test_result==='other'?TAG('#7f8c8d','Test: not suitable'):'')
+     +'</td><td>'+esc(l.call_booked_at?ldt(l.call_booked_at):'')+'</td><td>'+(l.meeting_date?esc(dt(l.meeting_date+'T12:00:00')):'')+'</td><td>'+esc(ldt(l.first_contact_at))+'</td><td>'+esc(ldt(l.last_contact_at))+'</td><td>'+l.messages+'</td></tr>';
+  }).join(''):'<tr><td colspan="7" class="mut">No leads.</td></tr>';
 }
+async function toggleHot(id){
+  const l=LL.find(x=>x.id===id);if(!l)return;
+  const v=!l.hot;
+  const q=await Tutin.sb.from('leads').update({hot:v}).eq('id',id);
+  if(q.error){alert(q.error.message);return}
+  l.hot=v;drawLeads();if(lcur===id)openLead(id,true);
+}
+function closeLead(){lcur=null;$('ldet').className='';$('ldet').innerHTML='<div class="card mut">Select a lead to see the conversation.</div>';drawLeads()}
 async function openLead(id,keep){
   lcur=id;if(!keep)drawLeads();
   const l=LL.find(x=>x.id===id);if(!l)return;
+  if(!keep)$('ldet').className='on';
   const [pg,ms]=await Promise.all([
     Tutin.sb.from('lead_progress').select('*').eq('lead_id',id).order('created_at',{ascending:false}),
     Tutin.sb.from('lead_messages').select('sent_at,direction,body').eq('lead_id',id).order('sent_at')]);
   if(pg.error||ms.error){$('ldet').innerHTML='<div class="card err">'+esc((pg.error||ms.error).message)+'</div>';return}
   const P=pg.data||[],M=ms.data||[];
-  $('ldet').innerHTML='<div class="card"><h2>'+esc(l.name||l.phone)+' <a href="'+wa(l.phone)+'" target="_blank" rel="noopener" style="font-size:13px;font-weight:400;margin-left:8px">Open in WhatsApp</a></h2><div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">'
+  const hotb='<button onclick="toggleHot(\''+id+'\')" style="padding:6px 10px;border-radius:6px;cursor:pointer;border:1px solid '+(l.hot?'#e67e22;background:#e67e22;color:#fff':'#cbd5e1;background:#fff;color:#333')+'">🔥 '+(l.hot?'Hot lead':'Mark as hot')+'</button>';
+  $('ldet').innerHTML='<div class="card"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="b lback" onclick="closeLead()">&larr; Back</button><h2 style="margin:0">'+esc(l.name||l.phone)+'</h2><span style="margin-left:auto">'+hotb+'</span></div>'
+   +'<div style="font-size:20px;font-weight:600;margin:6px 0 10px"><a href="'+wa(l.phone)+'" target="_blank" rel="noopener">'+esc(l.phone)+'</a> <a href="'+wa(l.phone)+'" target="_blank" rel="noopener" style="font-size:13px;font-weight:400;margin-left:8px">Open in WhatsApp</a></div>'
+   +'<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">'
    +'<div><div class="mut">Name</div><input id="ln" value="'+esc(l.name||'')+'" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></div>'
    +'<div><div class="mut">Status</div><select id="lst">'+Object.keys(LS).map(k=>'<option value="'+k+'"'+(k===l.status?' selected':'')+'>'+LS[k]+'</option>').join('')+'</select></div>'
    +'<div><div class="mut">Meeting held on</div><input type="date" id="lm" value="'+esc(l.meeting_date||'')+'" style="padding:7px;border:1px solid #cbd5e1;border-radius:6px"></div>'
    +'<button class="b" onclick="saveLead()">Save</button><span id="lmsg" class="mut"></span></div>'
+   +'<h2 style="margin-top:16px">WhatsApp conversation</h2><div id="lconv" style="max-height:340px;overflow:auto;background:#f6f7f9;border-radius:8px;padding:8px">'
+   +(M.length?M.map(m=>'<div style="margin:6px 0;text-align:'+(m.direction==='out'?'right':'left')+'"><span style="display:inline-block;max-width:80%;padding:6px 10px;border-radius:10px;background:'+(m.direction==='out'?'#dcf8c6':'#fff')+';text-align:left;white-space:pre-wrap;word-break:break-word">'+esc(m.body)+'<div class="mut" style="font-size:11px">'+esc(ldt(m.sent_at))+'</div></span></div>').join(''):'<div class="mut">No messages yet.</div>')+'</div>'
    +'<h2 style="margin-top:16px">Progress</h2><div style="display:flex;gap:8px"><input id="lnote" placeholder="What happened?" style="flex:1;padding:8px;border:1px solid #cbd5e1;border-radius:6px"><button class="b" onclick="addProgress()">Add</button></div>'
-   +'<div style="margin-top:8px">'+(P.length?P.map(p=>'<div style="padding:6px 0;border-bottom:1px solid #eef0f3"><span class="mut">'+esc(ldt(p.created_at))+(p.created_by?' · '+esc(p.created_by):'')+'</span><br>'+esc(p.note)+'</div>').join(''):'<div class="mut">No progress recorded yet.</div>')+'</div>'
-   +'<h2 style="margin-top:16px">WhatsApp conversation</h2><div style="max-height:320px;overflow:auto;background:#f6f7f9;border-radius:8px;padding:8px">'
-   +M.map(m=>'<div style="margin:6px 0;text-align:'+(m.direction==='out'?'right':'left')+'"><span style="display:inline-block;max-width:80%;padding:6px 10px;border-radius:10px;background:'+(m.direction==='out'?'#dcf8c6':'#fff')+';text-align:left;white-space:pre-wrap;word-break:break-word">'+esc(m.body)+'<div class="mut" style="font-size:11px">'+esc(ldt(m.sent_at))+'</div></span></div>').join('')+'</div></div>';
-  if(!keep)$('ldet').scrollIntoView({behavior:'smooth',block:'start'});
+   +'<div style="margin-top:8px">'+(P.length?P.map(p=>'<div style="padding:6px 0;border-bottom:1px solid #eef0f3"><span class="mut">'+esc(ldt(p.created_at))+(p.created_by?' · '+esc(p.created_by):'')+'</span><br>'+esc(p.note)+'</div>').join(''):'<div class="mut">No progress recorded yet.</div>')+'</div></div>';
+  const c=$('lconv');if(c)c.scrollTop=c.scrollHeight;
+}
+function toggleAdd(){const d=$('ladd');d.hidden=!d.hidden;d.classList.toggle('show',!d.hidden);$('amsg').textContent='';if(!d.hidden)$('an').focus()}
+function normPhone(s){
+  const t=String(s||'').trim();let d=t.replace(/\D/g,'');
+  if(t.startsWith('+')||t.startsWith('00')){if(t.startsWith('00'))d=d.slice(2);return d.length>=9&&d.length<=15?'+'+d:null}
+  if(d.length===10&&d[0]==='0')return '+27'+d.slice(1);
+  if(d.length===11&&d.startsWith('27'))return '+'+d;
+  return null;
+}
+async function addLead(){
+  const ph=normPhone($('ap').value),nm=$('an').value.trim();
+  if(!ph){$('amsg').innerHTML='<span class="err">Enter a South African number such as 082 351 2134, or an international number starting with +</span>';return}
+  let id;
+  const q=await Tutin.sb.from('leads').insert({phone:ph,name:nm||null,status:'new'}).select('id').single();
+  if(q.error){
+    if(q.error.code!=='23505'){$('amsg').innerHTML='<span class="err">'+esc(q.error.message)+'</span>';return}
+    const e=await Tutin.sb.from('leads').select('id').eq('phone',ph).single();
+    if(e.error){$('amsg').innerHTML='<span class="err">'+esc(e.error.message)+'</span>';return}
+    id=e.data.id;
+  }else id=q.data.id;
+  $('an').value='';$('ap').value='';$('amsg').textContent='';
+  $('lq').value=ph;$('lf').value='';$('ls').value='';
+  lcur=id;await loadLeads();openLead(id);
 }
 async function saveLead(){
   const q=await Tutin.sb.from('leads').update({name:$('ln').value.trim()||null,status:$('lst').value,meeting_date:$('lm').value||null,updated_at:new Date().toISOString()}).eq('id',lcur);
